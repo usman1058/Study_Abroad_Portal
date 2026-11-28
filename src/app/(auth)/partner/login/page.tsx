@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AuthShell } from "@/components/auth-shell";
+import { PartnerAuthShell } from "@/components/partner-auth-shell";
 import { LoginForm } from "@/components/login-form";
 
 export const metadata = { title: "Partner Login" };
@@ -12,10 +12,10 @@ export default async function PartnerLoginPage({ searchParams }: { searchParams:
   const notice = params.reset ? "Your password was updated. Sign in with the new one." : undefined;
 
   return (
-    <AuthShell
+    <PartnerAuthShell
+      mode="login"
       title="Partner Login"
       subtitle="Sign in to your institution or partner workspace. Use an account approved by CheckMyUni."
-      wide
       footer={
         <>
           No account yet?{" "}
@@ -25,7 +25,7 @@ export default async function PartnerLoginPage({ searchParams }: { searchParams:
         </>
       }
     >
-      <LoginForm nextPath={next ?? "/home"} notice={notice} />
-    </AuthShell>
+      <div className="mx-auto w-full max-w-md"><LoginForm nextPath={next ?? "/home"} notice={notice} /></div>
+    </PartnerAuthShell>
   );
 }

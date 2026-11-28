@@ -47,8 +47,15 @@ const documentInclude = {
   },
 };
 
-export default async function DocumentsPage({ searchParams }: { searchParams: Promise<{ docs?: string; document?: string }> }) {
-  const { docs: rawDocsFilter = "all", document: focusDocumentId = "" } = await searchParams;
+function partnerDocumentsHref(status: string, agencyId: string) {
+  const params = new URLSearchParams();
+  if (status !== "all") params.set("docs", status);
+  if (agencyId) params.set("agency", agencyId);
+  return `/documents${params.size ? `?${params}` : ""}${agencyId ? "#partner-institutions" : ""}`;
+}
+
+export default async function DocumentsPage({ searchParams }: { searchParams: Promise<{ docs?: string; document?: string; agency?: string }> }) {
+  const { docs: rawDocsFilter = "all", document: focusDocumentId = "", agency: focusAgencyId = "" } = await searchParams;
   const docsFilter = ["pending", "verified", "rejected"].includes(rawDocsFilter) ? rawDocsFilter : "all";
   const user = await currentUser();
   if (!user) redirect("/");
@@ -247,7 +254,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
       <ResponsiveFilterPanel title="Document status" activeCount={docsFilter === "all" ? 0 : 1}>
       <div className="flex flex-nowrap gap-2 overflow-x-auto pb-1" role="group" aria-label="Document filter">
         <Link
-          href="/documents"
+          href={partnerDocumentsHref("all", focusAgencyId)}
           aria-current={docsFilter === "all" ? "page" : undefined}
           className={
             "inline-flex min-h-9 shrink-0 items-center rounded-full border px-3 py-1 text-sm font-medium " +
@@ -261,7 +268,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
         {(["pending", "verified", "rejected"] as const).map((status) => (
           <Link
             key={status}
-            href={`/documents?docs=${status}`}
+            href={partnerDocumentsHref(status, focusAgencyId)}
             aria-current={docsFilter === status ? "page" : undefined}
             className={
               "inline-flex min-h-9 shrink-0 items-center rounded-full border px-3 py-1 text-sm font-medium " +
@@ -279,7 +286,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
       {(user.role === "SUPER_ADMIN" || user.role === "MANAGER") && (
         <PartnerDocumentReview agencies={await prisma.user.findMany({
           // Retain verified/rejected files in this review history after portal approval.
-          where: { role: "AGENCY", partnerDocuments: { some: {} } },
+          where: { role: "AGENCY", ...(focusAgencyId ? { id: focusAgencyId } : {}), partnerDocuments: { some: {} } },
           orderBy: { createdAt: "asc" },
           select: {
             id: true,
@@ -292,7 +299,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
               select: { id: true, type: true, originalName: true, status: true, uploadedAt: true, verifiedBy: { select: { firstName: true, lastName: true } } },
             },
           },
-        })} onlyStatus={docsFilter} />
+        })} onlyStatus={docsFilter} focusAgencyId={focusAgencyId} />
       )}
 
       <section className="space-y-3">
@@ -408,6 +415,7 @@ function DocumentGroup({
 function PartnerDocumentReview({
   agencies,
   onlyStatus,
+  focusAgencyId,
 }: {
   agencies: Array<{
     id: string;
@@ -425,6 +433,7 @@ function PartnerDocumentReview({
     }>;
   }>;
   onlyStatus: string;
+  focusAgencyId: string;
 }) {
   const filtered = agencies
     .map((agency) => ({
@@ -436,15 +445,15 @@ function PartnerDocumentReview({
     .filter((agency) => agency.partnerDocuments.length > 0);
 
   return (
-    <section className="space-y-3">
+    <section id="partner-institutions" className="space-y-3 scroll-mt-24">
       <div>
         <h2 className="text-lg font-semibold">Partner institution documents</h2>
-        <p className="text-sm text-ink-muted">Verify the business registration and supporting files before approving portal access.</p>
+        <p className="text-sm text-ink-muted">Verify business registration and any supporting files before approving portal access.{focusAgencyId ? " Showing the selected partner institute." : ""}</p>
       </div>
       {filtered.length === 0 ? (
         <Card><CardContent className="py-8 text-center text-sm text-ink-muted">No partner documents match this filter.</CardContent></Card>
       ) : filtered.map((agency) => (
-        <details key={agency.id} className="group rounded-xl border border-line bg-white shadow-sm dark:border-navy-700 dark:bg-navy-900">
+        <details key={agency.id} open={agency.id === focusAgencyId} className="group rounded-xl border border-line bg-white shadow-sm dark:border-navy-700 dark:bg-navy-900">
           <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-3 p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500">
             <span className="min-w-0"><span className="block font-semibold">{agency.companyName || fullName(agency)}</span><span className="block truncate text-xs text-ink-muted">{agency.partnerDocuments.length} file{agency.partnerDocuments.length === 1 ? "" : "s"} · {agency.partnerDocuments.filter((document) => document.status === "PENDING").length} pending review</span></span>
             <span aria-hidden="true" className="shrink-0 text-ink-muted transition group-open:rotate-180">⌄</span>

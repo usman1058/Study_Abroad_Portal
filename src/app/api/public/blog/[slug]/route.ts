@@ -1,0 +1,13 @@
+import { prisma } from "@/lib/db";
+import { serverError } from "@/lib/api";
+
+export async function GET(_req: Request, { params }: { params: Promise<{ slug: string }> }) {
+  try {
+    const { slug } = await params;
+    const now = new Date();
+    await prisma.blogPost.updateMany({ where: { status: "SCHEDULED", scheduledAt: { lte: now } }, data: { status: "PUBLISHED", publishedAt: now } });
+    const post = await prisma.blogPost.findFirst({ where: { slug, status: "PUBLISHED", publishedAt: { lte: now } }, select: { slug: true, title: true, excerpt: true, contentMarkdown: true, coverImageUrl: true, category: true, tags: true, seoTitle: true, seoDescription: true, publishedAt: true, adBreakAfterParagraph: true, author: { select: { firstName: true, lastName: true } }, scholarship: { select: { slug: true, name: true } }, program: { select: { slug: true, name: true } }, shortCourse: { select: { id: true, title: true } } } });
+    if (!post) return Response.json({ error: "Not found" }, { status: 404, headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=120" } });
+    return Response.json({ post }, { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=120" } });
+  } catch (error) { return serverError(error); }
+}

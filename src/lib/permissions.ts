@@ -12,6 +12,7 @@ export type Section = {
 export const SECTIONS: Section[] = [
   { key: "home", label: "Home", href: "/home", icon: "home", roles: ["SUPER_ADMIN", "MANAGER", "COUNSELOR", "AGENCY", "STUDENT"] },
   { key: "advertisements", label: "Advertisements", href: "/advertisements", icon: "megaphone", roles: ["SUPER_ADMIN"] },
+  { key: "blog", label: "Blog", href: "/blog", icon: "newspaper", roles: ["SUPER_ADMIN"] },
   { key: "my-applications", label: "My Applications", href: "/my-applications", icon: "file", roles: ["STUDENT"] },
   { key: "apply", label: "Apply Application", href: "/apply", icon: "filePlus", roles: ["STUDENT"] },
   { key: "programs", label: "Programs", href: "/programs", icon: "globe", roles: ["SUPER_ADMIN", "MANAGER", "COUNSELOR", "AGENCY", "STUDENT"] },

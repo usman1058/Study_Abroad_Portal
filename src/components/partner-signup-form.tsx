@@ -149,7 +149,7 @@ export function PartnerSignupForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4" noValidate>
+    <form onSubmit={onSubmit} className="space-y-5" noValidate>
       <div aria-live="assertive">
         {error && (
           <div id="partner-signup-error" role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-200">
@@ -157,39 +157,16 @@ export function PartnerSignupForm() {
           </div>
         )}
       </div>
-      <div>
-        <Label htmlFor="companyName">Agency / company name</Label>
-        <Input
-          id="companyName"
-          name="companyName"
-          autoComplete="organization"
-          required
-          maxLength={160}
-          value={form.companyName}
-          onChange={(e) => set("companyName", e.target.value)}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? "partner-signup-error" : undefined}
-          placeholder="Acme Study Abroad Sdn Bhd"
-        />
-      </div>
-      <div>
-        <Label htmlFor="licenseNumber">Business registration / licence number</Label>
-        <Input
-          id="licenseNumber"
-          name="licenseNumber"
-          required
-          minLength={3}
-          maxLength={60}
-          value={form.licenseNumber}
-          onChange={(e) => set("licenseNumber", e.target.value)}
-          aria-describedby="license-hint"
-          placeholder="e.g. 202401234567"
-        />
-        <p id="license-hint" className="mt-1 text-xs text-ink-muted">
-          We check this against your local agency registry during review.
-        </p>
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <section aria-labelledby="partner-company-heading" className="rounded-2xl border border-line bg-canvas-subtle/40 p-4 dark:border-navy-700 dark:bg-navy-950/50 sm:p-5">
+        <div className="mb-4"><h3 id="partner-company-heading" className="font-display text-base font-bold">Institute details</h3><p className="mt-1 text-xs text-ink-muted">Use the name and registration details shown on your official documents.</p></div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div><Label htmlFor="companyName">Institution / partner name</Label><Input id="companyName" name="companyName" autoComplete="organization" required maxLength={160} value={form.companyName} onChange={(e) => set("companyName", e.target.value)} aria-invalid={error ? true : undefined} aria-describedby={error ? "partner-signup-error" : undefined} placeholder="Acme Study Abroad Sdn Bhd" /></div>
+          <div><Label htmlFor="licenseNumber">Business registration / licence number</Label><Input id="licenseNumber" name="licenseNumber" required minLength={3} maxLength={60} value={form.licenseNumber} onChange={(e) => set("licenseNumber", e.target.value)} aria-describedby="license-hint" placeholder="e.g. 202401234567" /><p id="license-hint" className="mt-1 text-xs text-ink-muted">We check this during review.</p></div>
+        </div>
+      </section>
+      <section aria-labelledby="partner-contact-heading" className="rounded-2xl border border-line bg-white p-4 dark:border-navy-700 dark:bg-navy-900 sm:p-5">
+        <div className="mb-4"><h3 id="partner-contact-heading" className="font-display text-base font-bold">Account contact</h3><p className="mt-1 text-xs text-ink-muted">This person will be the first contact for the institute account.</p></div>
+        <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <Label htmlFor="firstName">First name</Label>
           <Input id="firstName" name="firstName" autoComplete="given-name" required maxLength={80} value={form.firstName} onChange={(e) => set("firstName", e.target.value)} />
@@ -198,8 +175,8 @@ export function PartnerSignupForm() {
           <Label htmlFor="lastName">Last name</Label>
           <Input id="lastName" name="lastName" autoComplete="family-name" required maxLength={80} value={form.lastName} onChange={(e) => set("lastName", e.target.value)} />
         </div>
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2">
+        </div>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <div>
           <Label htmlFor="phone">Phone</Label>
           <Input id="phone" name="phone" type="tel" autoComplete="tel" required maxLength={30} value={form.phone} onChange={(e) => set("phone", e.target.value)} placeholder="+60 12 345 6789" />
@@ -208,12 +185,16 @@ export function PartnerSignupForm() {
           <Label htmlFor="country">Country</Label>
           <Input id="country" name="country" autoComplete="country-name" required maxLength={80} value={form.country} onChange={(e) => set("country", e.target.value)} placeholder="Malaysia" />
         </div>
-      </div>
-      <div>
+        </div>
+        <div className="mt-4">
         <Label htmlFor="email">Work email</Label>
         <Input id="email" name="email" type="email" autoComplete="email" required maxLength={254} value={form.email} onChange={(e) => set("email", e.target.value)} placeholder="you@example.com" />
-      </div>
-      <div>
+        </div>
+      </section>
+      <section aria-labelledby="partner-password-heading" className="rounded-2xl border border-line bg-white p-4 dark:border-navy-700 dark:bg-navy-900 sm:p-5">
+        <div className="mb-4"><h3 id="partner-password-heading" className="font-display text-base font-bold">Secure your account</h3><p className="mt-1 text-xs text-ink-muted">Create the password you’ll use after your institute is approved.</p></div>
+        <div className="grid gap-4 sm:grid-cols-2">
+        <div>
         <Label htmlFor="password">Password</Label>
         <PasswordInput
           id="password"
@@ -228,8 +209,8 @@ export function PartnerSignupForm() {
           placeholder="At least 8 characters"
         />
         <PasswordChecklist value={form.password} id="partner-password-rules" />
-      </div>
-      <div>
+        </div>
+        <div>
         <Label htmlFor="confirmPassword">Confirm password</Label>
         <PasswordInput
           id="confirmPassword"
@@ -241,22 +222,21 @@ export function PartnerSignupForm() {
           onChange={(e) => set("confirmPassword", e.target.value)}
           placeholder="Re-enter your password"
         />
-      </div>
-      <section aria-labelledby="partner-documents-heading" className="space-y-3 rounded-xl border border-line bg-canvas-subtle/50 p-4 dark:border-navy-700 dark:bg-navy-900/50">
-        <div>
-          <h2 id="partner-documents-heading" className="text-sm font-semibold">Final step · verification documents</h2>
-          <p className="text-xs text-ink-muted">Business registration is required. Add any other supporting documents that help verify your institute.</p>
         </div>
-        <div>
-          <Label htmlFor="business-registration-file">Business registration document *</Label>
-          <Input ref={registrationFileRef} id="business-registration-file" name="businessRegistration" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx" required aria-describedby="partner-upload-limit-hint" onChange={validateSelectedFiles} />
         </div>
+      </section>
+      <section aria-labelledby="partner-documents-heading" className="space-y-4 rounded-2xl border border-blue-200 bg-gradient-to-br from-white via-blue-50/70 to-violet-50/80 p-4 shadow-sm dark:border-blue-900/60 dark:from-navy-900 dark:via-blue-950/30 dark:to-violet-950/30 sm:p-5">
         <div>
-          <Label htmlFor="partner-supporting-files">Other supporting documents</Label>
-          <Input ref={supportingFilesRef} id="partner-supporting-files" name="supportingDocuments" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx" multiple aria-describedby="partner-upload-limit-hint" onChange={validateSelectedFiles} />
-          <p id="partner-upload-limit-hint" className="mt-1 text-xs text-ink-muted">PDF, JPG, PNG, WebP, DOC or DOCX · up to {formatUploadSizeMB(maxUploadSizeMB)} per file and combined · maximum 5 additional files. JPG/PNG images are optimized to WebP.</p>
-          {uploadNotice && <p role="status" className="mt-1 text-xs text-blue-700 dark:text-blue-300">{uploadNotice}</p>}
+          <p className="text-xs font-bold uppercase tracking-[.12em] text-blue-800 dark:text-blue-200">Final step · required to submit</p>
+          <h3 id="partner-documents-heading" className="mt-1 font-display text-lg font-bold">Institute verification documents</h3>
+          <p className="mt-1 text-sm leading-6 text-ink-muted">Business registration is required. Supporting institute documents are optional and can help us verify your application faster.</p>
         </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="rounded-xl border border-blue-200/80 bg-white/90 p-3 dark:border-navy-700 dark:bg-navy-900/80"><Label htmlFor="business-registration-file">Business registration document <span aria-hidden="true" className="text-rose-600">*</span></Label><p className="mb-2 mt-1 text-xs text-ink-muted">Registration certificate or official business record.</p><Input ref={registrationFileRef} id="business-registration-file" name="businessRegistration" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx" required aria-describedby="partner-upload-limit-hint" onChange={validateSelectedFiles} className="h-auto min-h-11 py-2 file:mr-2 file:rounded-md file:border-0 file:bg-blue-50 file:px-2 file:py-1 file:text-xs file:font-semibold dark:file:bg-navy-800" /></div>
+          <div className="rounded-xl border border-violet-200/80 bg-white/90 p-3 dark:border-navy-700 dark:bg-navy-900/80"><Label htmlFor="partner-supporting-files">Supporting institute documents <span className="font-normal text-ink-muted">(optional)</span></Label><p className="mb-2 mt-1 text-xs text-ink-muted">Business licence, tax registration, authorization letter, or company profile.</p><Input ref={supportingFilesRef} id="partner-supporting-files" name="supportingDocuments" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx" multiple aria-describedby="partner-upload-limit-hint" onChange={validateSelectedFiles} className="h-auto min-h-11 py-2 file:mr-2 file:rounded-md file:border-0 file:bg-violet-50 file:px-2 file:py-1 file:text-xs file:font-semibold dark:file:bg-navy-800" /></div>
+        </div>
+        <p id="partner-upload-limit-hint" className="text-xs leading-5 text-ink-muted">PDF, JPG, PNG, WebP, DOC or DOCX · maximum {formatUploadSizeMB(maxUploadSizeMB)} per file and combined · up to 5 supporting files. JPG/PNG images are optimized to WebP.</p>
+        {uploadNotice && <p role="status" className="text-xs text-blue-700 dark:text-blue-300">{uploadNotice}</p>}
       </section>
       <div className="flex items-start gap-2">
         <input
@@ -274,7 +254,7 @@ export function PartnerSignupForm() {
       </div>
       <Button type="submit" className="w-full" disabled={loading || preparingFiles} size="lg">
         {loading && <Spinner size={16} className="mr-1" />}
-        {preparingFiles ? "Optimizing documents…" : loading ? "Submitting request…" : "Request account"}
+        {preparingFiles ? "Optimizing documents…" : loading ? "Submitting request…" : "Submit institute for verification"}
       </Button>
     </form>
   );

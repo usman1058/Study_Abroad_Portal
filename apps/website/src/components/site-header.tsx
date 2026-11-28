@@ -9,6 +9,8 @@ import { portalUrl } from "@/lib/portal";
 
 const navigation = [
   { href: "/applications", label: "Study programs" },
+  { href: "/scholarships", label: "Scholarships" },
+  { href: "/blog", label: "Blog" },
   { href: "/about", label: "About" },
   { href: "/faq", label: "FAQs" },
   { href: "/contact", label: "Contact" },

@@ -17,6 +17,10 @@ const sections = [
     body: "Portal information is available to signed-in staff according to their account role and the records assigned to them. Hosting, database, file-storage, and email providers process information as needed to operate the website and portal. The public program catalog does not display private student profiles, applications, uploaded documents, or messages.",
   },
   {
+    title: "Advertising",
+    body: "The public website may display advertising through Google AdSense. Google and its partners may process device identifiers, cookie information, and ad interactions to serve, measure, or personalize ads according to your settings, location, and applicable requirements. You can manage Google ad personalization through your Google account and browser controls. See the Cookies page for additional information.",
+  },
+  {
     title: "Retention and security",
     body: "Records remain in the portal so the service team can manage the related enquiry, account, or application. The system does not publish a fixed retention period; records may be retained for operational, contractual, or legal needs. Access controls and encrypted connections are used where supported by the service providers, but no internet service can guarantee absolute security.",
   },

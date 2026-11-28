@@ -196,7 +196,7 @@ function sendOnce(
 
 /** A stable key that never contains user-supplied text, so it cannot escape its prefix. */
 export function buildMediaKey(
-  kind: "documents" | "partner-documents" | "receipts" | "dashboard-ads" | "course-materials",
+  kind: "documents" | "partner-documents" | "receipts" | "dashboard-ads" | "course-materials" | "blog-media",
   ownerId: string,
   mime: string,
 ): string {
@@ -284,4 +284,30 @@ export async function readStoredFile(ref: string): Promise<{ bytes: Uint8Array; 
   if (legacy) return legacy;
 
   throw new StorageError("The stored file is not readable.", 422);
+}
+
+/** Public blog pages may only read media explicitly stored in the blog-media namespace. */
+export async function readPublicBlogImage(ref: string): Promise<{ bytes: Uint8Array; contentType: string }> {
+  if (ref.startsWith(REF_PREFIX)) {
+    const key = keyFromRef(ref);
+    if (!key?.startsWith("blog-media/") || !/^blog-media\/[A-Za-z0-9_-]+\/[A-Za-z0-9-]+\.(?:jpg|png|webp)$/.test(key)) {
+      throw new StorageError("The blog image could not be found.", 404);
+    }
+  } else if (ref.startsWith(DB_REF_PREFIX)) {
+    const file = await prisma.storedFile.findUnique({
+      where: { id: ref.slice(DB_REF_PREFIX.length) },
+      select: { key: true, contentType: true, bytes: true },
+    });
+    if (!file?.key.startsWith("blog-media/") || !["image/jpeg", "image/png", "image/webp"].includes(file.contentType)) {
+      throw new StorageError("The blog image could not be found.", 404);
+    }
+    return { bytes: new Uint8Array(file.bytes), contentType: file.contentType };
+  } else {
+    throw new StorageError("The blog image could not be found.", 404);
+  }
+  const file = await readStoredFile(ref);
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.contentType)) {
+    throw new StorageError("The blog image could not be found.", 404);
+  }
+  return file;
 }

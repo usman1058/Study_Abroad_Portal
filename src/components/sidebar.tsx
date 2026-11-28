@@ -29,6 +29,7 @@ import {
   Building2,
   MessageCircle,
   Megaphone,
+  Newspaper,
   type LucideIcon,
 } from "lucide-react";
 import type { Section } from "@/lib/permissions";
@@ -40,6 +41,7 @@ import { useLang } from "@/components/providers";
 const ICONS: Record<string, LucideIcon> = {
   home: Home,
   megaphone: Megaphone,
+  newspaper: Newspaper,
   file: FileText,
   filePlus: FilePlus,
   users: Users,

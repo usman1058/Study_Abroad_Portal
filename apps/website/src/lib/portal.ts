@@ -29,6 +29,20 @@ export type ProgramListing = {
   filters: { countries: string[]; levels: string[]; fields: string[] };
 };
 
+export type PublicBlogCard = {
+  slug: string; title: string; excerpt: string; coverImageUrl: string | null; category: string; tags: string[]; publishedAt: string | null;
+  author: { firstName: string; lastName: string };
+  scholarship?: { slug: string; name: string } | null; program?: { slug: string | null; name: string } | null; shortCourse?: { id: string; title: string } | null;
+};
+export type PublicBlogPost = PublicBlogCard & { contentMarkdown: string; seoTitle: string | null; seoDescription: string | null; adBreakAfterParagraph: number };
+export type PublicScholarship = {
+  slug: string; name: string; providerName: string | null; description: string; category: string; awardType: string;
+  awardValue: string | number | null; awardCurrency: string; eligibleCountries: string[]; studyLevels: string[]; subject: string | null; deadline: string | null;
+  universities: { university: { name: string; country: string; city?: string | null; website?: string | null } }[];
+  programs: { program: { slug?: string | null; name: string; level?: string; field?: string; university?: { name: string; country?: string } } }[];
+  eligibilityCriteria?: string[]; applicationUrl?: string | null; blogPosts?: { slug: string; title: string; excerpt: string; publishedAt: string | null }[];
+};
+
 function apiBase() {
   if (process.env.NODE_ENV === "production") return "https://portal.checkmyuni.com";
   const candidate = process.env.PORTAL_API_BASE_URL;
@@ -86,6 +100,46 @@ export async function getProgram(id: string): Promise<PublicProgram | null> {
   } catch {
     return null;
   }
+}
+
+export async function getBlogListing(filters: { q?: string; category?: string; page?: string | number } = {}) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters)) if (value) params.set(key, String(value));
+  try {
+    const response = await fetch(`${apiBase()}/api/public/blog?${params}`, { next: { revalidate: 60 } });
+    if (!response.ok) throw new Error("Blog is unavailable");
+    return { available: true, ...await response.json() as { posts: PublicBlogCard[]; featured: PublicBlogCard | null; pagination: { page: number; pageSize: number; total: number; pageCount: number } } };
+  } catch {
+    return { available: false, posts: [] as PublicBlogCard[], featured: null, pagination: { page: 1, pageSize: 9, total: 0, pageCount: 1 } };
+  }
+}
+
+export async function getBlogPost(slug: string): Promise<PublicBlogPost | null> {
+  try {
+    const response = await fetch(`${apiBase()}/api/public/blog/${encodeURIComponent(slug)}`, { next: { revalidate: 60 } });
+    if (!response.ok) return null;
+    return (await response.json() as { post?: PublicBlogPost }).post ?? null;
+  } catch { return null; }
+}
+
+export async function getScholarshipListing(filters: { q?: string; country?: string; category?: string; level?: string; page?: string | number } = {}) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters)) if (value) params.set(key, String(value));
+  try {
+    const response = await fetch(`${apiBase()}/api/public/scholarships?${params}`, { next: { revalidate: 120 } });
+    if (!response.ok) throw new Error("Scholarship catalog is unavailable");
+    return { available: true, ...await response.json() as { scholarships: PublicScholarship[]; countries: string[]; categories: string[]; studyLevels: string[]; pagination: { page: number; pageSize: number; total: number; pageCount: number } } };
+  } catch {
+    return { available: false, scholarships: [] as PublicScholarship[], countries: [] as string[], categories: [] as string[], studyLevels: [] as string[], pagination: { page: 1, pageSize: 12, total: 0, pageCount: 1 } };
+  }
+}
+
+export async function getScholarship(slug: string): Promise<PublicScholarship | null> {
+  try {
+    const response = await fetch(`${apiBase()}/api/public/scholarships/${encodeURIComponent(slug)}`, { next: { revalidate: 120 } });
+    if (!response.ok) return null;
+    return (await response.json() as { scholarship?: PublicScholarship }).scholarship ?? null;
+  } catch { return null; }
 }
 
 export function formatMoney(value: string | number | null | undefined, currency = "MYR") {
