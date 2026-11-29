@@ -66,7 +66,7 @@ export async function canManageExistingUser(
 export function creatableRoles(actor: Role): Role[] {
   switch (actor) {
     case "SUPER_ADMIN":
-      return ["MANAGER", "AGENCY", "COUNSELOR", "STUDENT"];
+      return ["SUPER_ADMIN", "MANAGER", "AGENCY", "COUNSELOR", "STUDENT"];
     case "MANAGER":
       return ["AGENCY", "COUNSELOR", "STUDENT"];
     // Agencies add application officers/consultants and the students they

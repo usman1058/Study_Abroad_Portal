@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
+import { ChevronDown, ChevronUp, UserPlus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -12,11 +13,16 @@ import type { Role } from "@/generated/prisma/client";
 export function UserForm({
   allowedRoles,
   counselors,
+  triggerLabel = "Create user",
+  formTitle = "Create a new account",
 }: {
   allowedRoles: Role[];
   counselors: { id: string; label: string }[];
+  triggerLabel?: string;
+  formTitle?: string;
 }) {
   const router = useRouter();
+  const formId = useId();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -62,15 +68,26 @@ export function UserForm({
     }
   }
 
-  if (!open) {
-    return (
-      <Button onClick={() => setOpen(true)}>+ Create user</Button>
-    );
+  function hideForm() {
+    if (loading) return;
+    setOpen(false);
+    setError(null);
+  }
+
+  function discardForm() {
+    if (loading) return;
+    hideForm();
+    setForm({ role: allowedRoles[0] ?? "STUDENT", email: "", password: "", userTitle: "", firstName: "", lastName: "", gender: "", phone: "", country: "", companyName: "", assignedCounselorId: "" });
   }
 
   return (
-    <form onSubmit={submit} className="space-y-4 rounded-xl border border-line bg-white p-5 dark:border-navy-700 dark:bg-navy-900">
-      <h3 className="font-semibold">Create a new account</h3>
+    <section className="overflow-hidden rounded-2xl border border-line bg-white shadow-sm dark:border-navy-700 dark:bg-navy-900" aria-label={formTitle}>
+      <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:px-5">
+        <div className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-brand-50 text-brand-700 dark:bg-brand-950/50 dark:text-brand-300"><UserPlus aria-hidden="true" className="h-5 w-5" /></span><div><h3 className="font-semibold">{formTitle}</h3><p className="text-xs text-ink-muted">Create an account with the right access level.</p></div></div>
+        <Button type="button" variant="outline" aria-expanded={open} aria-controls={formId} onClick={() => open ? hideForm() : setOpen(true)}>{open ? <><ChevronUp aria-hidden="true" className="h-4 w-4" />Hide form</> : <><ChevronDown aria-hidden="true" className="h-4 w-4" />{triggerLabel}</>}</Button>
+      </div>
+      {open && <form id={formId} onSubmit={submit} className="space-y-4 border-t border-line bg-canvas/50 p-4 dark:border-navy-700 dark:bg-navy-950/40 sm:p-5">
+      <div className="flex items-center justify-between gap-3"><p className="text-sm text-ink-muted">Complete the account details below. Hide this section to come back to it later.</p><button type="button" onClick={hideForm} disabled={loading} aria-label="Hide account form" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-ink-muted hover:bg-white hover:text-ink disabled:opacity-50 dark:hover:bg-navy-800"><X aria-hidden="true" className="h-4 w-4" /></button></div>
       {error && <div role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
@@ -150,10 +167,11 @@ export function UserForm({
         <Button type="submit" disabled={loading}>
           {loading ? "Creating…" : "Create account"}
         </Button>
-        <Button type="button" variant="outline" onClick={() => setOpen(false)}>
-          Cancel
+        <Button type="button" variant="outline" onClick={discardForm} disabled={loading}>
+          Discard
         </Button>
       </div>
-    </form>
+    </form>}
+    </section>
   );
 }

@@ -12,7 +12,7 @@ import { sendCredentialsEmail, sendStaffNewStudentEmail } from "@/lib/mail";
 import { getStudentSupportRecipients } from "@/lib/student-notifications";
 
 const createSchema = z.object({
-  role: z.enum(["MANAGER", "COUNSELOR", "AGENCY", "STUDENT"]),
+  role: z.enum(["SUPER_ADMIN", "MANAGER", "COUNSELOR", "AGENCY", "STUDENT"]),
   email: emailField(),
   password: passwordField(),
   userTitle: optionalText(10),
@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
     if (!actor) return fail("Unauthorized", 401);
 
     // Target must be below the actor in the hierarchy.
-    if (!canManageUser(actor, { id: "placeholder", role: data.role })) {
+    if (!(actor.role === "SUPER_ADMIN" && data.role === "SUPER_ADMIN") && !canManageUser(actor, { id: "placeholder", role: data.role })) {
       return fail("You cannot create this role", 403);
     }
 

@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Image from "next/image";
-import { ArrowLeft, ArrowRight, CalendarDays, GraduationCap } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, CalendarDays, Clock3, GraduationCap } from "lucide-react";
 import { getBlogPost, portalUrl } from "@/lib/portal";
 import { pageMetadata } from "@/lib/seo";
-import { MarkdownArticle } from "@/components/markdown-article";
+import { getArticleHeadings, getArticleReadingTime, MarkdownArticle } from "@/components/markdown-article";
 import { AdSenseUnit } from "@/components/adsense-unit";
 
 const label: Record<string, string> = { STUDY_GUIDE: "Study guide", SCHOLARSHIP: "Scholarship", PROGRAM: "Study program", SHORT_COURSE: "Short course", NEWS: "News" };
@@ -21,14 +21,29 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
   const relatedHref = post.scholarship ? `/scholarships/${encodeURIComponent(post.scholarship.slug)}` : post.program?.slug ? `/applications/${encodeURIComponent(post.program.slug)}` : post.shortCourse ? portalUrl(`/short-courses/${encodeURIComponent(post.shortCourse.id)}`) : "";
   const relatedTitle = post.scholarship?.name ?? post.program?.name ?? post.shortCourse?.title;
   const paragraphs = post.contentMarkdown.trim().split(/\n\s*\n/).filter(Boolean).length;
+  const headings = getArticleHeadings(post.contentMarkdown);
+  const readingTime = getArticleReadingTime(post.contentMarkdown);
   return <>
     <div className="border-b border-slate-200 bg-ivory"><div className="site-container py-4"><nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 text-sm text-slate-500"><Link href="/" className="hover:text-blue">Home</Link><span aria-hidden="true">/</span><Link href="/blog" className="hover:text-blue">Blog</Link><span aria-hidden="true">/</span><span aria-current="page" className="max-w-[65vw] truncate font-semibold text-navy">{post.title}</span></nav></div></div>
-    <article className="site-container max-w-5xl py-9 sm:py-14"><header className="mx-auto max-w-3xl"><Link href="/blog" className="inline-flex min-h-9 items-center gap-2 text-sm font-bold text-blue-dark hover:text-violet"><ArrowLeft className="h-4 w-4" />All articles</Link><div className="mt-5 flex flex-wrap gap-2"><span className="rounded-full bg-blue-soft px-3 py-1 text-xs font-bold text-blue-dark">{label[post.category] ?? "Study abroad"}</span>{post.tags.map((tag) => <span key={tag} className="rounded-full bg-violet-soft px-3 py-1 text-xs font-semibold text-violet">{tag}</span>)}</div><h1 className="mt-4 font-display text-4xl font-extrabold leading-tight text-navy sm:text-5xl">{post.title}</h1><p className="mt-5 text-lg leading-8 text-slate-600">{post.excerpt}</p><div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-slate-500"><span>By {post.author.firstName} {post.author.lastName}</span>{date && <time dateTime={date.toISOString()} className="inline-flex items-center gap-1.5"><CalendarDays className="h-4 w-4" />{date.toLocaleDateString(undefined, { dateStyle: "long" })}</time>}</div></header>
-      {post.coverImageUrl && <div className="relative mt-8 aspect-[16/8] overflow-hidden rounded-3xl bg-gradient-to-br from-blue-soft to-violet-soft shadow-lg"><Image src={post.coverImageUrl} alt="" fill priority unoptimized sizes="(max-width: 1024px) 100vw, 960px" className="object-cover" /></div>}
-      <AdSenseUnit label="Sponsored" />
-      <div className="mx-auto mt-9 max-w-3xl"><MarkdownArticle markdown={post.contentMarkdown} adAfterParagraph={post.adBreakAfterParagraph} /></div>
-      {relatedTitle && relatedHref && <aside className="mx-auto mt-10 max-w-3xl rounded-3xl border border-blue/15 bg-gradient-to-br from-blue-soft via-white to-violet-soft p-5 sm:p-7"><p className="eyebrow inline-flex items-center gap-2"><GraduationCap className="h-4 w-4" /> Explore the listing</p><h2 className="mt-2 font-display text-2xl font-bold text-navy">{relatedTitle}</h2><p className="mt-2 text-sm leading-6 text-slate-600">Review the official listing details and check current availability before you apply.</p><Link href={relatedHref} className="btn-primary mt-5">View related opportunity <ArrowRight className="h-4 w-4" /></Link></aside>}
-      {paragraphs < 4 && <div className="mx-auto mt-8 max-w-3xl"><AdSenseUnit label="Sponsored" /></div>}
+    <article className="site-container max-w-6xl py-8 sm:py-12">
+      <header className="relative mx-auto max-w-5xl overflow-hidden rounded-[2rem] border border-blue/10 bg-gradient-to-br from-ivory via-white to-violet-soft/70 px-5 py-7 shadow-[0_24px_70px_rgba(17,31,65,0.08)] sm:px-10 sm:py-11">
+        <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full border-[24px] border-white/60" />
+        <div className="relative"><Link href="/blog" className="inline-flex min-h-9 items-center gap-2 text-sm font-bold text-blue-dark hover:text-violet"><ArrowLeft className="h-4 w-4" />All articles</Link>
+          <div className="mt-6 flex flex-wrap items-center gap-2"><span className="rounded-full bg-blue-soft px-3 py-1.5 text-xs font-bold text-blue-dark">{label[post.category] ?? "Study abroad"}</span>{post.tags.slice(0, 4).map((tag) => <span key={tag} className="rounded-full border border-violet/10 bg-white/80 px-3 py-1.5 text-xs font-semibold text-violet">{tag}</span>)}</div>
+          <h1 className="mt-5 max-w-4xl font-display text-4xl font-extrabold leading-[1.08] tracking-tight text-navy sm:text-5xl lg:text-6xl">{post.title}</h1>
+          <p className="mt-5 max-w-3xl text-lg leading-8 text-slate-600 sm:text-xl sm:leading-9">{post.excerpt}</p>
+          <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-slate-200/80 pt-5 text-sm text-slate-600"><span className="inline-flex items-center gap-2"><span className="grid h-9 w-9 place-items-center rounded-full bg-gradient-to-br from-blue-soft to-violet-soft font-bold text-blue-dark">{post.author.firstName.slice(0, 1)}{post.author.lastName.slice(0, 1)}</span><span><span className="block text-[11px] font-semibold uppercase tracking-wide text-slate-400">Written by</span><span className="font-bold text-navy">{post.author.firstName} {post.author.lastName}</span></span></span>{date && <time dateTime={date.toISOString()} className="inline-flex items-center gap-2"><CalendarDays className="h-4 w-4 text-blue" />{date.toLocaleDateString(undefined, { dateStyle: "long" })}</time>}<span className="inline-flex items-center gap-2"><Clock3 className="h-4 w-4 text-violet" />{readingTime} min read</span></div>
+        </div>
+      </header>
+      {post.coverImageUrl && <figure className="relative mx-auto mt-7 aspect-[16/8] max-w-5xl overflow-hidden rounded-[1.75rem] border border-slate-200 bg-gradient-to-br from-blue-soft to-violet-soft shadow-[0_24px_64px_rgba(17,31,65,0.12)] sm:aspect-[16/7]"><Image src={post.coverImageUrl} alt="" fill priority unoptimized sizes="(max-width: 1024px) 100vw, 1024px" className="object-cover" /></figure>}
+      <div className="mx-auto mt-8 max-w-5xl"><AdSenseUnit label="Sponsored" /></div>
+      <div className="mx-auto mt-10 grid max-w-5xl gap-8 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-12">
+        {headings.length > 0 && <aside className="h-fit rounded-2xl border border-slate-200 bg-gradient-to-br from-white to-blue-soft/50 p-5 shadow-sm lg:sticky lg:top-28"><p className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.14em] text-blue-dark"><BookOpen className="h-4 w-4" /> In this guide</p><nav aria-label="Article sections" className="mt-4"><ol className="space-y-1 border-l border-blue/15 pl-3">{headings.map((heading) => <li key={heading.id}><a href={`#${heading.id}`} className="block rounded-r-lg px-2 py-2 text-sm leading-5 text-slate-600 transition hover:bg-white hover:text-blue-dark">{heading.title}</a></li>)}</ol></nav><p className="mt-5 border-t border-slate-200 pt-4 text-xs leading-5 text-slate-500">Always confirm current application rules with the relevant institution or official authority.</p></aside>}
+        <div className="mx-auto w-full max-w-3xl"><MarkdownArticle markdown={post.contentMarkdown} adAfterParagraph={post.adBreakAfterParagraph} />
+          {relatedTitle && relatedHref && <aside className="mt-12 overflow-hidden rounded-3xl border border-blue/15 bg-gradient-to-br from-blue-soft via-white to-violet-soft p-6 shadow-sm sm:p-8"><p className="eyebrow inline-flex items-center gap-2"><GraduationCap className="h-4 w-4" /> Explore the listing</p><h2 className="mt-2 font-display text-2xl font-bold text-navy">{relatedTitle}</h2><p className="mt-2 text-sm leading-6 text-slate-600">Review the official listing details and check current availability before you apply.</p><Link href={relatedHref} className="btn-primary mt-5">View related opportunity <ArrowRight className="h-4 w-4" /></Link></aside>}
+          {paragraphs < 4 && <div className="mt-8"><AdSenseUnit label="Sponsored" /></div>}
+        </div>
+      </div>
     </article>
   </>;
 }

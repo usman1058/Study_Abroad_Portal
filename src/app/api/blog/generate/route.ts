@@ -2,6 +2,22 @@ import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { fail, ok, requireUser, serverError } from "@/lib/api";
 import { getBlogAiConfig } from "@/lib/blog-ai";
+import { z } from "zod";
+
+const generatedDraftSchema = z.object({
+  title: z.string().trim().min(8).max(180),
+  slug: z.string().trim().min(1).max(180).optional(),
+  excerpt: z.string().trim().min(30).max(500),
+  contentMarkdown: z.string().trim().min(100).max(40000),
+  seoTitle: z.string().trim().min(1).max(70),
+  seoDescription: z.string().trim().min(1).max(180),
+  tags: z.array(z.string().trim().min(1).max(40)).max(12),
+  adBreakAfterParagraph: z.number().int().min(2).max(12),
+});
+
+function slugify(value: string) {
+  return value.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 120) || "study-abroad-guide";
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -42,8 +58,8 @@ export async function POST(req: NextRequest) {
         model: config.model,
         response_format: { type: "json_object" },
         messages: [
-          { role: "system", content: "You write clear, useful, search-friendly editorial content for CheckMyUni, an international study guidance platform. Return JSON only with keys title, slug, excerpt, contentMarkdown, seoTitle, seoDescription, tags. Write accurate details based only on supplied source data. Never invent scholarship benefits, deadlines, eligibility, prices, rankings, guarantees, or application terms. When facts are missing, say readers should confirm with the institution or advisor. Use markdown headings and practical paragraphs. Produce 700-1000 words unless the source is too limited; then be concise and transparent." },
-          { role: "user", content: JSON.stringify({ request: brief, category: body.category, source }) },
+          { role: "system", content: "You are CheckMyUni's careful study-abroad editor. Create a complete, editable article draft from the topic and optional verified catalog record. Return one valid JSON object with exactly these fields: title (8-180 characters), slug (short lowercase URL slug), excerpt (30-500 characters), contentMarkdown (a useful article with markdown section headings, paragraphs, and lists; 700-1000 words when the topic supports it), seoTitle (1-70 characters), seoDescription (1-180 characters), tags (up to 12 short strings), and adBreakAfterParagraph (an integer from 2 to 12; choose a natural placement after an early explanatory paragraph). Do not include HTML or image URLs. Never invent scholarship benefits, deadlines, eligibility, prices, rankings, guarantees, legal or visa outcomes, or application terms. Use only facts in supplied catalog data. If details are not supplied, say what readers should verify with the institution or an authorized advisor. Keep general advice clearly general, practical, and original. The article remains a draft for human review." },
+          { role: "user", content: JSON.stringify({ topic: brief, category: body.category, source }) },
         ],
         temperature: 0.55,
       }),
@@ -58,6 +74,8 @@ export async function POST(req: NextRequest) {
     if (!content) return fail("The AI provider returned an empty draft.", 502);
     let draft: unknown;
     try { draft = JSON.parse(content); } catch { return fail("The AI provider returned an unreadable draft. Please try again.", 502); }
-    return ok(draft, { headers: { "Cache-Control": "no-store, max-age=0" } });
+    const validated = generatedDraftSchema.safeParse(draft);
+    if (!validated.success) return fail("The AI returned an incomplete draft. Please generate it again.", 502);
+    return ok({ ...validated.data, slug: slugify(validated.data.slug || validated.data.title) }, { headers: { "Cache-Control": "no-store, max-age=0" } });
   } catch (error) { return serverError(error); }
 }
