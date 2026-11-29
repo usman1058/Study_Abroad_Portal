@@ -1,8 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import Image from "next/image";
 import { signOut } from "next-auth/react";
 import { useRouter } from "next/navigation";
+import QRCode from "qrcode";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -11,10 +13,26 @@ type SetupPayload = { secret: string; otpauthUri: string };
 export function TwoFactorSetup({ alreadyEnabled }: { alreadyEnabled: boolean }) {
   const router = useRouter();
   const [setup, setSetup] = useState<SetupPayload | null>(null);
+  const [qrDataUrl, setQrDataUrl] = useState("");
+  const [qrError, setQrError] = useState("");
   const [code, setCode] = useState("");
   const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!setup?.otpauthUri) return;
+    let active = true;
+    setQrDataUrl(""); setQrError("");
+    QRCode.toDataURL(setup.otpauthUri, {
+      errorCorrectionLevel: "M",
+      margin: 2,
+      width: 240,
+      color: { dark: "#111827", light: "#ffffff" },
+    }).then((dataUrl) => { if (active) setQrDataUrl(dataUrl); })
+      .catch(() => { if (active) setQrError("The QR code could not be rendered. You can still enter the setup key manually."); });
+    return () => { active = false; };
+  }, [setup?.otpauthUri]);
 
   async function start() {
     setBusy(true); setError("");
@@ -51,7 +69,13 @@ export function TwoFactorSetup({ alreadyEnabled }: { alreadyEnabled: boolean }) 
       <p className="mt-3 text-muted-foreground">Super Admin access requires an authenticator app. Set it up now, then use its six digit code at each sign in.</p>
       <Button className="mt-6" disabled={busy} onClick={start}>{busy ? "Starting…" : "Start secure setup"}</Button>
     </> : <>
-      <ol className="mt-4 list-decimal space-y-2 pl-5 text-sm text-muted-foreground"><li>Add a new account in your authenticator app.</li><li>Enter the setup key below (or copy the provisioning URI into a compatible app).</li><li>Enter the current six digit code to verify.</li></ol>
+      <ol className="mt-4 list-decimal space-y-2 pl-5 text-sm text-muted-foreground"><li>Open your authenticator app and choose to add an account by scanning a QR code.</li><li>Scan this code. If scanning is unavailable, enter the setup key below manually.</li><li>Enter the current six digit code to verify.</li></ol>
+      <div className="mt-5 flex flex-col items-center rounded-xl border bg-white p-4 text-center">
+        <p className="mb-3 text-sm font-semibold text-slate-900">Scan with your authenticator app</p>
+        {qrDataUrl ? <Image src={qrDataUrl} alt="Authenticator setup QR code" width={240} height={240} unoptimized className="h-60 w-60 rounded-md" /> : <p role="status" className="grid h-60 w-60 place-items-center rounded-md bg-slate-50 text-sm text-slate-600">Generating QR code…</p>}
+        {qrError && <p role="alert" className="mt-2 max-w-sm text-xs text-amber-800">{qrError}</p>}
+        <p className="mt-2 max-w-sm text-xs text-slate-600">The QR code is created in this browser. It contains your account’s private setup secret.</p>
+      </div>
       <label htmlFor="setup-key" className="mt-5 block text-sm font-medium">Setup key</label><Input id="setup-key" readOnly value={setup.secret} className="mt-1 font-mono" onFocus={(event) => event.currentTarget.select()} />
       <details className="mt-3 text-sm"><summary className="cursor-pointer">Show provisioning URI</summary><code className="mt-2 block break-all rounded bg-muted p-3">{setup.otpauthUri}</code></details>
       <form onSubmit={confirm} className="mt-5 space-y-3"><label htmlFor="mfa-code" className="block text-sm font-medium">Authenticator code</label><Input id="mfa-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="[0-9]{6}" required value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="123456" /><Button type="submit" disabled={busy || code.length !== 6}>{busy ? "Verifying…" : "Verify and enable"}</Button></form>
