@@ -11,5 +11,5 @@ export default async function TwoFactorSetupPage() {
   if (actor.role !== "SUPER_ADMIN") redirect("/home");
   if (actor.mfaVerified) redirect("/home");
   const enabled = await prisma.user.findUnique({ where: { id: actor.id }, select: { twoFactorEnabled: true } });
-  return <main className="mx-auto flex min-h-screen max-w-2xl items-center px-4 py-12"><TwoFactorSetup alreadyEnabled={Boolean(enabled?.twoFactorEnabled)} /></main>;
+  return <main className="mx-auto flex min-h-screen max-w-2xl items-center px-4 py-12"><TwoFactorSetup alreadyEnabled={Boolean(enabled?.twoFactorEnabled)} enrollmentAllowed={actor.mfaEnrollmentRequired} /></main>;
 }

@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 
 type SetupPayload = { secret: string; otpauthUri: string };
 
-export function TwoFactorSetup({ alreadyEnabled }: { alreadyEnabled: boolean }) {
+export function TwoFactorSetup({ alreadyEnabled, enrollmentAllowed }: { alreadyEnabled: boolean; enrollmentAllowed: boolean }) {
   const router = useRouter();
   const [setup, setSetup] = useState<SetupPayload | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState("");
@@ -19,6 +19,7 @@ export function TwoFactorSetup({ alreadyEnabled }: { alreadyEnabled: boolean }) 
   const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [reauthenticationRequired, setReauthenticationRequired] = useState(false);
 
   useEffect(() => {
     if (!setup?.otpauthUri) return;
@@ -39,7 +40,10 @@ export function TwoFactorSetup({ alreadyEnabled }: { alreadyEnabled: boolean }) 
     try {
       const response = await fetch("/api/auth/two-factor/setup", { method: "POST", cache: "no-store" });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Could not start setup.");
+      if (!response.ok) {
+        if (response.status === 401) setReauthenticationRequired(true);
+        throw new Error(data.error || "Could not start setup.");
+      }
       setSetup(data);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not start setup."); }
     finally { setBusy(false); }
@@ -50,18 +54,25 @@ export function TwoFactorSetup({ alreadyEnabled }: { alreadyEnabled: boolean }) 
     try {
       const response = await fetch("/api/auth/two-factor/confirm", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code }), cache: "no-store" });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Could not verify code.");
+      if (!response.ok) {
+        if (response.status === 401 || response.status === 409 || response.status === 410) setReauthenticationRequired(true);
+        throw new Error(data.error || "Could not verify code.");
+      }
       setRecoveryCodes(data.recoveryCodes);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not verify code."); }
     finally { setBusy(false); }
   }
 
   async function finish() { await signOut({ redirect: false }); router.replace("/partner/login?mfa=enabled"); router.refresh(); }
+  async function restartSignIn() { await signOut({ redirect: false }); router.replace("/partner/login?mfa=setup"); router.refresh(); }
 
   return <section className="w-full rounded-2xl border bg-card p-6 shadow-sm sm:p-8">
     <p className="text-sm font-semibold uppercase tracking-wide text-primary">Required account security</p>
     <h1 className="mt-2 text-2xl font-bold">Set up two-factor authentication</h1>
-    {alreadyEnabled ? <><p className="mt-3 text-muted-foreground">Two-factor authentication is already enabled for this account. Sign in again and enter your authenticator code.</p><Button className="mt-6" onClick={finish}>Sign in again</Button></> : recoveryCodes ? <>
+    {alreadyEnabled ? <><p className="mt-3 text-muted-foreground">Two-factor authentication is already enabled for this account. Sign in again and enter your authenticator code.</p><Button className="mt-6" onClick={finish}>Sign in again</Button></> : !enrollmentAllowed ? <>
+      <p className="mt-3 text-muted-foreground">Your Super Admin setup session is missing or expired. Sign in again to start a fresh, time-limited enrollment session.</p>
+      <Button className="mt-6" disabled={busy} onClick={restartSignIn}>{busy ? "Signing out…" : "Sign out and sign in again"}</Button>
+    </> : recoveryCodes ? <>
       <p className="mt-3 text-muted-foreground">Save these recovery codes somewhere private. Each code works once. They will not be shown again.</p>
       <ul className="my-5 grid grid-cols-2 gap-2 rounded-lg bg-muted p-4 font-mono text-sm">{recoveryCodes.map((item) => <li key={item}>{item}</li>)}</ul>
       <Button onClick={finish}>I saved them — sign out</Button>
@@ -81,5 +92,6 @@ export function TwoFactorSetup({ alreadyEnabled }: { alreadyEnabled: boolean }) 
       <form onSubmit={confirm} className="mt-5 space-y-3"><label htmlFor="mfa-code" className="block text-sm font-medium">Authenticator code</label><Input id="mfa-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="[0-9]{6}" required value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="123456" /><Button type="submit" disabled={busy || code.length !== 6}>{busy ? "Verifying…" : "Verify and enable"}</Button></form>
     </>}
     {error && <p role="alert" className="mt-4 text-sm text-destructive">{error}</p>}
+    {reauthenticationRequired && <Button className="mt-3" disabled={busy} onClick={restartSignIn}>Sign out and sign in again</Button>}
   </section>;
 }
