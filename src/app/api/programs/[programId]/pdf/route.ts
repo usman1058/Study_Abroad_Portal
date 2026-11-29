@@ -55,7 +55,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
       },
     });
   } catch (e) {
-    console.error("[api] program pdf failed:", e);
+    console.error("[api] program pdf failed", { name: e instanceof Error ? e.name : "unknown" });
     return new Response("Failed to generate PDF", { status: 500 });
   }
 }

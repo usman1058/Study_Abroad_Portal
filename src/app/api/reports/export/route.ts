@@ -62,7 +62,7 @@ export async function GET(req: Request) {
     const rows = await prisma.shortCourseEnrollment.findMany({ where: enrollmentWhere, select: { id: true, status: true, enrolledAt: true, approvedAt: true, student: { select: { id: true, firstName: true, lastName: true, email: true } }, shortCourse: { select: { title: true, provider: true, category: true, fee: true, paymentType: true } } }, orderBy: { enrolledAt: "asc" } });
     return csvResponse(dataset, ["Enrollment ID", "Status", "Enrolled", "Approved", "Student ID", "Student", "Email", "Course", "Provider", "Category", "Fee (MYR)", "Payment type"], rows.map((enrollment) => [enrollment.id, enrollment.status, enrollment.enrolledAt.toISOString(), enrollment.approvedAt?.toISOString(), enrollment.student.id, `${enrollment.student.firstName} ${enrollment.student.lastName}`, enrollment.student.email, enrollment.shortCourse.title, enrollment.shortCourse.provider, enrollment.shortCourse.category, enrollment.shortCourse.fee.toString(), enrollment.shortCourse.paymentType]));
   } catch (error) {
-    console.error("[api] report export failed:", error);
+    console.error("[api] report export failed", { name: error instanceof Error ? error.name : "unknown" });
     return new Response("Unable to create report export.", { status: 500 });
   }
 }

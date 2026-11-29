@@ -81,6 +81,8 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
           <p className="text-sm text-ink-muted">Financial ledger. Staff record payments and refunds here; no online payment is collected by this page.</p>
         </div>
         <TransactionForm
+          allowedTypes={user.role === "SUPER_ADMIN" ? TRANSACTION_TYPES : TRANSACTION_TYPES.filter((entry) => entry !== "COMMISSION_PAYOUT" && entry !== "REFUND")}
+          requireRelation={user.role === "AGENCY" || user.role === "COUNSELOR"}
           students={students.map((s) => ({ id: s.id, label: `${s.firstName} ${s.lastName}` }))}
           agencies={agencies.map((a) => ({ id: a.id, label: `${a.companyName ?? `${a.firstName} ${a.lastName}`}` }))}
         />

@@ -66,7 +66,7 @@ export async function GET(req: NextRequest, { params }: Params) {
       },
     });
   } catch (e) {
-    console.error("[api] shortlist pdf failed:", e);
+    console.error("[api] shortlist pdf failed", { name: e instanceof Error ? e.name : "unknown" });
     return new Response("Failed to generate PDF", { status: 500 });
   }
 }

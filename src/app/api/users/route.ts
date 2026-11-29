@@ -10,6 +10,8 @@ import type { Role } from "@/generated/prisma/client";
 import { requiredName, emailField, passwordField, optionalText } from "@/lib/validation";
 import { sendCredentialsEmail, sendStaffNewStudentEmail } from "@/lib/mail";
 import { getStudentSupportRecipients } from "@/lib/student-notifications";
+import { createPasswordResetToken } from "@/lib/password-reset";
+import { portalBaseUrl } from "@/lib/portal-url";
 
 const createSchema = z.object({
   role: z.enum(["SUPER_ADMIN", "MANAGER", "COUNSELOR", "AGENCY", "STUDENT"]),
@@ -117,10 +119,11 @@ export async function POST(req: NextRequest) {
       after: { role: created.role, email: created.email },
     });
 
-    // The account is active immediately, so send the welcome and the sign-in
-    // details straight away. Mail failures are logged and never block creation.
+    // Never email a password; give the user a short-lived, single-use link to set one.
     const name = `${data.firstName} ${data.lastName}`.trim();
-    await sendCredentialsEmail(created.email, { name, email: created.email, password: data.password, student: created.role === "STUDENT", temporary: false });
+    const setPasswordToken = createPasswordResetToken({ id: created.id, passwordHash });
+    const setPasswordUrl = `${portalBaseUrl()}/reset-password#token=${encodeURIComponent(setPasswordToken)}`;
+    await sendCredentialsEmail(created.email, { name, email: created.email, setPasswordUrl, student: created.role === "STUDENT" });
 
     return ok({ id: created.id }, { status: 201 });
   } catch (e) {

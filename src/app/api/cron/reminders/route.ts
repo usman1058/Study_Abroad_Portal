@@ -17,6 +17,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
   }
 
+  await prisma.rateLimitBucket.deleteMany({ where: { resetAt: { lt: new Date() } } });
+
   let sent = 0;
 
   // Daily dedupe guard — skip candidates already reminded within the last 24h

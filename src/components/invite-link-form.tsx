@@ -14,7 +14,7 @@ export function InviteLinkForm({ roles }: { roles: Role[] }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<{ url: string; emailStatus: "sent" | "logged"; fallbackPassword?: string } | null>(null);
+  const [result, setResult] = useState<{ url: string; emailStatus: "sent" | "logged" } | null>(null);
   const [form, setForm] = useState({
     email: "",
     role: roles[0] ?? "STUDENT" as Role,
@@ -45,7 +45,7 @@ export function InviteLinkForm({ roles }: { roles: Role[] }) {
         setError(json.error ?? "Could not create this account invitation.");
         return;
       }
-      setResult({ url: `${window.location.origin}${json.data.url}`, emailStatus: json.data.emailStatus, fallbackPassword: json.data.fallbackPassword });
+      setResult({ url: `${window.location.origin}${json.data.url}`, emailStatus: json.data.emailStatus });
       setForm((current) => ({ ...current, email: "", firstName: "", lastName: "" }));
       setOpen(false);
       router.refresh();
@@ -102,7 +102,6 @@ export function InviteLinkForm({ roles }: { roles: Role[] }) {
       {result && (
         <div role="status" className={`rounded-lg p-3 text-sm ${result.emailStatus === "sent" ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-200" : "bg-amber-50 text-amber-900 dark:bg-amber-900/30 dark:text-amber-200"}`}>
           <p className="font-semibold">{result.emailStatus === "sent" ? "Invitation email sent." : "Account created, but email delivery could not be confirmed."}</p>
-          {result.fallbackPassword && <p className="mt-1">Temporary password (share securely): <code className="select-all font-semibold">{result.fallbackPassword}</code></p>}
           <p className="mt-1">Invitation page:</p>
           <code className="break-all text-xs">{result.url}</code>
         </div>

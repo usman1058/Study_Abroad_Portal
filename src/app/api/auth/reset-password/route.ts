@@ -42,7 +42,11 @@ export async function POST(req: NextRequest) {
     }
 
     const passwordHash = await bcrypt.hash(parsed.data.password, 12);
-    await prisma.user.update({ where: { id: user.id }, data: { passwordHash, mustChangePassword: false } });
+    const changed = await prisma.user.updateMany({
+      where: { id: user.id, status: "active", passwordHash: user.passwordHash },
+      data: { passwordHash, mustChangePassword: false },
+    });
+    if (!changed.count) return fail("This reset link is invalid or has expired. Request a new one.", 400);
 
     await logAudit({
       actorId: user.id,

@@ -7,7 +7,7 @@
     },
     {
       "path": "/api/cron/publish-blog",
-      "schedule": "15 0 * * *"
+      "schedule": "* * * * *"
     }
   ]
 }

@@ -38,7 +38,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
       },
     });
   } catch (error) {
-    console.error("[api] short course pdf failed:", error);
+    console.error("[api] short course pdf failed", { name: error instanceof Error ? error.name : "unknown" });
     return new Response("Failed to generate PDF", { status: 500 });
   }
 }

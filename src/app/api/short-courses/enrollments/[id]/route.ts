@@ -31,14 +31,17 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (enrollment.status !== "pending_approval") return fail("Only receipts awaiting approval can be reviewed", 409);
 
     const newStatus = parsed.data.status;
-    const updated = await prisma.shortCourseEnrollment.update({
-      where: { id },
+    const result = await prisma.shortCourseEnrollment.updateMany({
+      where: { id, status: "pending_approval" },
       data: {
         status: newStatus,
         approvedAt: newStatus === "enrolled" ? new Date() : null,
         approvedById: newStatus === "enrolled" ? user.id : null,
       },
-      select: { id: true, status: true, shortCourseId: true, studentId: true },
+    });
+    if (!result.count) return fail("This receipt was already reviewed. Refresh to see the latest status.", 409);
+    const updated = await prisma.shortCourseEnrollment.findUniqueOrThrow({
+      where: { id }, select: { id: true, status: true, shortCourseId: true, studentId: true },
     });
 
     await logAudit({ actorId: user.id, action: "update", entityType: "ShortCourseEnrollment", entityId: id, after: { status: newStatus } });

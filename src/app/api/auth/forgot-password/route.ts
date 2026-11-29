@@ -6,6 +6,7 @@ import { rateLimit } from "@/lib/rate-limit";
 import { emailField } from "@/lib/validation";
 import { createPasswordResetToken } from "@/lib/password-reset";
 import { sendPasswordResetEmail } from "@/lib/mail";
+import { portalBaseUrl } from "@/lib/portal-url";
 
 const forgotPasswordRateLimit = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -31,8 +32,8 @@ export async function POST(req: NextRequest) {
 
     if (user && user.status === "active") {
       const token = createPasswordResetToken(user);
-      const origin = new URL(req.url).origin;
-      const resetUrl = `${origin}/reset-password?token=${encodeURIComponent(token)}`;
+      const origin = portalBaseUrl();
+      const resetUrl = `${origin}/reset-password#token=${encodeURIComponent(token)}`;
       await sendPasswordResetEmail(user.email, resetUrl);
     }
 

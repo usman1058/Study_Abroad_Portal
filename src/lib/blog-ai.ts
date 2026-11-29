@@ -156,7 +156,8 @@ export async function completeBlogAi(config: BlogAiConfig, systemPrompt: string,
   if (!response.ok) {
     const message = result?.error?.message ?? result?.error?.status ?? result?.message;
     const status = response.status === 429 ? 429 : response.status;
-    throw new BlogAiProviderError(typeof message === "string" ? message.slice(0, 300) : `${blogAiProviderLabel(config.provider)} could not complete the request.`, status);
+    const safeMessage = typeof message === "string" ? message.replaceAll(config.apiKey, "[redacted]").slice(0, 300) : `${blogAiProviderLabel(config.provider)} could not complete the request.`;
+    throw new BlogAiProviderError(safeMessage, status);
   }
 
   const text = config.provider === "gemini"

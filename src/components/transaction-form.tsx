@@ -13,9 +13,13 @@ import { usePortalCurrency } from "@/components/currency-provider";
 export function TransactionForm({
   students,
   agencies,
+  allowedTypes,
+  requireRelation,
 }: {
   students: { id: string; label: string }[];
   agencies: { id: string; label: string }[];
+  allowedTypes: string[];
+  requireRelation: boolean;
 }) {
   const router = useRouter();
   const { currency } = usePortalCurrency();
@@ -47,6 +51,10 @@ export function TransactionForm({
     }
     if (amt > 1_000_000_000_000) {
       setError("Amount is too large.");
+      return;
+    }
+    if (requireRelation && !form.relatedStudentId && !form.relatedAgencyId) {
+      setError("Select a related student or agency for this transaction.");
       return;
     }
     setBusy(true);
@@ -87,7 +95,7 @@ export function TransactionForm({
         <div>
           <Label htmlFor="transaction-type">Type</Label>
           <Select id="transaction-type" value={form.type} onChange={(e) => set("type", e.target.value)}>
-            {TRANSACTION_TYPES.map((t) => (
+            {allowedTypes.map((t) => (
               <option key={t} value={t}>{humanize(t)}</option>
             ))}
           </Select>

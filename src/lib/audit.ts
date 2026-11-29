@@ -26,7 +26,7 @@ export async function logAudit(input: AuditInput): Promise<void> {
     });
   } catch (err) {
     // Audit logging must never break the primary operation.
-    console.error("[audit] failed to write audit log", err);
+    console.error("[audit] failed to write audit log", { name: err instanceof Error ? err.name : "unknown" });
   }
 }
 

@@ -176,8 +176,7 @@ function sendOnce(
             });
             return;
           }
-          const detail = Buffer.from(bytes).toString("utf8").slice(0, 300);
-          if (logFailure) console.error(`[storage] ${method} ${key} failed: ${status} ${detail}`);
+          if (logFailure) console.error("[storage] object operation failed", { method, status });
           if (status === 404) reject(new StorageError("The stored file could not be found.", 404));
           else if (status === 401 || status === 403) reject(new StorageError("File storage rejected the request.", 502));
           else reject(new StorageError("File storage is unavailable. Please try again.", 502));
@@ -185,7 +184,7 @@ function sendOnce(
       },
     );
     req.on("error", (error) => {
-      if (logFailure) console.error(`[storage] ${method} ${key} network error:`, error);
+      if (logFailure) console.error("[storage] object operation network error", { method, name: error instanceof Error ? error.name : "unknown" });
       reject(new StorageError("File storage is unavailable. Please try again.", 502));
     });
     req.setTimeout(15_000, () => req.destroy(new Error("File storage request timed out")));
@@ -240,7 +239,7 @@ export async function deleteObject(ref: string | null | undefined): Promise<void
     try {
       await prisma.storedFile.delete({ where: { id: ref.slice(DB_REF_PREFIX.length) } });
     } catch (error) {
-      console.error("[storage] delete failed:", error);
+      console.error("[storage] database file delete failed", { name: error instanceof Error ? error.name : "unknown" });
     }
     return;
   }
@@ -249,7 +248,7 @@ export async function deleteObject(ref: string | null | undefined): Promise<void
   try {
     await send("DELETE", key);
   } catch (error) {
-    console.error("[storage] delete failed:", error);
+    console.error("[storage] object delete failed", { name: error instanceof Error ? error.name : "unknown" });
   }
 }
 

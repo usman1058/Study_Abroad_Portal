@@ -79,6 +79,9 @@ export async function proxy(request: NextRequest) {
     pathname === "/reset-password"
   ) {
     if (authed) {
+      if (role === "SUPER_ADMIN" && !token?.mfaVerified) {
+        return redirectWithCsp(new URL("/two-factor/setup", request.url));
+      }
       return redirectWithCsp(
         new URL(role === "STUDENT" ? "/student-home" : "/home", request.url)
       );
@@ -92,6 +95,10 @@ export async function proxy(request: NextRequest) {
 
   if (token?.mustChangePassword && pathname !== "/settings") {
     return redirectWithCsp(new URL("/settings?passwordChange=required", request.url));
+  }
+
+  if (role === "SUPER_ADMIN" && !token?.mfaVerified && pathname !== "/two-factor/setup") {
+    return redirectWithCsp(new URL("/two-factor/setup", request.url));
   }
 
   if (role === "STUDENT") {
@@ -116,6 +123,7 @@ export const config = {
     "/partner/signup/:path*",
     "/forgot-password/:path*",
     "/reset-password/:path*",
+    "/two-factor/setup/:path*",
     "/invite/:path*",
     "/home/:path*",
     "/advertisements/:path*",

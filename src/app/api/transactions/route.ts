@@ -38,6 +38,18 @@ export async function POST(req: NextRequest) {
 
     const data = parsed.data;
 
+    // Only the Super Admin may create ledger adjustments that pay out commissions
+    // or reverse funds. Other staff can record routine fees and deposits only.
+    if (user.role !== "SUPER_ADMIN" && (data.type === "COMMISSION_PAYOUT" || data.type === "REFUND")) {
+      return fail("Only a Super Admin can record commission payouts or refunds", 403);
+    }
+    if (user.role === "AGENCY" && !data.relatedStudentId && !data.relatedApplicationId && !data.relatedAgencyId) {
+      return fail("Agency transactions must be linked to one of your students, applications, or your agency", 422);
+    }
+    if (user.role === "COUNSELOR" && !data.relatedStudentId && !data.relatedApplicationId) {
+      return fail("Counselor transactions must be linked to one of your assigned students or applications", 422);
+    }
+
     // Data-scope: the student must be accessible to the actor.
     if (data.relatedStudentId) {
       const student = await prisma.user.findUnique({ where: { id: data.relatedStudentId } });

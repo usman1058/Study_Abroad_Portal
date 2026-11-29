@@ -3,6 +3,7 @@ import { z } from "zod";
 import { fail, ok, requireUser, serverError } from "@/lib/api";
 import { BlogAiProviderError, completeBlogAi, getBlogAiConfig } from "@/lib/blog-ai";
 import { prisma } from "@/lib/db";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 const categories = ["STUDY_GUIDE", "SCHOLARSHIP", "PROGRAM", "SHORT_COURSE", "NEWS"] as const;
 const suggestionSchema = z.object({
@@ -25,6 +26,7 @@ export async function GET(_req: NextRequest) {
     const { error, user } = await requireUser();
     if (error) return error;
     if (user.role !== "SUPER_ADMIN") return fail("Only administrators can get editorial suggestions.", 403);
+    if (!await checkRateLimit({ windowMs: 15 * 60 * 1000, maxRequests: 12, keyPrefix: "blog-suggestions" }, user.id)) return fail("Suggestion limit reached. Try again later.", 429);
     const config = await getBlogAiConfig();
     if (!config.apiKey) return fail("Connect and test an AI provider in Settings → Blog AI to load suggestions.", 409);
 

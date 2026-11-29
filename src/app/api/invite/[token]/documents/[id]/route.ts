@@ -32,7 +32,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
   if (!doc || doc.ownerId !== link.studentId) return new Response("Not found", { status: 404 });
 
   if (!isStorageRef(doc.fileUrl) && !doc.fileUrl.startsWith("data:")) {
-    return Response.redirect(doc.fileUrl, 302);
+    return new Response("Document not found", { status: 404, headers: { "Cache-Control": "private, no-store" } });
   }
 
   try {

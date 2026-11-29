@@ -131,6 +131,11 @@ model User {
   gender             String?
   status             String  @default("active") // active / pending / inactive
   mustChangePassword Boolean @default(false)
+  twoFactorEnabled Boolean @default(false)
+  twoFactorSecretEncrypted String? @db.VarChar(512)
+  twoFactorPendingSecretEncrypted String? @db.VarChar(512)
+  twoFactorSetupExpiresAt DateTime?
+  twoFactorRecoveryCodeHashes String[] @default([])
   companyName        String? // agency extra field
   licenseNumber      String? // agency extra field
   preferredCurrency  String  @default("MYR") // currency toggle, §6
@@ -196,6 +201,16 @@ model StoredFile {
   size        Int
   bytes       Bytes
   createdAt   DateTime @default(now())
+}
+
+model RateLimitBucket {
+  key       String   @id @db.VarChar(64)
+  count     Int      @default(0)
+  resetAt   DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([resetAt])
 }
 
 model University {

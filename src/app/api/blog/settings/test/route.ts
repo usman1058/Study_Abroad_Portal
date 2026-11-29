@@ -1,12 +1,14 @@
 import { NextRequest } from "next/server";
 import { fail, ok, requireUser, serverError } from "@/lib/api";
 import { BlogAiProviderError, getBlogAiConfig, getBlogAiEnvironmentKey, isBlogAiProvider, validateBlogAiBaseUrl, completeBlogAi } from "@/lib/blog-ai";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export async function POST(req: NextRequest) {
   try {
     const { error, user } = await requireUser();
     if (error) return error;
     if (user.role !== "SUPER_ADMIN") return fail("Only Super Admins can test AI settings.", 403);
+    if (!await checkRateLimit({ windowMs: 15 * 60 * 1000, maxRequests: 5, keyPrefix: "blog-ai-test" }, user.id)) return fail("Provider test limit reached. Try again later.", 429);
 
     const body = await req.json().catch(() => ({})) as { provider?: unknown; apiKey?: unknown; model?: unknown; baseUrl?: unknown };
     const saved = await getBlogAiConfig();

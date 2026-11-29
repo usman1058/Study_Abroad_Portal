@@ -76,7 +76,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       throw error;
     }
   } catch (e) {
-    console.error("[api] receipt read failed:", e);
+    console.error("[api] receipt read failed", { name: e instanceof Error ? e.name : "unknown" });
     return new Response("Failed to read receipt", { status: 500 });
   }
 }
@@ -133,14 +133,25 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
     let updated: { id: string };
     try {
-      updated = await prisma.shortCourseEnrollment.update({
-        where: { studentId_shortCourseId: { studentId: user.id, shortCourseId: id } },
+      const result = await prisma.shortCourseEnrollment.updateMany({
+        where: {
+          studentId: user.id,
+          shortCourseId: id,
+          status: { in: ["pending_payment", "rejected"] },
+        },
         data: {
           receiptUrl,
           status: "pending_approval",
           approvedAt: null,
           approvedById: null,
         },
+      });
+      if (!result.count) {
+        await deleteObject(receiptUrl);
+        return fail("The enrollment status changed. Refresh the page before uploading another receipt.", 409);
+      }
+      updated = await prisma.shortCourseEnrollment.findUniqueOrThrow({
+        where: { studentId_shortCourseId: { studentId: user.id, shortCourseId: id } },
         select: { id: true },
       });
     } catch (error) {

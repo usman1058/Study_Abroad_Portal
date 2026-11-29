@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { fail, ok, requireUser, serverError } from "@/lib/api";
 import { BlogAiProviderError, completeBlogAi, getBlogAiConfig } from "@/lib/blog-ai";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { z } from "zod";
 
 const generatedDraftSchema = z.object({
@@ -35,7 +36,9 @@ export async function POST(req: NextRequest) {
     const { error, user } = await requireUser();
     if (error) return error;
     if (user.role !== "SUPER_ADMIN") return fail("Only administrators can generate editorial drafts.", 403);
-    const body = await req.json() as { brief?: unknown; category?: unknown; sourceType?: unknown; sourceId?: unknown };
+    if (!await checkRateLimit({ windowMs: 15 * 60 * 1000, maxRequests: 8, keyPrefix: "blog-generate" }, user.id)) return fail("Draft generation limit reached. Try again later.", 429);
+    const body = await req.json() as { brief?: unknown; category?: unknown; sourceType?: unknown; sourceId?: unknown; generateImages?: unknown };
+    const generateImages = body.generateImages === true;
     const brief = typeof body.brief === "string" ? body.brief.trim().slice(0, 3000) : "";
     if (brief.length < 10) return fail("Add a short direction for the AI draft (at least 10 characters).", 422);
     const config = await getBlogAiConfig();
@@ -66,8 +69,8 @@ export async function POST(req: NextRequest) {
     try {
       content = await completeBlogAi(
         config,
-        "You are CheckMyUni's careful study-abroad editor. Create a complete, editable article draft from the topic and optional verified catalog record. Return one valid JSON object with exactly these fields: title (8-180 characters), slug (short lowercase URL slug), excerpt (30-500 characters), contentMarkdown (a useful article with markdown section headings, paragraphs, and correctly numbered Markdown ordered lists where a sequence matters; 700-1000 words when the topic supports it), seoTitle (1-70 characters), seoDescription (1-180 characters), tags (up to 12 short strings), images (zero to two image directions, each with prompt, alt, caption, afterHeading matching an exact article heading; place only where a helpful editorial illustration fits), and adBreakAfterParagraph (an integer from 2 to 12; choose a natural placement after an early explanatory paragraph). Image prompts must describe original editorial photography/illustrations, contain no text or logos, and never depict specific factual documents, institutions, or visa outcomes as official. Do not include HTML or image URLs. Never invent scholarship benefits, deadlines, eligibility, prices, rankings, guarantees, legal or visa outcomes, or application terms. Use only facts in supplied catalog data. If details are not supplied, say what readers should verify with the institution or an authorized advisor. Keep general advice clearly general, practical, and original. The article remains a draft for human review.",
-        JSON.stringify({ topic: brief, category: body.category, source }),
+        `You are CheckMyUni's careful study-abroad editor. Create a complete, editable article draft from the topic and optional verified catalog record. Return one valid JSON object with exactly these fields: title (8-180 characters), slug (short lowercase URL slug), excerpt (30-500 characters), contentMarkdown (a useful article with markdown section headings, paragraphs, and correctly numbered Markdown ordered lists where a sequence matters; 700-1000 words when the topic supports it), seoTitle (1-70 characters), seoDescription (1-180 characters), tags (up to 12 short strings), images (${generateImages ? "exactly two" : "zero"} image directions, each with prompt, alt, caption, afterHeading matching an exact article heading; place only where a helpful editorial illustration fits), and adBreakAfterParagraph (an integer from 2 to 12; choose a natural placement after an early explanatory paragraph). Image prompts must describe original editorial photography/illustrations, contain no text or logos, and never depict specific factual documents, institutions, or visa outcomes as official. Do not include HTML or image URLs. Never invent scholarship benefits, deadlines, eligibility, prices, rankings, guarantees, legal or visa outcomes, or application terms. Use only facts in supplied catalog data. If details are not supplied, say what readers should verify with the institution or an authorized advisor. Keep general advice clearly general, practical, and original. The article remains a draft for human review.`,
+        JSON.stringify({ topic: brief, category: body.category, source, generateImages }),
         { jsonMode: true, jsonSchema: generatedDraftJsonSchema, signal: AbortSignal.timeout(45_000) },
       );
     } catch (cause) {
@@ -78,6 +81,17 @@ export async function POST(req: NextRequest) {
     try { draft = JSON.parse(content); } catch { return fail("The AI provider returned an unreadable draft. Please try again.", 502); }
     const validated = generatedDraftSchema.safeParse(draft);
     if (!validated.success) return fail("The AI returned an incomplete draft. Please generate it again.", 502);
-    return ok({ ...validated.data, slug: slugify(validated.data.slug || validated.data.title) }, { headers: { "Cache-Control": "no-store, max-age=0" } });
+    const contentHeadings = [...validated.data.contentMarkdown.matchAll(/^#{1,6}\s+(.+)$/gm)].map((match) => match[1].trim());
+    const images = generateImages ? Array.from({ length: 2 }, (_, index) => {
+      const supplied = validated.data.images[index];
+      const heading = contentHeadings[Math.min(index + 1, Math.max(0, contentHeadings.length - 1))] || validated.data.title;
+      return supplied ?? {
+        prompt: `Editorial illustration for the article “${validated.data.title}”. Show a student planning an international study application with a trusted advisor in a bright, calm workspace. ${index === 0 ? "Wide establishing scene" : "Closer scene emphasizing organized preparation"}. No text, logos, passports, visas, official forms, or claims about outcomes.`,
+        alt: `${validated.data.title}: ${index === 0 ? "student planning" : "application preparation"}`.slice(0, 180),
+        caption: "Illustration for this study abroad guide.",
+        afterHeading: heading,
+      };
+    }) : [];
+    return ok({ ...validated.data, images, slug: slugify(validated.data.slug || validated.data.title) }, { headers: { "Cache-Control": "no-store, max-age=0" } });
   } catch (error) { return serverError(error); }
 }

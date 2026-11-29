@@ -14,6 +14,9 @@ export async function requireUser({ allowPasswordChange = false }: { allowPasswo
   if (!user) {
     return { error: fail("Unauthorized", 401) as Response, user: null as null };
   }
+  if (user.role === "SUPER_ADMIN" && !user.mfaVerified && !(allowPasswordChange && user.mustChangePassword)) {
+    return { error: fail("Complete Super Admin two-factor authentication before accessing this resource.", 403) as Response, user: null as null };
+  }
   if (user.mustChangePassword && !allowPasswordChange) {
     return { error: fail("Change your temporary password before continuing.", 403) as Response, user: null as null };
   }
@@ -21,6 +24,8 @@ export async function requireUser({ allowPasswordChange = false }: { allowPasswo
 }
 
 export function serverError(e: unknown) {
-  console.error("[api] unhandled error:", e);
+  const summary = e instanceof Error ? e.name : typeof e;
+  const code = e && typeof e === "object" && "code" in e && typeof e.code === "string" ? e.code : undefined;
+  console.error("[api] unhandled error", { summary, ...(code ? { code } : {}) });
   return fail("Internal server error", 500);
 }

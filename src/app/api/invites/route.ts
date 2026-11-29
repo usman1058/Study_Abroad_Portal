@@ -12,6 +12,7 @@ import { roleOptionLabel } from "@/lib/constants";
 import { sendAccountInvitationEmail, sendStaffNewStudentEmail } from "@/lib/mail";
 import { getStudentSupportRecipients } from "@/lib/student-notifications";
 import { portalBaseUrl } from "@/lib/portal-url";
+import { createPasswordResetToken } from "@/lib/password-reset";
 
 const accountInviteSchema = z.object({
   email: emailField(),
@@ -116,12 +117,14 @@ export async function POST(req: NextRequest) {
       await logAudit({ actorId: user.id, action: "create", entityType: "InviteLink", entityId: created.invite.id, after: { email, role: data.role } });
 
       const inviteUrl = `${baseUrl()}/invite/${created.invite.token}`;
+      const setPasswordToken = createPasswordResetToken({ id: created.account.id, passwordHash });
+      const setPasswordUrl = `${baseUrl()}/reset-password#token=${encodeURIComponent(setPasswordToken)}`;
       const emailStatus = await sendAccountInvitationEmail(email, {
         name: `${data.firstName} ${data.lastName}`.trim(),
         email,
-        password: temporaryPassword,
         roleLabel: roleOptionLabel(data.role).toLowerCase(),
         inviteUrl,
+        setPasswordUrl,
         student: data.role === "STUDENT",
       });
 
@@ -131,7 +134,6 @@ export async function POST(req: NextRequest) {
         url: `/invite/${created.invite.token}`,
         expiresAt,
         emailStatus,
-        ...(emailStatus === "logged" ? { fallbackPassword: temporaryPassword } : {}),
       }, { status: 201 });
     }
 

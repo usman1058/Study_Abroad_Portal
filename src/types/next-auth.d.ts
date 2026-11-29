@@ -8,6 +8,9 @@ declare module "next-auth" {
       role: Role;
       credentialVersion?: string;
       mustChangePassword: boolean;
+      mfaVerified?: boolean;
+      mfaEnrollmentRequired?: boolean;
+      mfaPendingAt?: number;
     } & DefaultSession["user"];
   }
 
@@ -16,6 +19,9 @@ declare module "next-auth" {
     role: Role;
     credentialVersion: string;
     mustChangePassword: boolean;
+    mfaVerified: boolean;
+    mfaEnrollmentRequired: boolean;
+    mfaPendingAt?: number;
   }
 }
 
@@ -25,5 +31,8 @@ declare module "next-auth/jwt" {
     role?: Role;
     credentialVersion?: string;
     mustChangePassword?: boolean;
+    mfaVerified?: boolean;
+    mfaEnrollmentRequired?: boolean;
+    mfaPendingAt?: number;
   }
 }

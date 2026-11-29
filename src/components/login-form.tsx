@@ -12,9 +12,13 @@ import { Spinner } from "@/components/ui/spinner";
 
 /** Only same-origin, non-API paths may be used as a post-login destination. */
 function safeNextPath(value: string | null | undefined): string | null {
-  if (!value || !value.startsWith("/") || value.startsWith("//")) return null;
-  if (value.startsWith("/api") || value.startsWith("/_next")) return null;
-  return value;
+  if (!value || !value.startsWith("/") || value.startsWith("//") || value.includes("\\") || /[\u0000-\u001f]/.test(value)) return null;
+  try {
+    const target = new URL(value, "https://portal.checkmyuni.com");
+    if (target.origin !== "https://portal.checkmyuni.com" || target.pathname.startsWith("/api") || target.pathname.startsWith("/_next")) return null;
+    if (/%2f|%5c/i.test(target.pathname)) return null;
+    return `${target.pathname}${target.search}${target.hash}`;
+  } catch { return null; }
 }
 
 export function LoginForm({
@@ -29,6 +33,8 @@ export function LoginForm({
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [twoFactorCode, setTwoFactorCode] = useState("");
+  const [twoFactorRequired, setTwoFactorRequired] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -41,8 +47,13 @@ export function LoginForm({
     setInfo(null);
     setLoading(true);
     try {
-      const res = await signIn("credentials", { email, password, redirect: false });
+      const res = await signIn("credentials", { email, password, ...(twoFactorCode ? { twoFactorCode } : {}), redirect: false });
       if (res?.error) {
+        if (res.code === "two-factor-required") {
+          setTwoFactorRequired(true);
+          setInfo("Enter the current code from your authenticator app. A one-time recovery code also works.");
+          return;
+        }
         if (res.code === "pending") {
           setInfo("Your partner application and uploaded documents are awaiting review. We’ll email you when they are verified and your account is approved. Portal access is available after approval.");
           return;
@@ -58,6 +69,11 @@ export function LoginForm({
       }
       const session = await getSession();
       const role = session?.user?.role;
+      if (role === "SUPER_ADMIN" && !session?.user?.mfaVerified) {
+        router.push("/two-factor/setup");
+        router.refresh();
+        return;
+      }
       const fallback = role === "STUDENT" ? "/student-home" : "/home";
       router.push(safeNextPath(nextPath) ?? fallback);
       router.refresh();
@@ -125,9 +141,10 @@ export function LoginForm({
           placeholder="••••••••"
         />
       </div>
+      {twoFactorRequired && <div><Label htmlFor="two-factor-code">Authenticator or recovery code</Label><Input id="two-factor-code" name="twoFactorCode" type="text" inputMode="text" autoComplete="one-time-code" maxLength={24} required value={twoFactorCode} onChange={(event) => setTwoFactorCode(event.target.value)} aria-invalid={error ? true : undefined} aria-describedby={error ? "login-error" : undefined} placeholder="123456" /></div>}
       <Button type="submit" className="w-full" disabled={loading} size="lg">
         {loading && <Spinner size={16} className="mr-1" />}
-        {loading ? "Signing in…" : "Sign in"}
+        {loading ? "Signing in…" : twoFactorRequired ? "Verify and sign in" : "Sign in"}
       </Button>
     </form>
   );

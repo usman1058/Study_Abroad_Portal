@@ -26,6 +26,7 @@ function appUrl(): string {
 }
 
 async function sendMail(to: string, subject: string, text: string, html: string): Promise<"sent" | "logged"> {
+  const safeSubject = subject.replace(/[\r\n\u0000-\u001f]+/g, " ").slice(0, 200);
   const smtpHost = process.env.SMTP_HOST;
   const smtpUser = process.env.SMTP_USER;
   const smtpPassword = process.env.SMTP_PASSWORD;
@@ -45,7 +46,7 @@ async function sendMail(to: string, subject: string, text: string, html: string)
       socketTimeout: 20_000,
     });
     try {
-      await transporter.sendMail({ from, to, replyTo, subject, text, html });
+      await transporter.sendMail({ from, to, replyTo, subject: safeSubject, text, html });
       return "sent";
     } catch (error) {
       console.error("[mail] SMTP delivery failed", error instanceof Error ? error.name : "unknown error");
@@ -66,7 +67,7 @@ async function sendMail(to: string, subject: string, text: string, html: string)
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from, to, reply_to: replyTo, subject, text, html }),
+      body: JSON.stringify({ from, to, reply_to: replyTo, subject: safeSubject, text, html }),
     });
     if (!res.ok) {
       console.error(`[mail] HTTPS provider returned status ${res.status}`);
@@ -179,40 +180,34 @@ export async function sendOnboardingEmail(
  */
 export async function sendCredentialsEmail(
   to: string,
-  { name, email, password, student = false, temporary = false }: { name: string; email: string; password: string; student?: boolean; temporary?: boolean },
+  { name, email, setPasswordUrl, student = false }: { name: string; email: string; setPasswordUrl: string; student?: boolean },
 ): Promise<"sent" | "logged"> {
   const signInUrl = `${appUrl()}${student ? "/student/login" : "/partner/login"}`;
-  const passwordLabel = temporary ? "Temporary password" : "Password set during account creation";
   return sendMail(
-    to,
-    `Your ${APP_NAME} sign-in details`,
+    to, `Set up your ${APP_NAME} password`,
     [
       `Hi ${name},`,
       "",
-      "Your account is active. Use these details to sign in:",
+      "Your account is ready. Set a private password using this secure link (valid for 30 minutes):",
       "",
       `Email: ${email}`,
-      `${passwordLabel}: ${password}`,
+      `Set your password: ${setPasswordUrl}`,
       "",
-      temporary
-        ? "For your security, change this temporary password after your first sign-in from Settings → Change password."
-        : "This is the password provided when the account was created; it has not been replaced.",
+      `After setting it, sign in here: ${signInUrl}`,
       "",
-      `Sign in: ${signInUrl}`,
-      "",
-      `— ${COMPANY_NAME}`,
+      "If this link expires, use Forgot password on the sign-in page.", "", `— ${COMPANY_NAME}`,
     ].join("\n"),
-    emailHtml({ heading: temporary ? "Your temporary sign-in details" : "Your sign-in details", preheader: temporary ? "Your CheckMyUni account invitation and temporary sign-in details." : "Your CheckMyUni account sign-in details.", body: `<p>Hi ${escapeHtml(name)},</p><p>Your account is active. Use the details below to sign in:</p><table role="presentation" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;background:#f7f7fc;border:1px solid #e3e4ef;border-radius:10px"><tr><td style="padding:12px 14px;color:#62647b;width:35%">Email</td><td style="padding:12px 14px;font-weight:700;word-break:break-word">${escapeHtml(email)}</td></tr><tr><td style="padding:12px 14px;color:#62647b;border-top:1px solid #e3e4ef">${escapeHtml(passwordLabel)}</td><td style="padding:12px 14px;font-weight:700;word-break:break-word;border-top:1px solid #e3e4ef">${escapeHtml(password)}</td></tr></table><p>${temporary ? "Please change this temporary password after you sign in." : "This is the password provided when your account was created."}</p>`, buttonLabel: "Sign in to CheckMyUni", buttonUrl: signInUrl }),
+    emailHtml({ heading: "Set up your password", preheader: "Your CheckMyUni account is ready. Set a private password.", body: `<p>Hi ${escapeHtml(name)},</p><p>Your account is ready. Use the secure link below to set a private password. The link expires in 30 minutes.</p><p>Account email: <strong>${escapeHtml(email)}</strong></p><p>If the link expires, use Forgot password on the sign-in page.</p>`, buttonLabel: "Set your password", buttonUrl: setPasswordUrl }),
   );
 }
 
-export async function sendAccountInvitationEmail(to: string, { name, email, password, roleLabel, inviteUrl, student = false }: { name: string; email: string; password: string; roleLabel: string; inviteUrl: string; student?: boolean }): Promise<"sent" | "logged"> {
+export async function sendAccountInvitationEmail(to: string, { name, email, roleLabel, inviteUrl, setPasswordUrl, student = false }: { name: string; email: string; roleLabel: string; inviteUrl: string; setPasswordUrl: string; student?: boolean }): Promise<"sent" | "logged"> {
   const signInUrl = `${appUrl()}${student ? "/student/login" : "/partner/login"}`;
   return sendMail(
     to,
     `Your ${COMPANY_NAME} ${roleLabel} account invitation`,
-    [`Hi ${name},`, "", `A CheckMyUni team member created a ${roleLabel} account for you.`, "", `Email: ${email}`, `Temporary password: ${password}`, "", "You must change this temporary password at your first sign-in before continuing. After signing in, complete your profile so your consultant can prepare your applications accurately.", `Sign in: ${signInUrl}`, `Invitation details: ${inviteUrl}`, "", `— ${COMPANY_NAME}`].join("\n"),
-    emailHtml({ heading: "Your account is ready", preheader: `Your ${roleLabel} account is ready. Change your temporary password at first sign-in.`, body: `<p>Hi ${escapeHtml(name)},</p><p>A CheckMyUni team member created a <strong>${escapeHtml(roleLabel)}</strong> account for you.</p><table role="presentation" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;background:#f7f7fc;border:1px solid #e3e4ef;border-radius:10px"><tr><td style="padding:12px 14px;color:#62647b;width:35%">Email</td><td style="padding:12px 14px;font-weight:700;word-break:break-word">${escapeHtml(email)}</td></tr><tr><td style="padding:12px 14px;color:#62647b;border-top:1px solid #e3e4ef">Temporary password</td><td style="padding:12px 14px;font-weight:700;word-break:break-word;border-top:1px solid #e3e4ef">${escapeHtml(password)}</td></tr></table><p><strong>You must change this temporary password at your first sign-in before continuing to the portal.</strong></p><p>After signing in, complete your profile so your consultant can prepare your applications accurately.</p><p><a href="${escapeHtml(inviteUrl)}" style="color:#4a55ae">View your invitation details</a></p>`, buttonLabel: "Sign in to CheckMyUni", buttonUrl: signInUrl }),
+    [`Hi ${name},`, "", `A CheckMyUni team member created a ${roleLabel} account for you.`, "", `Account email: ${email}`, "Set a private password using the link below. It expires in 30 minutes.", `Set password: ${setPasswordUrl}`, "", "If that link expires, use Forgot password on the sign-in page. After signing in, complete your profile so your consultant can prepare your applications accurately.", `Sign in: ${signInUrl}`, `Invitation details: ${inviteUrl}`, "", `— ${COMPANY_NAME}`].join("\n"),
+    emailHtml({ heading: "Your account is ready", preheader: `Your ${roleLabel} account is ready. Set a private password to sign in.`, body: `<p>Hi ${escapeHtml(name)},</p><p>A CheckMyUni team member created a <strong>${escapeHtml(roleLabel)}</strong> account for you.</p><p>Account email: <strong>${escapeHtml(email)}</strong></p><p>Set a private password using the secure link below. It expires in 30 minutes. If it expires, use Forgot password on the sign-in page.</p><p>After signing in, complete your profile so your consultant can prepare your applications accurately.</p><p><a href="${escapeHtml(inviteUrl)}" style="color:#4a55ae">View your invitation details</a></p>`, buttonLabel: "Set your password", buttonUrl: setPasswordUrl }),
   );
 }
 

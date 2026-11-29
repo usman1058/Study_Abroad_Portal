@@ -6,6 +6,7 @@ import { buildMediaKey, putObject, StorageError } from "@/lib/storage";
 import { getMaxUploadSizeBytes } from "@/lib/upload-limit-server";
 import { portalBaseUrl } from "@/lib/portal-url";
 import { detectMimeFromBase64 } from "@/lib/utils";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export const maxDuration = 60;
 const requestSchema = z.object({ prompt: z.string().trim().min(20).max(800) });
@@ -53,6 +54,7 @@ export async function POST(req: NextRequest) {
     const { error, user } = await requireUser();
     if (error) return error;
     if (user.role !== "SUPER_ADMIN") return fail("Only administrators can generate blog images.", 403);
+    if (!await checkRateLimit({ windowMs: 15 * 60 * 1000, maxRequests: 6, keyPrefix: "blog-generate-image" }, user.id)) return fail("Image generation limit reached. Try again later.", 429);
     const parsed = requestSchema.safeParse(await req.json());
     if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Add a short image direction.", 422);
     const config = await getBlogAiConfig();

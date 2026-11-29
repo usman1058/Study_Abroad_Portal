@@ -6,6 +6,7 @@ import { prisma } from "@/lib/db";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { credentialVersion } from "@/lib/session-version";
 import { portalBaseUrl } from "@/lib/portal-url";
+import { verifyTotpOrConsumeRecovery } from "@/lib/two-factor";
 
 /** Distinguishes "password is fine but the account is not usable yet" from bad credentials. */
 class PendingApproval extends CredentialsSignin {
@@ -13,6 +14,9 @@ class PendingApproval extends CredentialsSignin {
 }
 class InactiveAccount extends CredentialsSignin {
   code = "inactive";
+}
+class TwoFactorRequired extends CredentialsSignin {
+  code = "two-factor-required";
 }
 
 export const authConfig = {
@@ -27,6 +31,7 @@ export const authConfig = {
       credentials: {
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
+        twoFactorCode: { label: "Authenticator or recovery code", type: "text" },
       },
       async authorize(credentials, request) {
         const email = credentials?.email as string | undefined;
@@ -34,9 +39,9 @@ export const authConfig = {
         if (!email || !password) return null;
 
         const key = email.toLowerCase().trim();
-        const ip = request?.headers?.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
-        if (!checkRateLimit({ windowMs: 15 * 60 * 1000, maxRequests: 10, keyPrefix: "login" }, key) ||
-            !checkRateLimit({ windowMs: 15 * 60 * 1000, maxRequests: 60, keyPrefix: "login-ip" }, ip)) {
+        const ip = request?.headers?.get("x-real-ip")?.trim() ?? request?.headers?.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+        if (!await checkRateLimit({ windowMs: 15 * 60 * 1000, maxRequests: 10, keyPrefix: "login" }, key) ||
+            !await checkRateLimit({ windowMs: 15 * 60 * 1000, maxRequests: 60, keyPrefix: "login-ip" }, ip)) {
           throw new Error("Too many login attempts. Please try again later.");
         }
 
@@ -49,6 +54,21 @@ export const authConfig = {
         if (user.status === "pending") throw new PendingApproval();
         if (user.status !== "active") throw new InactiveAccount();
 
+        let mfaVerified = user.role !== "SUPER_ADMIN";
+        let mfaEnrollmentRequired = false;
+        let mfaPendingAt: number | undefined;
+        if (user.role === "SUPER_ADMIN") {
+          if (user.twoFactorEnabled) {
+            if (!credentials?.twoFactorCode) throw new TwoFactorRequired();
+            const code = String(credentials.twoFactorCode).trim();
+            if (!await verifyTotpOrConsumeRecovery(user, code)) return null;
+            mfaVerified = true;
+          } else {
+            mfaEnrollmentRequired = true;
+            mfaPendingAt = Date.now();
+          }
+        }
+
         return {
           id: user.id,
           role: user.role,
@@ -56,6 +76,9 @@ export const authConfig = {
           name: `${user.firstName} ${user.lastName}`,
           credentialVersion: credentialVersion(user.passwordHash),
           mustChangePassword: user.mustChangePassword,
+          mfaVerified,
+          mfaEnrollmentRequired,
+          mfaPendingAt,
         };
       },
     }),
@@ -83,6 +106,14 @@ export const authConfig = {
         token.role = user.role;
         token.credentialVersion = user.credentialVersion;
         token.mustChangePassword = user.mustChangePassword;
+        token.mfaVerified = user.mfaVerified;
+        token.mfaEnrollmentRequired = user.mfaEnrollmentRequired;
+        token.mfaPendingAt = user.mfaPendingAt;
+      } else if (token.role === "SUPER_ADMIN" && token.mfaVerified === undefined && token.mfaEnrollmentRequired === undefined) {
+        // Convert pre-rollout Super Admin sessions into limited enrollment sessions.
+        token.mfaVerified = false;
+        token.mfaEnrollmentRequired = true;
+        token.mfaPendingAt = Date.now();
       }
       return token;
     },
@@ -92,6 +123,9 @@ export const authConfig = {
         session.user.role = token.role as never;
         session.user.credentialVersion = token.credentialVersion as string;
         session.user.mustChangePassword = Boolean(token.mustChangePassword);
+        session.user.mfaVerified = Boolean(token.mfaVerified);
+        session.user.mfaEnrollmentRequired = Boolean(token.mfaEnrollmentRequired);
+        session.user.mfaPendingAt = typeof token.mfaPendingAt === "number" ? token.mfaPendingAt : undefined;
       }
       return session;
     },

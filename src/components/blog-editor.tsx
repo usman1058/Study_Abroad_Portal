@@ -150,7 +150,7 @@ export function BlogEditor({ initial, options }: { initial?: Post; options: Opti
   async function generateDraft() {
     setWorking("ai"); setError(""); setSuccess("");
     try {
-      const response = await fetch("/api/blog/generate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ brief: form.brief, category: form.category, sourceType: form.sourceType, sourceId: form.sourceId }) });
+      const response = await fetch("/api/blog/generate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ brief: form.brief, category: form.category, sourceType: form.sourceType, sourceId: form.sourceId, generateImages: generateDraftImages }) });
       const json = await response.json();
       if (!response.ok) throw new Error(json.error ?? "Could not generate a draft.");
       const draft = json.data as { title: string; slug: string; excerpt: string; contentMarkdown: string; seoTitle: string; seoDescription: string; tags: string[]; adBreakAfterParagraph: number; images: { prompt: string; alt: string; caption: string; afterHeading: string }[] };
@@ -175,7 +175,7 @@ export function BlogEditor({ initial, options }: { initial?: Post; options: Opti
           break;
         }
       }
-      setSuccess(`Complete draft added to the editor${imageIdeas.length && !imageError ? ` with ${imageIdeas.length} generated image${imageIdeas.length === 1 ? "" : "s"} placed in the suggested sections` : ""}. Verify the details below, then confirm your review before saving.`);
+      setSuccess(`Complete draft added to the editor${imageIdeas.length && !imageError ? ` with ${imageIdeas.length} generated image${imageIdeas.length === 1 ? "" : "s"} placed in the suggested sections` : generateDraftImages && !imageIdeas.length ? ". No image directions were returned, so no images were created" : ""}. Verify the details below, then confirm your review before saving.`);
       if (imageError) setError(`The article draft is ready, but image generation stopped: ${imageError}`);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not generate a draft."); }
     finally { setWorking(null); setImageProgress(""); }
