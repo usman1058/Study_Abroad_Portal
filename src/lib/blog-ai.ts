@@ -100,7 +100,7 @@ export class BlogAiProviderError extends Error {
   constructor(message: string, readonly status: number) { super(message); this.name = "BlogAiProviderError"; }
 }
 
-type CompletionOptions = { jsonMode?: boolean; jsonSchema?: Record<string, unknown>; signal?: AbortSignal };
+type CompletionOptions = { jsonMode?: boolean; jsonSchema?: Record<string, unknown>; maxOutputTokens?: number; signal?: AbortSignal };
 
 export async function completeBlogAi(config: BlogAiConfig, systemPrompt: string, userPrompt: string, options: CompletionOptions = {}) {
   if (!config.apiKey) throw new BlogAiProviderError("Add an API key in Settings → Blog AI and test the connection first.", 409);
@@ -125,14 +125,15 @@ export async function completeBlogAi(config: BlogAiConfig, systemPrompt: string,
         system_instruction: systemPrompt,
         store: false,
         ...(options.jsonMode ? { response_format: { type: "text", mime_type: "application/json", ...(options.jsonSchema ? { schema: options.jsonSchema } : {}) } } : {}),
+        ...(options.maxOutputTokens ? { generation_config: { max_output_tokens: options.maxOutputTokens } } : {}),
       }
     : config.provider === "anthropic"
-      ? { model: config.model, max_tokens: options.jsonMode ? 8192 : 16, system: systemPrompt, messages: [{ role: "user", content: userPrompt }] }
+      ? { model: config.model, max_tokens: options.maxOutputTokens ?? (options.jsonMode ? 8192 : 16), system: systemPrompt, messages: [{ role: "user", content: userPrompt }] }
     : {
         model: config.model,
         messages: [{ role: "system", content: systemPrompt }, { role: "user", content: userPrompt }],
         ...(options.jsonMode ? { response_format: { type: "json_object" } } : {}),
-        max_tokens: options.jsonMode ? 8192 : 16,
+        max_tokens: options.maxOutputTokens ?? (options.jsonMode ? 8192 : 16),
         temperature: options.jsonMode ? 0.55 : 0,
       };
 

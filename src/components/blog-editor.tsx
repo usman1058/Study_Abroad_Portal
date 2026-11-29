@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowDown, ArrowLeft, ArrowUp, Eye, ImagePlus, LoaderCircle, Plus, Save, Sparkles, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Eye, ImagePlus, LoaderCircle, Plus, RefreshCw, Save, Sparkles, Trash2 } from "lucide-react";
 import { blogBlocksText, parseBlogBlocks, serializeBlogBlocks, type BlogBlock } from "@/lib/blog-blocks";
 import { canConvertImageToWebP, prepareUploadFile } from "@/lib/upload-image";
 
@@ -19,6 +19,7 @@ type Post = {
   scheduledAt: string | null; adBreakAfterParagraph: number; scholarshipId: string | null; programId: string | null; shortCourseId: string | null;
 };
 type Form = Omit<Post, "id" | "scheduledAt" | "contentMarkdown"> & { scheduledLocal: string; brief: string; sourceType: string; sourceId: string };
+type ArticleSuggestion = { title: string; brief: string; category: string; sourceType: "scholarship" | "program" | "shortCourse"; sourceId: string };
 const categories = [{ id: "STUDY_GUIDE", label: "Study guide" }, { id: "SCHOLARSHIP", label: "Scholarship" }, { id: "PROGRAM", label: "Program" }, { id: "SHORT_COURSE", label: "Short course" }, { id: "NEWS", label: "News" }];
 const inputClass = "min-h-11 w-full rounded-xl border border-line-strong bg-white px-3 text-sm text-ink outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-navy-700 dark:bg-navy-950 dark:text-slate-100";
 const areaClass = `${inputClass} min-h-28 py-3 leading-6`;
@@ -64,16 +65,46 @@ export function BlogEditor({ initial, options }: { initial?: Post; options: Opti
   const [preview, setPreview] = useState(false);
   const [aiReviewRequired, setAiReviewRequired] = useState(false);
   const [reviewedAiSnapshot, setReviewedAiSnapshot] = useState("");
+  const [suggestions, setSuggestions] = useState<ArticleSuggestion[]>([]);
+  const [suggestionsLoading, setSuggestionsLoading] = useState(true);
+  const [suggestionsError, setSuggestionsError] = useState("");
   useEffect(() => {
     fetch("/api/public/upload-settings", { cache: "no-store" }).then((response) => response.ok ? response.json() : null).then((result) => {
       if (typeof result?.maxUploadSizeMB === "number") setMaxImageBytes(result.maxUploadSizeMB * 1024 * 1024);
     }).catch(() => {});
+  }, []);
+  useEffect(() => {
+    let active = true;
+    fetch("/api/blog/suggestions", { cache: "no-store" }).then(async (response) => {
+      const json = await response.json();
+      if (!response.ok) throw new Error(json.error ?? "Could not load AI suggestions.");
+      if (active) setSuggestions(json.data.suggestions as ArticleSuggestion[]);
+    }).catch((cause) => {
+      if (active) setSuggestionsError(cause instanceof Error ? cause.message : "Could not load AI suggestions.");
+    }).finally(() => { if (active) setSuggestionsLoading(false); });
+    return () => { active = false; };
   }, []);
   const [slugEdited, setSlugEdited] = useState(Boolean(initial?.slug));
   function update<K extends keyof Form>(key: K, value: Form[K]) { setForm((current) => ({ ...current, [key]: value })); }
   function changeTitle(title: string) { setForm((current) => ({ ...current, title, ...(!slugEdited ? { slug: slugify(title) } : {}) })); }
   function changeSource(type: string, id: string) {
     setForm((current) => ({ ...current, sourceType: type, sourceId: id, scholarshipId: type === "scholarship" ? id : "", programId: type === "program" ? id : "", shortCourseId: type === "shortCourse" ? id : "", ...(type === "scholarship" ? { category: "SCHOLARSHIP" } : type === "program" ? { category: "PROGRAM" } : type === "shortCourse" ? { category: "SHORT_COURSE" } : {}) }));
+  }
+  function useSuggestion(suggestion: ArticleSuggestion) {
+    changeSource(suggestion.sourceType, suggestion.sourceId);
+    setForm((current) => ({ ...current, brief: suggestion.brief, category: suggestion.category, sourceType: suggestion.sourceType, sourceId: suggestion.sourceId, scholarshipId: suggestion.sourceType === "scholarship" ? suggestion.sourceId : "", programId: suggestion.sourceType === "program" ? suggestion.sourceId : "", shortCourseId: suggestion.sourceType === "shortCourse" ? suggestion.sourceId : "" }));
+    setSuccess(`“${suggestion.title}” is ready as your AI article direction. Generate the draft when you’re ready.`);
+    document.getElementById("ai-brief")?.focus();
+  }
+  async function refreshSuggestions() {
+    setSuggestionsLoading(true); setSuggestionsError("");
+    try {
+      const response = await fetch("/api/blog/suggestions", { cache: "no-store" });
+      const json = await response.json();
+      if (!response.ok) throw new Error(json.error ?? "Could not load AI suggestions.");
+      setSuggestions(json.data.suggestions as ArticleSuggestion[]);
+    } catch (cause) { setSuggestionsError(cause instanceof Error ? cause.message : "Could not load AI suggestions."); }
+    finally { setSuggestionsLoading(false); }
   }
 
   function updateBlock(id: string, patch: Partial<BlogBlock>) {
@@ -154,11 +185,17 @@ export function BlogEditor({ initial, options }: { initial?: Post; options: Opti
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(320px,0.7fr)]">
       <form onSubmit={save} className="space-y-5">
         <section className="overflow-hidden rounded-2xl border border-indigo-200/80 bg-gradient-to-br from-white via-blue-50/70 to-violet-100/70 shadow-sm dark:border-indigo-900/60 dark:from-navy-900 dark:via-blue-950/25 dark:to-violet-950/30">
-          <div className="flex items-start gap-3 border-b border-indigo-100/80 p-4 dark:border-navy-700 sm:p-6"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-blue-700 to-violet-700 text-white shadow-sm"><Sparkles className="h-5 w-5" /></span><div className="min-w-0"><p className="text-xs font-bold uppercase tracking-[0.14em] text-brand-700 dark:text-brand-300">AI writing assistant · optional</p><h2 className="mt-1 text-xl font-bold">Start with a topic. Get a complete draft.</h2><p className="mt-1 text-sm leading-6 text-ink-muted">AI fills the headline, URL, summary, article sections, search metadata, tags, and a suggested ad position. Nothing is saved or published until you review it.</p></div></div>
-          <div className="grid gap-4 p-4 sm:p-6 md:grid-cols-[minmax(0,1fr)_220px]">
+          <div className="flex items-start gap-4 border-b border-indigo-100/80 p-5 dark:border-navy-700 sm:p-7"><span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-blue-700 to-violet-700 text-white shadow-md"><Sparkles className="h-6 w-6" /></span><div className="min-w-0"><p className="text-xs font-bold uppercase tracking-[0.14em] text-brand-700 dark:text-brand-300">AI writing assistant · optional</p><h2 className="mt-1 text-2xl font-bold">Start with an idea. Get a complete draft.</h2><p className="mt-2 max-w-3xl text-sm leading-6 text-ink-muted">AI fills the headline, URL, summary, article sections, search metadata, tags, and a suggested ad position. Nothing is saved or published until you review it. Pick a catalog-based idea below, or keep writing your own direction.</p></div></div>
+          <div className="space-y-5 p-5 sm:p-7">
+            <div className="rounded-2xl border border-indigo-100 bg-white/80 p-4 dark:border-navy-700 dark:bg-navy-900/70 sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-bold">Ideas from your catalog</h3><p className="mt-1 text-xs leading-5 text-ink-muted">Suggestions appear after your saved AI provider responds successfully.</p></div><button type="button" onClick={refreshSuggestions} disabled={suggestionsLoading} className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-line-strong px-3 text-xs font-semibold hover:bg-canvas-subtle disabled:opacity-60 dark:border-navy-700 dark:hover:bg-navy-800"><RefreshCw className={`h-3.5 w-3.5 ${suggestionsLoading ? "animate-spin" : ""}`} /> Refresh ideas</button></div>
+              {suggestionsLoading ? <p role="status" className="mt-4 flex items-center gap-2 text-sm text-ink-muted"><LoaderCircle className="h-4 w-4 animate-spin" />Checking the AI connection and preparing article ideas…</p> : suggestionsError ? <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm leading-6 text-amber-950 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200"><p>{suggestionsError}</p>{suggestionsError.includes("Settings") && <Link href="/blog/settings" className="mt-1 inline-block font-semibold underline">Open AI settings</Link>}</div> : <div className="mt-4 grid gap-3 sm:grid-cols-2">{suggestions.map((suggestion) => <button key={`${suggestion.sourceType}:${suggestion.sourceId}:${suggestion.title}`} type="button" onClick={() => useSuggestion(suggestion)} className="rounded-xl border border-indigo-100 bg-gradient-to-br from-white to-blue-50/70 p-4 text-left transition hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-sm dark:border-navy-700 dark:from-navy-950 dark:to-indigo-950/30"><span className="text-[11px] font-bold uppercase tracking-wide text-brand-700 dark:text-brand-300">{categories.find((item) => item.id === suggestion.category)?.label ?? "Study abroad"} · choose idea</span><span className="mt-1.5 block font-semibold leading-5">{suggestion.title}</span><span className="mt-1.5 line-clamp-3 block text-xs leading-5 text-ink-muted">{suggestion.brief}</span></button>)}</div>}
+            </div>
+            <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_220px]">
             <div><label htmlFor="ai-brief" className={labelClass}>What should this article help readers understand?</label><textarea id="ai-brief" className={`${areaClass} min-h-32 resize-y`} maxLength={3000} value={form.brief} onChange={(event) => update("brief", event.target.value)} placeholder="Example: Explain the student visa process for international students applying to Malaysia, including what to prepare and which details must be confirmed with official sources." /><p className="mt-1 text-right text-xs text-ink-muted">{form.brief.length}/3000 · at least 10 characters</p></div>
             <div><label htmlFor="ai-category" className={labelClass}>Article category</label><select id="ai-category" className={inputClass} value={form.category} onChange={(event) => update("category", event.target.value)}>{categories.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select><label htmlFor="source-type" className={`${labelClass} mt-4`}>Use verified catalog details <span className="font-normal text-ink-muted">(optional)</span></label><select id="source-type" className={inputClass} value={form.sourceType} onChange={(event) => changeSource(event.target.value, "")}><option value="">Topic only</option><option value="scholarship">Scholarship</option><option value="program">Study program</option><option value="shortCourse">Short course</option></select></div>
             {form.sourceType && <div className="md:col-span-2"><label htmlFor="source-id" className={labelClass}>Select the catalog item</label><select id="source-id" className={inputClass} value={form.sourceId} onChange={(event) => changeSource(form.sourceType, event.target.value)}><option value="">Choose an item</option>{sourceOptions.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></div>}
+          </div>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-indigo-100/80 bg-white/55 px-4 py-4 dark:border-navy-700 dark:bg-navy-950/25 sm:px-6"><button type="button" onClick={generateDraft} disabled={working !== null || form.brief.trim().length < 10 || (Boolean(form.sourceType) && !form.sourceId)} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-blue-700 to-violet-700 px-5 text-sm font-semibold text-white shadow-sm transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-55">{working === "ai" ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{working === "ai" ? "Writing your draft…" : "Generate complete draft"}</button><p className="text-xs leading-5 text-ink-muted">Or skip AI and write manually below. Drafting can take a moment.</p></div>
           {aiReviewRequired && <div className={`border-t px-4 py-4 sm:px-6 ${aiDraftReviewed ? "border-emerald-200 bg-emerald-50/80 dark:border-emerald-900/60 dark:bg-emerald-950/20" : "border-amber-200 bg-amber-50/80 dark:border-amber-900/60 dark:bg-amber-950/20"}`}><label className="flex cursor-pointer items-start gap-3 text-sm leading-6"><input type="checkbox" checked={aiDraftReviewed} onChange={(event) => setReviewedAiSnapshot(event.target.checked ? editorialSnapshot : "")} className="mt-1 h-4 w-4 shrink-0 accent-indigo-700" /><span><strong>{aiDraftReviewed ? "Draft review confirmed" : "Review required before saving"}</strong><span className="mt-1 block text-ink-muted">Check the headline, URL, summary, every article section, SEO text, tags, related source, and ad placement. Verify time-sensitive claims with official sources. If you edit a generated field after confirming, review it again.</span></span></label></div>}
