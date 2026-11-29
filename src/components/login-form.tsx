@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PasswordInput } from "@/components/password-input";
 import { Spinner } from "@/components/ui/spinner";
+import { Dialog } from "@/components/ui/dialog";
 
 /** Only same-origin, non-API paths may be used as a post-login destination. */
 function safeNextPath(value: string | null | undefined): string | null {
@@ -35,14 +36,16 @@ export function LoginForm({
   const [password, setPassword] = useState("");
   const [twoFactorCode, setTwoFactorCode] = useState("");
   const [twoFactorRequired, setTwoFactorRequired] = useState(false);
+  const [useRecoveryCode, setUseRecoveryCode] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
+  const codeRefs = useRef<Array<HTMLInputElement | null>>([]);
 
-  async function onSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  async function onSubmit(e?: React.FormEvent<HTMLFormElement>) {
+    e?.preventDefault();
     setError(null);
     setInfo(null);
     setLoading(true);
@@ -51,7 +54,15 @@ export function LoginForm({
       if (res?.error) {
         if (res.code === "two-factor-required") {
           setTwoFactorRequired(true);
-          setInfo("Enter the current code from your authenticator app. A one-time recovery code also works.");
+          setUseRecoveryCode(false);
+          setTwoFactorCode("");
+          setInfo(null);
+          return;
+        }
+        if (twoFactorRequired) {
+          setError("That authentication code is not valid or has expired. Try another code.");
+          setTwoFactorCode("");
+          requestAnimationFrame(() => codeRefs.current[0]?.focus());
           return;
         }
         if (res.code === "pending") {
@@ -69,6 +80,7 @@ export function LoginForm({
       }
       const session = await getSession();
       const role = session?.user?.role;
+      setTwoFactorRequired(false);
       if (role === "SUPER_ADMIN" && !session?.user?.mfaVerified) {
         router.push("/two-factor/setup");
         router.refresh();
@@ -97,7 +109,7 @@ export function LoginForm({
         </div>
       )}
       <div aria-live="assertive">
-        {error && (
+        {error && !twoFactorRequired && (
           <div id="login-error" role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-200">
             {error}
           </div>
@@ -141,11 +153,64 @@ export function LoginForm({
           placeholder="••••••••"
         />
       </div>
-      {twoFactorRequired && <div><Label htmlFor="two-factor-code">Authenticator or recovery code</Label><Input id="two-factor-code" name="twoFactorCode" type="text" inputMode="text" autoComplete="one-time-code" maxLength={24} required value={twoFactorCode} onChange={(event) => setTwoFactorCode(event.target.value)} aria-invalid={error ? true : undefined} aria-describedby={error ? "login-error" : undefined} placeholder="123456" /></div>}
       <Button type="submit" className="w-full" disabled={loading} size="lg">
         {loading && <Spinner size={16} className="mr-1" />}
         {loading ? "Signing in…" : twoFactorRequired ? "Verify and sign in" : "Sign in"}
       </Button>
+      <Dialog
+        open={twoFactorRequired}
+        onClose={() => { setTwoFactorRequired(false); setTwoFactorCode(""); setUseRecoveryCode(false); setError(null); }}
+        title="Two-factor verification"
+      >
+        <div className="space-y-5">
+          <p className="text-sm leading-6 text-ink-muted">Enter the six-digit code from your authenticator app to finish signing in.</p>
+          {!useRecoveryCode ? <div role="group" aria-label="Six-digit authenticator code" className="flex justify-center gap-2 sm:gap-3">
+            {Array.from({ length: 6 }, (_, index) => <Input
+              key={index}
+              ref={(element) => { codeRefs.current[index] = element; }}
+              aria-label={`Authenticator digit ${index + 1}`}
+              inputMode="numeric"
+              autoComplete={index === 0 ? "one-time-code" : "off"}
+              maxLength={6}
+              value={twoFactorCode[index] ?? ""}
+              onChange={(event) => {
+                const digits = event.target.value.replace(/\D/g, "").slice(0, 6 - index);
+                if (!digits) {
+                  const next = twoFactorCode.split(""); next[index] = "";
+                  setTwoFactorCode(next.join(""));
+                  return;
+                }
+                const next = twoFactorCode.padEnd(6, " ").split("");
+                for (let offset = 0; offset < digits.length; offset++) next[index + offset] = digits[offset];
+                setTwoFactorCode(next.join("").replace(/\s+$/, ""));
+                codeRefs.current[Math.min(index + digits.length, 5)]?.focus();
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Backspace" && !twoFactorCode[index] && index > 0) codeRefs.current[index - 1]?.focus();
+                if (event.key === "ArrowLeft" && index > 0) { event.preventDefault(); codeRefs.current[index - 1]?.focus(); }
+                if (event.key === "ArrowRight" && index < 5) { event.preventDefault(); codeRefs.current[index + 1]?.focus(); }
+                if (event.key === "Enter") { event.preventDefault(); if (twoFactorCode.length === 6 && !loading) void onSubmit(); }
+              }}
+              onPaste={(event) => {
+                const digits = event.clipboardData.getData("text").replace(/\D/g, "").slice(0, 6);
+                if (!digits) return;
+                event.preventDefault(); setTwoFactorCode(digits); codeRefs.current[Math.min(digits.length, 5)]?.focus();
+              }}
+              className="h-14 w-11 px-0 text-center text-xl font-bold tabular-nums sm:w-12"
+            />)}
+          </div> : <div>
+            <Label htmlFor="recovery-code">One-time recovery code</Label>
+            <Input id="recovery-code" autoFocus autoComplete="one-time-code" maxLength={24} value={twoFactorCode} onChange={(event) => setTwoFactorCode(event.target.value.toUpperCase().replace(/[^A-F0-9-]/g, "").slice(0, 24))} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); if (twoFactorCode.length >= 12 && !loading) void onSubmit(); } }} placeholder="ABCD-EF01-2345" className="mt-1 font-mono tracking-wider" />
+          </div>}
+          {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-200">{error}</p>}
+          <div className="flex flex-col-reverse justify-between gap-3 sm:flex-row sm:items-center">
+            <button type="button" onClick={() => { setUseRecoveryCode((value) => !value); setTwoFactorCode(""); setError(null); }} className="min-h-10 text-left text-sm font-semibold text-brand-700 underline underline-offset-2 dark:text-brand-300">{useRecoveryCode ? "Use an authenticator code" : "Use a recovery code instead"}</button>
+            <Button type="button" onClick={() => void onSubmit()} disabled={loading || (useRecoveryCode ? twoFactorCode.length < 12 : twoFactorCode.length !== 6)}>
+              {loading ? <><Spinner size={16} /> Verifying…</> : "Verify and sign in"}
+            </Button>
+          </div>
+        </div>
+      </Dialog>
     </form>
   );
 }

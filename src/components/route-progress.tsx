@@ -4,6 +4,68 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { LoaderCircle } from "lucide-react";
 
+function actionMessage(input: RequestInfo | URL, method: string) {
+  const rawUrl = input instanceof Request ? input.url : input instanceof URL ? input.toString() : input;
+  let path = "";
+  try { path = new URL(rawUrl, window.location.href).pathname.replace(/\/+$/, "") || "/"; } catch { /* use a safe generic label */ }
+  const isPost = method === "POST";
+
+  if (path === "/api/auth/callback/credentials" || path === "/api/auth/signin/credentials") return "Signing in";
+  if (path.endsWith("/api/auth/two-factor/setup")) return "Preparing authenticator setup";
+  if (path.endsWith("/api/auth/two-factor/confirm")) return "Verifying your authentication code";
+  if (path.endsWith("/api/auth/forgot-password")) return "Sending password reset instructions";
+  if (path.endsWith("/api/auth/reset-password")) return "Updating your password";
+  if (path.endsWith("/api/auth/signup")) return "Creating your account";
+  if (path.endsWith("/api/auth/partner-signup")) return "Submitting your partner application";
+
+  if (path.endsWith("/api/blog/generate")) return "Generating your article draft";
+  if (path.endsWith("/api/blog/generate-image")) return "Creating your article image";
+  if (path.endsWith("/api/blog/settings/test")) return "Testing the AI connection";
+  if (path.endsWith("/api/blog/settings")) return "Saving AI settings";
+  if (path.endsWith("/api/blog/suggestions")) return "Preparing article suggestions";
+  if (path.includes("/api/blog/schedule/")) return "Scheduling blog articles";
+  if (path.endsWith("/api/blog/images")) return "Uploading blog image";
+  if (/\/api\/blog\/[^/]+$/.test(path) || path === "/api/blog") return isPost ? "Creating blog article" : "Saving blog article";
+
+  if (path.includes("/api/applications/") && path.endsWith("/submit")) return "Submitting your application";
+  if (path.startsWith("/api/applications")) return isPost ? "Submitting application details" : "Updating application details";
+  if (path.includes("/api/short-courses/") && path.endsWith("/receipt")) return "Uploading payment receipt";
+  if (path.includes("/api/short-courses/") && path.includes("/enroll")) return "Submitting course enrollment";
+  if (path.startsWith("/api/short-courses")) return isPost ? "Creating short course" : "Updating short course";
+  if (path.startsWith("/api/scholarships")) return isPost ? "Creating scholarship" : "Updating scholarship";
+  if (path.startsWith("/api/programs")) return isPost ? "Creating program" : "Updating program";
+  if (path.startsWith("/api/universities")) return isPost ? "Creating university" : "Updating university";
+  if (path.startsWith("/api/transactions")) return isPost ? "Recording transaction" : "Updating transaction";
+  if (path.startsWith("/api/users")) return isPost ? "Creating user account" : "Updating user account";
+  if (path.startsWith("/api/invites")) return isPost ? "Creating invitation" : "Updating invitation";
+  if (path.startsWith("/api/documents") || path.includes("/documents/")) return isPost ? "Uploading document" : "Updating document";
+  if (path.startsWith("/api/messages")) return "Sending message";
+  if (path.endsWith("/api/profile/password")) return "Changing your password";
+  if (path.startsWith("/api/profile")) return "Saving your profile";
+  if (path.endsWith("/api/portal-settings")) return "Saving portal settings";
+  if (path.endsWith("/api/working-countries")) return "Saving working destinations";
+  if (path.startsWith("/api/visitor-form")) return isPost ? "Saving visitor inquiry" : "Updating visitor inquiry";
+  if (path.startsWith("/api/country-requests")) return "Updating destination request";
+  return method === "DELETE" ? "Removing this item" : method === "POST" ? "Processing your request" : "Updating your information";
+}
+
+function formActionMessage(form: HTMLFormElement, event: Event) {
+  const submitter = (event as SubmitEvent).submitter as HTMLElement | null;
+  const explicit = submitter?.dataset.loadingLabel ?? form.dataset.loadingLabel;
+  if (explicit) return explicit;
+  const text = submitter?.textContent?.toLowerCase().replace(/…|\.\.\./g, "").trim() ?? "";
+  if (/sign in|log in/.test(text)) return "Signing in";
+  if (/verify/.test(text)) return "Verifying your information";
+  if (/publish/.test(text)) return "Publishing your content";
+  if (/schedule/.test(text)) return "Scheduling your content";
+  if (/upload/.test(text)) return "Uploading your file";
+  if (/submit/.test(text)) return "Submitting your information";
+  if (/delete|remove/.test(text)) return "Removing this item";
+  if (/create|add/.test(text)) return "Creating this item";
+  if (/save|update|change/.test(text)) return "Saving your changes";
+  return "Processing your request";
+}
+
 export function RouteProgress() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -67,7 +129,7 @@ export function RouteProgress() {
     const onSubmit = (event: Event) => {
       const form = event.target as HTMLFormElement | null;
       if (!form || form.method.toLowerCase() === "dialog") return;
-      begin("Loading your results");
+      begin(formActionMessage(form, event));
     };
 
     // Cover client actions (uploads, saves, approvals, sends) without requiring
@@ -81,7 +143,7 @@ export function RouteProgress() {
       const isRouteRequest = method === "GET" && headers.get("rsc") === "1" && !headers.has("next-router-prefetch");
       if (isAction || isRouteRequest) {
         actionCount.current += 1;
-        begin(isAction ? "Saving your changes" : "Loading page");
+        begin(isAction ? actionMessage(input, method) : "Loading page");
       }
       return originalFetch(input, init).finally(() => {
         if (!isAction && !isRouteRequest) return;
