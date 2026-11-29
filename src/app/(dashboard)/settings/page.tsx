@@ -10,6 +10,7 @@ import { parseUploadSizeMB } from "@/lib/upload-limits";
 import { getWorkingCountries } from "@/lib/working-countries";
 import { WorkingCountriesForm } from "@/components/working-countries-form";
 import { CountryRequestsPanel } from "@/components/country-requests-panel";
+import { BlogAiSettings } from "@/components/blog-ai-settings";
 
 export const metadata = { title: "Settings" };
 
@@ -76,6 +77,14 @@ export default async function SettingsPage() {
           </CardContent>
         </Card>
       </div>
+
+      {user.role === "SUPER_ADMIN" && <Card>
+        <CardHeader className="p-6 pb-0 sm:p-7 sm:pb-0">
+          <CardTitle className="text-xl">AI provider and API key</CardTitle>
+          <p className="mt-1 text-sm text-ink-muted">Choose OpenAI, Google Gemini, Anthropic Claude, or an OpenAI-compatible provider, then save and test its connection for blog drafting.</p>
+        </CardHeader>
+        <CardContent className="p-6 sm:p-7"><BlogAiSettings /></CardContent>
+      </Card>}
 
       {user.role === "SUPER_ADMIN" && <Card>
         <CardHeader className="p-6 pb-0 sm:p-7 sm:pb-0">

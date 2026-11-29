@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { fail, ok, requireUser, serverError } from "@/lib/api";
-import { getBlogAiConfig } from "@/lib/blog-ai";
+import { BlogAiProviderError, completeBlogAi, getBlogAiConfig } from "@/lib/blog-ai";
 import { z } from "zod";
 
 const generatedDraftSchema = z.object({
@@ -14,6 +14,15 @@ const generatedDraftSchema = z.object({
   tags: z.array(z.string().trim().min(1).max(40)).max(12),
   adBreakAfterParagraph: z.number().int().min(2).max(12),
 });
+const generatedDraftJsonSchema: Record<string, unknown> = {
+  type: "object",
+  properties: {
+    title: { type: "string" }, slug: { type: "string" }, excerpt: { type: "string" }, contentMarkdown: { type: "string" },
+    seoTitle: { type: "string" }, seoDescription: { type: "string" }, tags: { type: "array", items: { type: "string" } },
+    adBreakAfterParagraph: { type: "integer" },
+  },
+  required: ["title", "slug", "excerpt", "contentMarkdown", "seoTitle", "seoDescription", "tags", "adBreakAfterParagraph"],
+};
 
 function slugify(value: string) {
   return value.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 120) || "study-abroad-guide";
@@ -28,7 +37,7 @@ export async function POST(req: NextRequest) {
     const brief = typeof body.brief === "string" ? body.brief.trim().slice(0, 3000) : "";
     if (brief.length < 10) return fail("Add a short direction for the AI draft (at least 10 characters).", 422);
     const config = await getBlogAiConfig();
-    if (!config.apiKey) return fail("Configure an OpenAI API key in Blog → AI settings first.", 409);
+    if (!config.apiKey) return fail("Add an AI provider and API key in Settings → Blog AI, then test the connection.", 409);
     let source: Record<string, unknown> | null = null;
     if (typeof body.sourceId === "string" && body.sourceId) {
       if (body.sourceType === "scholarship") {
@@ -51,27 +60,18 @@ export async function POST(req: NextRequest) {
       }
       if (!source) return fail("The selected scholarship, program, or short course was not found.", 404);
     }
-    const response = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${config.apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: config.model,
-        response_format: { type: "json_object" },
-        messages: [
-          { role: "system", content: "You are CheckMyUni's careful study-abroad editor. Create a complete, editable article draft from the topic and optional verified catalog record. Return one valid JSON object with exactly these fields: title (8-180 characters), slug (short lowercase URL slug), excerpt (30-500 characters), contentMarkdown (a useful article with markdown section headings, paragraphs, and lists; 700-1000 words when the topic supports it), seoTitle (1-70 characters), seoDescription (1-180 characters), tags (up to 12 short strings), and adBreakAfterParagraph (an integer from 2 to 12; choose a natural placement after an early explanatory paragraph). Do not include HTML or image URLs. Never invent scholarship benefits, deadlines, eligibility, prices, rankings, guarantees, legal or visa outcomes, or application terms. Use only facts in supplied catalog data. If details are not supplied, say what readers should verify with the institution or an authorized advisor. Keep general advice clearly general, practical, and original. The article remains a draft for human review." },
-          { role: "user", content: JSON.stringify({ topic: brief, category: body.category, source }) },
-        ],
-        temperature: 0.55,
-      }),
-      signal: AbortSignal.timeout(45_000),
-    });
-    if (!response.ok) {
-      const problem = await response.json().catch(() => ({})) as { error?: { message?: string } };
-      return fail(problem.error?.message?.slice(0, 300) ?? "The AI provider could not generate a draft.", response.status === 429 ? 429 : 502);
+    let content: string;
+    try {
+      content = await completeBlogAi(
+        config,
+        "You are CheckMyUni's careful study-abroad editor. Create a complete, editable article draft from the topic and optional verified catalog record. Return one valid JSON object with exactly these fields: title (8-180 characters), slug (short lowercase URL slug), excerpt (30-500 characters), contentMarkdown (a useful article with markdown section headings, paragraphs, and lists; 700-1000 words when the topic supports it), seoTitle (1-70 characters), seoDescription (1-180 characters), tags (up to 12 short strings), and adBreakAfterParagraph (an integer from 2 to 12; choose a natural placement after an early explanatory paragraph). Do not include HTML or image URLs. Never invent scholarship benefits, deadlines, eligibility, prices, rankings, guarantees, legal or visa outcomes, or application terms. Use only facts in supplied catalog data. If details are not supplied, say what readers should verify with the institution or an authorized advisor. Keep general advice clearly general, practical, and original. The article remains a draft for human review.",
+        JSON.stringify({ topic: brief, category: body.category, source }),
+        { jsonMode: true, jsonSchema: generatedDraftJsonSchema, signal: AbortSignal.timeout(45_000) },
+      );
+    } catch (cause) {
+      if (cause instanceof BlogAiProviderError) return fail(cause.message, cause.status === 429 ? 429 : cause.status === 409 ? 409 : cause.status === 504 ? 504 : 502);
+      throw cause;
     }
-    const result = await response.json() as { choices?: { message?: { content?: string | null } }[] };
-    const content = result.choices?.[0]?.message?.content;
-    if (!content) return fail("The AI provider returned an empty draft.", 502);
     let draft: unknown;
     try { draft = JSON.parse(content); } catch { return fail("The AI provider returned an unreadable draft. Please try again.", 502); }
     const validated = generatedDraftSchema.safeParse(draft);

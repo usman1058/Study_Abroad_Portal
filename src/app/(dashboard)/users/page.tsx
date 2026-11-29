@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { creatableRoles } from "@/lib/permissions";
 import { ROLE_LABELS, roleOptionLabel } from "@/lib/constants";
 import { UserForm } from "@/components/user-form";
+import { AdminCreator } from "@/components/admin-creator";
 import { InviteLinkForm } from "@/components/invite-link-form";
 import { DeleteButton } from "@/components/delete-button";
 import { ApproveButton } from "@/components/approve-button";
@@ -16,7 +17,7 @@ import { CopyLinkButton } from "@/components/copy-link-button";
 import type { Prisma, Role } from "@/generated/prisma/client";
 import { CopyRecordId } from "@/components/copy-record-id";
 import { ResponsiveFilterPanel } from "@/components/responsive-filter-panel";
-import { FileCheck2, ShieldCheck, Users, UserPlus } from "lucide-react";
+import { FileCheck2, Users, UserPlus } from "lucide-react";
 
 export const metadata = { title: "Users" };
 const USER_PAGE_SIZE = 25;
@@ -121,7 +122,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
         { value: "review", label: "Needs review", count: reviewCount },
       ].map((filter) => <Link key={filter.value || "all"} href={statusHref(filter.value)} aria-current={statusFilter === filter.value ? "page" : undefined} className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl border px-3 text-sm font-semibold ${statusFilter === filter.value ? "border-brand-400 bg-gradient-to-r from-blue-50 to-violet-50 text-brand-800 dark:border-brand-700 dark:from-blue-950/50 dark:to-violet-950/50 dark:text-blue-100" : "border-line-strong bg-white text-ink-muted hover:bg-canvas dark:border-navy-700 dark:bg-navy-900"}`}><span>{filter.label}</span><span className="rounded-full bg-white/80 px-2 py-0.5 text-xs text-ink-muted dark:bg-navy-800">{filter.count}</span></Link>)}</nav></section>
 
-      {user.role === "SUPER_ADMIN" && <section aria-labelledby="admin-creator-title" className="rounded-2xl border border-violet-200 bg-gradient-to-r from-violet-50 via-white to-blue-50 p-4 shadow-sm dark:border-violet-900/60 dark:from-violet-950/30 dark:via-navy-900 dark:to-blue-950/30 sm:p-5"><div className="mb-4 flex items-start gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-violet-700 text-white"><ShieldCheck aria-hidden="true" className="h-5 w-5" /></span><div><h2 id="admin-creator-title" className="text-lg font-bold">Admin Creator</h2><p className="mt-1 max-w-2xl text-sm leading-6 text-ink-muted">Create Manager or Super Admin accounts with the right access level. Use role controls in the directory to review and update existing accounts.</p></div></div><UserForm allowedRoles={["MANAGER", "SUPER_ADMIN"]} counselors={[]} triggerLabel="Create admin" formTitle="Admin account details" /></section>}
+      {user.role === "SUPER_ADMIN" && <AdminCreator allowedRoles={allowed} />}
 
       {accountCreationRoles.length > 0 && <UserForm allowedRoles={accountCreationRoles} counselors={counselors.map((c) => ({ id: c.id, label: `${c.firstName} ${c.lastName}` }))} />}
 

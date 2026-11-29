@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { roleOptionLabel } from "@/lib/constants";
 import type { Role } from "@/generated/prisma/client";
 
-export function UserRoleEditor({ userId, role, allowedRoles }: { userId: string; role: Role; allowedRoles: Role[] }) {
+export function UserRoleEditor({ userId, role, allowedRoles, onSaved }: { userId: string; role: Role; allowedRoles: Role[]; onSaved?: (role: Role) => void }) {
   const router = useRouter();
   const [nextRole, setNextRole] = useState(role);
   const [busy, setBusy] = useState(false);
@@ -21,7 +21,7 @@ export function UserRoleEditor({ userId, role, allowedRoles }: { userId: string;
       const response = await fetch(`/api/users/${userId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ role: nextRole }) });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) { setError(payload.error ?? "The role could not be changed."); return; }
-      setSaved(true); router.refresh();
+      setSaved(true); onSaved?.(nextRole); router.refresh();
     } catch { setError("Network error. Please try again."); }
     finally { setBusy(false); }
   }
