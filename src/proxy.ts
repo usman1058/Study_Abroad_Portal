@@ -124,6 +124,7 @@ export const config = {
     "/forgot-password/:path*",
     "/reset-password/:path*",
     "/two-factor/setup/:path*",
+    "/blog/:path*",
     "/invite/:path*",
     "/home/:path*",
     "/advertisements/:path*",
