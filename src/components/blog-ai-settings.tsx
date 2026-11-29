@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { LoaderCircle, Save, ShieldCheck, Sparkles, Waypoints } from "lucide-react";
 
 type Provider = "openai" | "gemini" | "anthropic" | "openai-compatible";
-const defaults: Record<Provider, string> = { openai: "gpt-4.1-mini", gemini: "gemini-4-hydrogen", anthropic: "claude-sonnet-4-6", "openai-compatible": "" };
+const defaults: Record<Provider, string> = { openai: "gpt-4.1-mini", gemini: "gemini-3.5-flash-lite", anthropic: "claude-sonnet-4-6", "openai-compatible": "" };
 const labels: Record<Provider, string> = { openai: "OpenAI", gemini: "Google Gemini", anthropic: "Anthropic Claude", "openai-compatible": "Other OpenAI-compatible API" };
 const fieldClass = "min-h-11 w-full rounded-xl border border-line-strong bg-white px-3 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-navy-700 dark:bg-navy-950";
 

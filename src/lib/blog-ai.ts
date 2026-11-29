@@ -75,7 +75,7 @@ export async function getBlogAiConfig(): Promise<BlogAiConfig> {
   return {
     provider,
     apiKey,
-    model: modelSetting?.value || (provider === "gemini" ? "gemini-4-hydrogen" : provider === "anthropic" ? "claude-sonnet-4-6" : "gpt-4.1-mini"),
+    model: modelSetting?.value || (provider === "gemini" ? "gemini-3.5-flash-lite" : provider === "anthropic" ? "claude-sonnet-4-6" : "gpt-4.1-mini"),
     baseUrl: baseUrlSetting?.value ?? "",
     configured: Boolean(apiKey),
     configuredByEnvironment: Boolean(!storedKey && envKey),
