@@ -31,10 +31,11 @@ export type ProgramListing = {
 
 export type PublicBlogCard = {
   slug: string; title: string; excerpt: string; coverImageUrl: string | null; category: string; tags: string[]; publishedAt: string | null;
+  authorName?: string | null;
   author: { firstName: string; lastName: string };
   scholarship?: { slug: string; name: string } | null; program?: { slug: string | null; name: string } | null; shortCourse?: { id: string; title: string } | null;
 };
-export type PublicBlogPost = PublicBlogCard & { contentMarkdown: string; seoTitle: string | null; seoDescription: string | null; adBreakAfterParagraph: number };
+export type PublicBlogPost = PublicBlogCard & { contentMarkdown: string; seoTitle: string | null; seoDescription: string | null; adBreakAfterParagraph: number; relatedPosts?: PublicBlogCard[] };
 export type PublicScholarship = {
   slug: string; name: string; providerName: string | null; description: string; category: string; awardType: string;
   awardValue: string | number | null; awardCurrency: string; eligibleCountries: string[]; studyLevels: string[]; subject: string | null; deadline: string | null;
@@ -102,7 +103,7 @@ export async function getProgram(id: string): Promise<PublicProgram | null> {
   }
 }
 
-export async function getBlogListing(filters: { q?: string; category?: string; page?: string | number } = {}) {
+export async function getBlogListing(filters: { q?: string; category?: string; tag?: string; page?: string | number } = {}) {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(filters)) if (value) params.set(key, String(value));
   try {

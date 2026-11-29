@@ -12,6 +12,7 @@ const generatedDraftSchema = z.object({
   seoTitle: z.string().trim().min(1).max(70),
   seoDescription: z.string().trim().min(1).max(180),
   tags: z.array(z.string().trim().min(1).max(40)).max(12),
+  images: z.array(z.object({ prompt: z.string().trim().min(20).max(800), alt: z.string().trim().min(3).max(180), caption: z.string().trim().max(250), afterHeading: z.string().trim().max(180) })).max(2),
   adBreakAfterParagraph: z.number().int().min(2).max(12),
 });
 const generatedDraftJsonSchema: Record<string, unknown> = {
@@ -19,9 +20,10 @@ const generatedDraftJsonSchema: Record<string, unknown> = {
   properties: {
     title: { type: "string" }, slug: { type: "string" }, excerpt: { type: "string" }, contentMarkdown: { type: "string" },
     seoTitle: { type: "string" }, seoDescription: { type: "string" }, tags: { type: "array", items: { type: "string" } },
+    images: { type: "array", items: { type: "object", properties: { prompt: { type: "string" }, alt: { type: "string" }, caption: { type: "string" }, afterHeading: { type: "string" } }, required: ["prompt", "alt", "caption", "afterHeading"] } },
     adBreakAfterParagraph: { type: "integer" },
   },
-  required: ["title", "slug", "excerpt", "contentMarkdown", "seoTitle", "seoDescription", "tags", "adBreakAfterParagraph"],
+  required: ["title", "slug", "excerpt", "contentMarkdown", "seoTitle", "seoDescription", "tags", "images", "adBreakAfterParagraph"],
 };
 
 function slugify(value: string) {
@@ -64,7 +66,7 @@ export async function POST(req: NextRequest) {
     try {
       content = await completeBlogAi(
         config,
-        "You are CheckMyUni's careful study-abroad editor. Create a complete, editable article draft from the topic and optional verified catalog record. Return one valid JSON object with exactly these fields: title (8-180 characters), slug (short lowercase URL slug), excerpt (30-500 characters), contentMarkdown (a useful article with markdown section headings, paragraphs, and lists; 700-1000 words when the topic supports it), seoTitle (1-70 characters), seoDescription (1-180 characters), tags (up to 12 short strings), and adBreakAfterParagraph (an integer from 2 to 12; choose a natural placement after an early explanatory paragraph). Do not include HTML or image URLs. Never invent scholarship benefits, deadlines, eligibility, prices, rankings, guarantees, legal or visa outcomes, or application terms. Use only facts in supplied catalog data. If details are not supplied, say what readers should verify with the institution or an authorized advisor. Keep general advice clearly general, practical, and original. The article remains a draft for human review.",
+        "You are CheckMyUni's careful study-abroad editor. Create a complete, editable article draft from the topic and optional verified catalog record. Return one valid JSON object with exactly these fields: title (8-180 characters), slug (short lowercase URL slug), excerpt (30-500 characters), contentMarkdown (a useful article with markdown section headings, paragraphs, and correctly numbered Markdown ordered lists where a sequence matters; 700-1000 words when the topic supports it), seoTitle (1-70 characters), seoDescription (1-180 characters), tags (up to 12 short strings), images (zero to two image directions, each with prompt, alt, caption, afterHeading matching an exact article heading; place only where a helpful editorial illustration fits), and adBreakAfterParagraph (an integer from 2 to 12; choose a natural placement after an early explanatory paragraph). Image prompts must describe original editorial photography/illustrations, contain no text or logos, and never depict specific factual documents, institutions, or visa outcomes as official. Do not include HTML or image URLs. Never invent scholarship benefits, deadlines, eligibility, prices, rankings, guarantees, legal or visa outcomes, or application terms. Use only facts in supplied catalog data. If details are not supplied, say what readers should verify with the institution or an authorized advisor. Keep general advice clearly general, practical, and original. The article remains a draft for human review.",
         JSON.stringify({ topic: brief, category: body.category, source }),
         { jsonMode: true, jsonSchema: generatedDraftJsonSchema, signal: AbortSignal.timeout(45_000) },
       );

@@ -15,6 +15,7 @@ type Options = {
 };
 type Post = {
   id?: string; title: string; slug: string; excerpt: string; contentMarkdown: string; coverImageUrl: string | null;
+  authorName: string | null;
   category: string; status: string; featured: boolean; tags: string[]; seoTitle: string | null; seoDescription: string | null;
   scheduledAt: string | null; adBreakAfterParagraph: number; scholarshipId: string | null; programId: string | null; shortCourseId: string | null;
 };
@@ -35,7 +36,15 @@ function slugify(value: string) { return value.toLowerCase().normalize("NFKD").r
 function fieldText(content: string) { return content.split(/\n{2,}/).map((chunk) => chunk.replace(/^#{1,6}\s*/, "").replace(/[*_`]/g, "")).filter(Boolean); }
 function newBlock(type: BlogBlock["type"]): BlogBlock {
   const id = crypto.randomUUID();
-  return type === "image" ? { id, type, imageUrl: "", alt: "", caption: "" } : { id, type, text: "" };
+  return type === "image" ? { id, type, imageUrl: "", alt: "", caption: "" } : type === "list" ? { id, type, text: "", ordered: false } : { id, type, text: "" };
+}
+function insertGeneratedImage(blocks: BlogBlock[], idea: { afterHeading: string; imageUrl: string; alt: string; caption: string }) {
+  const target = idea.afterHeading.trim().toLocaleLowerCase();
+  let index = blocks.findIndex((block) => block.type === "heading" && block.text.trim().toLocaleLowerCase() === target);
+  if (index < 0) index = blocks.findIndex((block, blockIndex) => block.type === "heading" && blockIndex > 0);
+  if (index < 0) index = Math.max(0, blocks.findIndex((block) => block.type === "paragraph"));
+  const image: BlogBlock = { id: crypto.randomUUID(), type: "image", imageUrl: idea.imageUrl, alt: idea.alt, caption: idea.caption };
+  return [...blocks.slice(0, index + 1), image, ...blocks.slice(index + 1)];
 }
 function dataUrl(file: File) {
   return new Promise<string>((resolve, reject) => {
@@ -52,7 +61,7 @@ export function BlogEditor({ initial, options }: { initial?: Post; options: Opti
   const [maxImageBytes, setMaxImageBytes] = useState(5 * 1024 * 1024);
   const [uploadingBlock, setUploadingBlock] = useState<string | null>(null);
   const [form, setForm] = useState<Form>({
-    title: initial?.title ?? "", slug: initial?.slug ?? "", excerpt: initial?.excerpt ?? "",
+    title: initial?.title ?? "", slug: initial?.slug ?? "", excerpt: initial?.excerpt ?? "", authorName: initial?.authorName ?? "",
     coverImageUrl: initial?.coverImageUrl ?? "", category: initial?.category ?? "STUDY_GUIDE", status: initial?.status ?? "DRAFT",
     featured: initial?.featured ?? false, tags: initial?.tags ?? [], seoTitle: initial?.seoTitle ?? "", seoDescription: initial?.seoDescription ?? "",
     scheduledLocal: localDate(initial?.scheduledAt ?? null), adBreakAfterParagraph: initial?.adBreakAfterParagraph ?? 4,
@@ -62,6 +71,8 @@ export function BlogEditor({ initial, options }: { initial?: Post; options: Opti
   const [working, setWorking] = useState<"save" | "ai" | null>(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [generateDraftImages, setGenerateDraftImages] = useState(true);
+  const [imageProgress, setImageProgress] = useState("");
   const [preview, setPreview] = useState(false);
   const [aiReviewRequired, setAiReviewRequired] = useState(false);
   const [reviewedAiSnapshot, setReviewedAiSnapshot] = useState("");
@@ -142,15 +153,32 @@ export function BlogEditor({ initial, options }: { initial?: Post; options: Opti
       const response = await fetch("/api/blog/generate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ brief: form.brief, category: form.category, sourceType: form.sourceType, sourceId: form.sourceId }) });
       const json = await response.json();
       if (!response.ok) throw new Error(json.error ?? "Could not generate a draft.");
-      const draft = json.data as { title: string; slug: string; excerpt: string; contentMarkdown: string; seoTitle: string; seoDescription: string; tags: string[]; adBreakAfterParagraph: number };
+      const draft = json.data as { title: string; slug: string; excerpt: string; contentMarkdown: string; seoTitle: string; seoDescription: string; tags: string[]; adBreakAfterParagraph: number; images: { prompt: string; alt: string; caption: string; afterHeading: string }[] };
       setForm((current) => ({ ...current, title: draft.title, slug: slugEdited ? current.slug : slugify(draft.slug || draft.title), excerpt: draft.excerpt, seoTitle: draft.seoTitle, seoDescription: draft.seoDescription, tags: draft.tags, adBreakAfterParagraph: draft.adBreakAfterParagraph }));
-      setBlocks(parseBlogBlocks(draft.contentMarkdown));
+      let generatedBlocks = parseBlogBlocks(draft.contentMarkdown);
+      setBlocks(generatedBlocks);
       setAiReviewRequired(true);
       setReviewedAiSnapshot("");
       if (!slugEdited) setSlugEdited(false);
-      setSuccess("Complete draft added to the editor. Verify the details below, then confirm your review before saving.");
+      const imageIdeas = generateDraftImages ? draft.images.slice(0, 2) : [];
+      let imageError = "";
+      for (const [index, idea] of imageIdeas.entries()) {
+        setImageProgress(`Creating article image ${index + 1} of ${imageIdeas.length}…`);
+        try {
+          const imageResponse = await fetch("/api/blog/generate-image", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt: idea.prompt }) });
+          const imageJson = await imageResponse.json();
+          if (!imageResponse.ok) throw new Error(imageJson.error ?? "Could not generate an article image.");
+          generatedBlocks = insertGeneratedImage(generatedBlocks, { ...idea, imageUrl: imageJson.data.imageUrl });
+          setBlocks(generatedBlocks);
+        } catch (cause) {
+          imageError = cause instanceof Error ? cause.message : "Could not generate an article image.";
+          break;
+        }
+      }
+      setSuccess(`Complete draft added to the editor${imageIdeas.length && !imageError ? ` with ${imageIdeas.length} generated image${imageIdeas.length === 1 ? "" : "s"} placed in the suggested sections` : ""}. Verify the details below, then confirm your review before saving.`);
+      if (imageError) setError(`The article draft is ready, but image generation stopped: ${imageError}`);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not generate a draft."); }
-    finally { setWorking(null); }
+    finally { setWorking(null); setImageProgress(""); }
   }
 
   // Confirmation tracks generated editorial content. Changing the publishing
@@ -170,7 +198,7 @@ export function BlogEditor({ initial, options }: { initial?: Post; options: Opti
     const scheduledAt = form.status === "SCHEDULED" && form.scheduledLocal ? new Date(form.scheduledLocal).toISOString() : null;
     const articleText = blogBlocksText(blocks);
     if (articleText.length < 100) { setError("Add at least 100 characters of article text before saving."); setWorking(null); return; }
-    const payload = { title: form.title, slug: form.slug, excerpt: form.excerpt, contentMarkdown: serializeBlogBlocks(blocks), coverImageUrl: form.coverImageUrl || null, category: form.category, status: form.status, featured: form.featured, tags: form.tags, seoTitle: form.seoTitle || null, seoDescription: form.seoDescription || null, scheduledAt, adBreakAfterParagraph: form.adBreakAfterParagraph, scholarshipId: form.scholarshipId || null, programId: form.programId || null, shortCourseId: form.shortCourseId || null };
+    const payload = { title: form.title, slug: form.slug, excerpt: form.excerpt, authorName: form.authorName?.trim() || null, contentMarkdown: serializeBlogBlocks(blocks), coverImageUrl: form.coverImageUrl || null, category: form.category, status: form.status, featured: form.featured, tags: form.tags, seoTitle: form.seoTitle || null, seoDescription: form.seoDescription || null, scheduledAt, adBreakAfterParagraph: form.adBreakAfterParagraph, scholarshipId: form.scholarshipId || null, programId: form.programId || null, shortCourseId: form.shortCourseId || null };
     try {
       const response = await fetch(initial?.id ? `/api/blog/${initial.id}` : "/api/blog", { method: initial?.id ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
       const json = await response.json();
@@ -204,25 +232,26 @@ export function BlogEditor({ initial, options }: { initial?: Post; options: Opti
             {form.sourceType && <div className="md:col-span-2"><label htmlFor="source-id" className={labelClass}>Select the catalog item</label><select id="source-id" className={inputClass} value={form.sourceId} onChange={(event) => changeSource(form.sourceType, event.target.value)}><option value="">Choose an item</option>{sourceOptions.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></div>}
           </div>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-indigo-100/80 bg-white/55 px-4 py-4 dark:border-navy-700 dark:bg-navy-950/25 sm:px-6"><button type="button" onClick={generateDraft} disabled={working !== null || form.brief.trim().length < 10 || (Boolean(form.sourceType) && !form.sourceId)} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-blue-700 to-violet-700 px-5 text-sm font-semibold text-white shadow-sm transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-55">{working === "ai" ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{working === "ai" ? "Writing your draft…" : "Generate complete draft"}</button><p className="text-xs leading-5 text-ink-muted">Or skip AI and write manually below. Drafting can take a moment.</p></div>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-indigo-100/80 bg-white/55 px-4 py-4 dark:border-navy-700 dark:bg-navy-950/25 sm:px-6"><div className="flex flex-wrap items-center gap-x-5 gap-y-2"><button type="button" onClick={generateDraft} disabled={working !== null || form.brief.trim().length < 10 || (Boolean(form.sourceType) && !form.sourceId)} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-blue-700 to-violet-700 px-5 text-sm font-semibold text-white shadow-sm transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-55">{working === "ai" ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{working === "ai" ? imageProgress || "Writing your draft…" : "Generate complete draft"}</button><label className="flex items-start gap-2 text-xs leading-5 text-ink-muted"><input type="checkbox" checked={generateDraftImages} onChange={(event) => setGenerateDraftImages(event.target.checked)} disabled={working !== null} className="mt-1 h-4 w-4 accent-indigo-700" /><span><strong className="text-ink">Create up to 2 images</strong><br />AI image usage may incur provider charges.</span></label></div><p className="text-xs leading-5 text-ink-muted">Or skip AI and write manually below. Drafting can take a moment.</p></div>
           {aiReviewRequired && <div id="ai-review-confirm" tabIndex={-1} className={`border-t px-4 py-4 outline-none focus:ring-2 focus:ring-indigo-500/50 sm:px-6 ${aiDraftReviewed ? "border-emerald-200 bg-emerald-50/80 dark:border-emerald-900/60 dark:bg-emerald-950/20" : "border-amber-200 bg-amber-50/80 dark:border-amber-900/60 dark:bg-amber-950/20"}`}><label className="flex cursor-pointer items-start gap-3 text-sm leading-6"><input type="checkbox" checked={aiDraftReviewed} onChange={(event) => setReviewedAiSnapshot(event.target.checked ? editorialSnapshot : "")} className="mt-1 h-4 w-4 shrink-0 accent-indigo-700" /><span><strong>{aiDraftReviewed ? "Draft review confirmed" : "Review required before saving"}</strong><span className="mt-1 block text-ink-muted">Check the headline, URL, summary, every article section, SEO text, tags, related source, and ad placement. Verify time-sensitive claims with official sources. If you edit generated article content after confirming, review it again. Setting the publishing time does not reset this confirmation.</span></span></label></div>}
         </section>
         <section className="rounded-2xl border border-indigo-100 bg-gradient-to-br from-white via-blue-50/60 to-violet-50/70 p-4 shadow-sm dark:border-navy-700 dark:from-navy-900 dark:via-blue-950/20 dark:to-violet-950/20 sm:p-6">
           <h2 className="text-lg font-bold">Article content</h2><p className="mt-1 text-sm text-ink-muted">Keep the title specific, the introduction useful, and the advice practical.</p>
           <div className="mt-5 space-y-4"><div><label htmlFor="post-title" className={labelClass}>Headline</label><input id="post-title" className={inputClass} required minLength={8} maxLength={180} value={form.title} onChange={(event) => changeTitle(event.target.value)} placeholder="A clear, useful article title" /></div>
             <div><label htmlFor="post-slug" className={labelClass}>Article URL</label><div className="flex items-center rounded-xl border border-line-strong bg-white pl-3 text-sm text-ink-muted dark:border-navy-700 dark:bg-navy-950"><span className="shrink-0">/blog/</span><input id="post-slug" className="h-10 min-w-0 flex-1 rounded-r-xl bg-transparent px-2 text-ink outline-none dark:text-slate-100" required value={form.slug} onChange={(event) => { setSlugEdited(true); update("slug", slugify(event.target.value)); }} /></div></div>
+            <div><label htmlFor="post-author-name" className={labelClass}>Author display name</label><input id="post-author-name" className={inputClass} maxLength={120} value={form.authorName ?? ""} onChange={(event) => update("authorName", event.target.value)} placeholder="CheckMyUni Editorial Team" /><p className="mt-1 text-xs text-ink-muted">Leave blank to show CheckMyUni Editorial Team, or enter the author name you want readers to see.</p></div>
             <div><label htmlFor="post-excerpt" className={labelClass}>Summary</label><textarea id="post-excerpt" className={areaClass} required minLength={30} maxLength={500} value={form.excerpt} onChange={(event) => update("excerpt", event.target.value)} placeholder="A concise summary for article cards and search results" /><p className="mt-1 text-right text-xs text-ink-muted">{form.excerpt.length}/500</p></div>
             <div>
               <div className="flex flex-wrap items-end justify-between gap-3"><div><p className={labelClass}>Article blocks</p><p className="text-xs leading-5 text-ink-muted">Build the article section by section. Add images where they belong, then move each block into place.</p></div><span className="text-xs text-ink-muted">{blogBlocksText(blocks).length} text characters</span></div>
               <div className="mt-3 space-y-3">
                 {blocks.map((block, index) => <section key={block.id} className="rounded-xl border border-line-strong bg-white p-3 shadow-sm dark:border-navy-700 dark:bg-navy-950 sm:p-4">
-                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><span className="rounded-full bg-gradient-to-r from-blue-100 to-violet-100 px-3 py-1 text-xs font-bold text-blue-950 dark:from-blue-950 dark:to-violet-950 dark:text-blue-100">{index + 1}. {block.type === "list" ? "Bulleted list" : block.type.charAt(0).toUpperCase() + block.type.slice(1)}</span><div className="flex gap-1"><button type="button" aria-label={`Move block ${index + 1} up`} disabled={index === 0} onClick={() => moveBlock(block.id, -1)} className="grid h-9 w-9 place-items-center rounded-lg border border-line disabled:opacity-40 dark:border-navy-700"><ArrowUp className="h-4 w-4" /></button><button type="button" aria-label={`Move block ${index + 1} down`} disabled={index === blocks.length - 1} onClick={() => moveBlock(block.id, 1)} className="grid h-9 w-9 place-items-center rounded-lg border border-line disabled:opacity-40 dark:border-navy-700"><ArrowDown className="h-4 w-4" /></button><button type="button" aria-label={`Remove block ${index + 1}`} onClick={() => setBlocks((current) => current.filter((item) => item.id !== block.id))} className="grid h-9 w-9 place-items-center rounded-lg border border-rose-200 text-rose-700 hover:bg-rose-50 dark:border-rose-900 dark:text-rose-300"><Trash2 className="h-4 w-4" /></button></div></div>
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><span className="rounded-full bg-gradient-to-r from-blue-100 to-violet-100 px-3 py-1 text-xs font-bold text-blue-950 dark:from-blue-950 dark:to-violet-950 dark:text-blue-100">{index + 1}. {block.type === "list" ? block.ordered ? "Numbered list" : "Bulleted list" : block.type.charAt(0).toUpperCase() + block.type.slice(1)}</span><div className="flex gap-1">{block.type === "list" && <select aria-label="List marker style" value={block.ordered ? "numbered" : "bulleted"} onChange={(event) => updateBlock(block.id, { ordered: event.target.value === "numbered" })} className="mr-1 rounded-lg border border-line bg-white px-2 text-xs font-semibold dark:border-navy-700 dark:bg-navy-950"><option value="bulleted">Bullets</option><option value="numbered">Numbers</option></select>}<button type="button" aria-label={`Move block ${index + 1} up`} disabled={index === 0} onClick={() => moveBlock(block.id, -1)} className="grid h-9 w-9 place-items-center rounded-lg border border-line disabled:opacity-40 dark:border-navy-700"><ArrowUp className="h-4 w-4" /></button><button type="button" aria-label={`Move block ${index + 1} down`} disabled={index === blocks.length - 1} onClick={() => moveBlock(block.id, 1)} className="grid h-9 w-9 place-items-center rounded-lg border border-line disabled:opacity-40 dark:border-navy-700"><ArrowDown className="h-4 w-4" /></button><button type="button" aria-label={`Remove block ${index + 1}`} onClick={() => setBlocks((current) => current.filter((item) => item.id !== block.id))} className="grid h-9 w-9 place-items-center rounded-lg border border-rose-200 text-rose-700 hover:bg-rose-50 dark:border-rose-900 dark:text-rose-300"><Trash2 className="h-4 w-4" /></button></div></div>
                   {block.type === "image" ? <div className="space-y-3"><div className="flex flex-wrap items-center gap-3"><label htmlFor={`image-file-${block.id}`} className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-line-strong px-3 text-sm font-semibold hover:bg-canvas-subtle dark:border-navy-700 dark:hover:bg-navy-800"><ImagePlus className="h-4 w-4" />{uploadingBlock === block.id ? "Uploading…" : block.imageUrl ? "Replace image" : "Upload image"}</label><input id={`image-file-${block.id}`} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={uploadingBlock !== null} onChange={(event) => { void uploadImage(block.id, event.target.files?.[0]); event.currentTarget.value = ""; }} /><span className="text-xs text-ink-muted">JPG, PNG, or WebP · up to {Math.floor(maxImageBytes / (1024 * 1024))} MB</span></div><div><label htmlFor={`image-url-${block.id}`} className={labelClass}>Image URL</label><input id={`image-url-${block.id}`} type="url" className={inputClass} value={block.imageUrl} onChange={(event) => updateBlock(block.id, { imageUrl: event.target.value })} placeholder="Upload an image or paste an https:// image URL" /></div>{block.imageUrl && <div className="relative aspect-[16/8] max-w-2xl overflow-hidden rounded-xl bg-gradient-to-br from-blue-100 to-violet-100"><Image src={block.imageUrl} alt={block.alt} fill unoptimized sizes="(max-width: 768px) 100vw, 700px" className="object-cover" /></div>}<div><label htmlFor={`image-alt-${block.id}`} className={labelClass}>Alternative text</label><input id={`image-alt-${block.id}`} required minLength={3} className={inputClass} maxLength={180} value={block.alt} onChange={(event) => updateBlock(block.id, { alt: event.target.value })} placeholder="Describe what the image shows" /></div><div><label htmlFor={`image-caption-${block.id}`} className={labelClass}>Caption <span className="font-normal text-ink-muted">(optional)</span></label><input id={`image-caption-${block.id}`} className={inputClass} maxLength={250} value={block.caption} onChange={(event) => updateBlock(block.id, { caption: event.target.value })} placeholder="A short caption shown below the image" /></div></div>
                     : <div><label htmlFor={`block-text-${block.id}`} className={labelClass}>{block.type === "heading" ? "Section heading" : block.type === "quote" ? "Callout text" : block.type === "list" ? "One list item per line" : "Paragraph text"}</label><textarea id={`block-text-${block.id}`} className={areaClass} required={block.type !== "paragraph" || index === 0} maxLength={block.type === "heading" ? 180 : 5000} value={block.text} onChange={(event) => updateBlock(block.id, { text: event.target.value })} placeholder={block.type === "heading" ? "A clear section heading" : block.type === "quote" ? "A useful takeaway or short quotation" : block.type === "list" ? "First point\nSecond point\nThird point" : "Write a focused paragraph"} /></div>}
                 </section>)}
               </div>
               <div className="mt-3 flex flex-wrap gap-2">{(["heading", "paragraph", "list", "quote", "image"] as const).map((type) => <button key={type} type="button" onClick={() => setBlocks((current) => [...current, newBlock(type)])} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-line-strong bg-white px-3 text-sm font-semibold hover:border-blue-300 hover:bg-blue-50 dark:border-navy-700 dark:bg-navy-950 dark:hover:bg-navy-800"><Plus className="h-4 w-4" />Add {type === "list" ? "list" : type}</button>)}</div>
-              <p className="mt-2 text-xs text-ink-muted">Article text must be at least 100 characters. Image blocks can be reordered with the arrow buttons.</p>
+              <p className="mt-2 text-xs text-ink-muted">Article text must be at least 100 characters. Choose bullet or number markers for lists; image blocks can be reordered with the arrow buttons.</p>
             </div>
             <div><label htmlFor="post-cover" className={labelClass}>Cover image URL <span className="font-normal text-ink-muted">(optional)</span></label><input id="post-cover" type="url" className={inputClass} value={form.coverImageUrl ?? ""} onChange={(event) => update("coverImageUrl", event.target.value)} placeholder="https://…" /></div>
           </div>

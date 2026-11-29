@@ -28,7 +28,7 @@ function parseMarkdown(markdown: string): Block[] {
           if (["heading", "paragraph", "quote"].includes(String(item.type)) && typeof item.text === "string") {
             return item.type === "heading" ? [{ type: "heading", depth: 2, text: item.text, id: "" }] : [{ type: item.type as "paragraph" | "quote", text: item.text }];
           }
-          if (item.type === "list" && typeof item.text === "string") return [{ type: "bullet", text: item.text }];
+          if (item.type === "list" && typeof item.text === "string") return [{ type: item.ordered === true ? "number" : "bullet", text: item.text }];
           if (item.type === "image" && typeof item.imageUrl === "string" && /^https?:\/\//i.test(item.imageUrl)) return [{ type: "image", imageUrl: item.imageUrl, alt: typeof item.alt === "string" ? item.alt : "", caption: typeof item.caption === "string" ? item.caption : "" }];
           return [];
         });

@@ -334,6 +334,7 @@ model BlogPost {
   adBreakAfterParagraph Int          @default(4)
   authorId              String
   author                User         @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  authorName            String?      @db.VarChar(120)
   scholarshipId         String?
   scholarship           Scholarship? @relation(fields: [scholarshipId], references: [id], onDelete: SetNull)
   programId             String?
