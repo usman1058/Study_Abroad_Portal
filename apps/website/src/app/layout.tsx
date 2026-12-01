@@ -3,6 +3,7 @@ import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { WhatsAppContactButton } from "@/components/whatsapp-contact-button";
+import { getDestinations } from "@/lib/portal";
 import Script from "next/script";
 import "./globals.css";
 
@@ -38,7 +39,9 @@ export const metadata: Metadata = {
   },
 };
 
-export default function WebsiteLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function WebsiteLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const destinationCatalog = await getDestinations();
+  const navigationDestinations = destinationCatalog.destinations.filter((destination) => destination.programCount > 0).map(({ country, slug, programCount }) => ({ country, slug, programCount }));
   const adsenseClient = process.env.NEXT_PUBLIC_ADSENSE_CLIENT || "ca-pub-2083425084959044";
   const structuredData = [
     {
@@ -64,7 +67,7 @@ export default function WebsiteLayout({ children }: Readonly<{ children: React.R
     <Script id="google-adsense" async strategy="beforeInteractive" src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${adsenseClient}`} crossOrigin="anonymous" />
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }} />
     <a className="skip-link" href="#main-content">Skip to content</a>
-    <SiteHeader />
+    <SiteHeader destinations={navigationDestinations} />
     <main id="main-content">{children}</main>
     <SiteFooter />
     <WhatsAppContactButton />

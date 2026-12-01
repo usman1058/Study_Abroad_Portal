@@ -44,6 +44,7 @@ section[id], h1[id], h2[id] { scroll-margin-top: 6rem; }
 .btn-light:hover { transform: translateY(-1px); background: #f1f5fb; }
 .surface-card { border: 1px solid #e3e7ed; border-radius: 1.1rem; background: white; box-shadow: 0 14px 40px #1027470b; }
 .field-label { display: block; margin-bottom: .4rem; color: #233853; font-size: .875rem; font-weight: 700; }
+.catalog-filter .field-label { margin-bottom: .5rem; font-size: 1rem; }
 .field-control { display: block; width: 100%; min-height: 3rem; border: 1px solid #c9c6da; border-radius: .65rem; background: white; padding: .7rem .85rem; color: #17162b; }
 .field-control::placeholder { color: #78879b; }
 .field-control:focus { border-color: #315bd5; outline: 3px solid #315bd5; outline-offset: 2px; }

@@ -21,7 +21,7 @@ export type PublicProgram = {
   university: { name: string; country: string; city: string | null; website?: string | null; logoUrl?: string | null };
 };
 
-export type ProgramFilters = { q?: string; country?: string; level?: string; field?: string; page?: string | number };
+export type ProgramFilters = { q?: string; country?: string | string[]; level?: string; field?: string; page?: string | number };
 export type ProgramListing = {
   available: boolean;
   programs: PublicProgram[];
@@ -94,7 +94,10 @@ export async function getWhatsAppNumber(): Promise<string> {
 
 export async function getPrograms(filters: ProgramFilters = {}): Promise<ProgramListing> {
   const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(filters)) if (value) params.set(key, String(value));
+  for (const [key, value] of Object.entries(filters)) {
+    const values = Array.isArray(value) ? value : [value];
+    for (const item of values) if (item) params.append(key, String(item));
+  }
   try {
     const response = await fetch(`${apiBase()}/api/public/programs?${params}`, { next: { revalidate: 300 } });
     if (!response.ok) throw new Error("Catalog unavailable");

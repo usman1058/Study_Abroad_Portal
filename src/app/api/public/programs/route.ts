@@ -9,14 +9,14 @@ export async function GET(req: NextRequest) {
   try {
     const params = req.nextUrl.searchParams;
     const q = (params.get("q") ?? "").trim().slice(0, 120);
-    const country = (params.get("country") ?? "").trim().slice(0, 80);
+    const countries = [...new Set(params.getAll("country").map((country) => country.trim().slice(0, 80)).filter(Boolean))].slice(0, 20);
     const level = (params.get("level") ?? "").trim().slice(0, 80);
     const field = (params.get("field") ?? "").trim().slice(0, 100);
     const page = Math.min(1000, Math.max(1, Number.parseInt(params.get("page") ?? "1", 10) || 1));
     const where = {
       university: {
         isActive: true,
-        ...(country ? { country: { equals: country, mode: "insensitive" as const } } : {}),
+        ...(countries.length ? { country: { in: countries, mode: "insensitive" as const } } : {}),
       },
       ...(level ? { level: { equals: level, mode: "insensitive" as const } } : {}),
       ...(field ? { field: { equals: field, mode: "insensitive" as const } } : {}),
