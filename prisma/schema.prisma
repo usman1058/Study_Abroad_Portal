@@ -220,10 +220,14 @@ model University {
   city         String?
   logoUrl      String?
   website      String?
+  // Catalog visibility. Inactive universities stay in the database (and keep
+  // their programs) but are hidden from the course catalog and pickers.
+  isActive     Boolean                 @default(true)
   programs     Program[]
   scholarships ScholarshipUniversity[]
 
   @@index([country])
+  @@index([country, isActive])
 }
 
 model CountryRequest {

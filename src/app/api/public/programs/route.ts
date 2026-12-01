@@ -14,7 +14,10 @@ export async function GET(req: NextRequest) {
     const field = (params.get("field") ?? "").trim().slice(0, 100);
     const page = Math.min(1000, Math.max(1, Number.parseInt(params.get("page") ?? "1", 10) || 1));
     const where = {
-      ...(country ? { university: { country: { equals: country, mode: "insensitive" as const } } } : {}),
+      university: {
+        isActive: true,
+        ...(country ? { country: { equals: country, mode: "insensitive" as const } } : {}),
+      },
       ...(level ? { level: { equals: level, mode: "insensitive" as const } } : {}),
       ...(field ? { field: { equals: field, mode: "insensitive" as const } } : {}),
       ...(q ? { OR: [
@@ -42,8 +45,8 @@ export async function GET(req: NextRequest) {
         },
       }),
       getWorkingCountries(),
-      prisma.program.findMany({ distinct: ["level"], orderBy: { level: "asc" }, select: { level: true } }),
-      prisma.program.findMany({ distinct: ["field"], orderBy: { field: "asc" }, select: { field: true } }),
+      prisma.program.findMany({ where: { university: { isActive: true } }, distinct: ["level"], orderBy: { level: "asc" }, select: { level: true } }),
+      prisma.program.findMany({ where: { university: { isActive: true } }, distinct: ["field"], orderBy: { field: "asc" }, select: { field: true } }),
     ]);
 
     return Response.json({

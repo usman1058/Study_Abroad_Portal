@@ -195,7 +195,7 @@ function sendOnce(
 
 /** A stable key that never contains user-supplied text, so it cannot escape its prefix. */
 export function buildMediaKey(
-  kind: "documents" | "partner-documents" | "receipts" | "dashboard-ads" | "course-materials" | "blog-media",
+  kind: "documents" | "partner-documents" | "receipts" | "dashboard-ads" | "course-materials" | "blog-media" | "country-media",
   ownerId: string,
   mime: string,
 ): string {
@@ -308,5 +308,26 @@ export async function readPublicBlogImage(ref: string): Promise<{ bytes: Uint8Ar
   if (!["image/jpeg", "image/png", "image/webp"].includes(file.contentType)) {
     throw new StorageError("The blog image could not be found.", 404);
   }
+  return file;
+}
+
+/** Public destination cards may only read media explicitly stored in the country-media namespace. */
+export async function readPublicCountryImage(ref: string): Promise<{ bytes: Uint8Array; contentType: string }> {
+  if (ref.startsWith(REF_PREFIX)) {
+    const key = keyFromRef(ref);
+    if (!key?.startsWith("country-media/") || !/^country-media\/[A-Za-z0-9_-]+\/[A-Za-z0-9-]+\.(?:jpg|png|webp)$/.test(key)) {
+      throw new StorageError("The country image could not be found.", 404);
+    }
+  } else if (ref.startsWith(DB_REF_PREFIX)) {
+    const file = await prisma.storedFile.findUnique({ where: { id: ref.slice(DB_REF_PREFIX.length) }, select: { key: true, contentType: true, bytes: true } });
+    if (!file?.key.startsWith("country-media/") || !["image/jpeg", "image/png", "image/webp"].includes(file.contentType)) {
+      throw new StorageError("The country image could not be found.", 404);
+    }
+    return { bytes: new Uint8Array(file.bytes), contentType: file.contentType };
+  } else {
+    throw new StorageError("The country image could not be found.", 404);
+  }
+  const file = await readStoredFile(ref);
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.contentType)) throw new StorageError("The country image could not be found.", 404);
   return file;
 }

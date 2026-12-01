@@ -1,14 +1,15 @@
 import type { MetadataRoute } from "next";
-import { getPrograms, programHref, getBlogListing, getScholarshipListing } from "@/lib/portal";
+import { getPrograms, programHref, getBlogListing, getScholarshipListing, getDestinations } from "@/lib/portal";
 
 const BASE_URL = "https://checkmyuni.com";
-const STATIC_PATHS = ["", "/applications", "/scholarships", "/blog", "/about", "/how-it-works", "/partners", "/contact", "/faq", "/terms", "/privacy", "/cookies"];
+const STATIC_PATHS = ["", "/applications", "/destinations", "/scholarships", "/blog", "/about", "/how-it-works", "/partners", "/contact", "/faq", "/terms", "/privacy", "/cookies"];
 const MAX_URLS = 50_000;
 const PAGE_BATCH_SIZE = 10;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const urls: MetadataRoute.Sitemap = STATIC_PATHS.map((path) => ({ url: new URL(path, BASE_URL).toString() }));
-  const [firstPage, firstBlogPage, firstScholarshipPage] = await Promise.all([getPrograms({ page: 1 }), getBlogListing({ page: 1 }), getScholarshipListing({ page: 1 })]);
+  const [firstPage, firstBlogPage, firstScholarshipPage, destinationCatalog] = await Promise.all([getPrograms({ page: 1 }), getBlogListing({ page: 1 }), getScholarshipListing({ page: 1 }), getDestinations()]);
+  for (const destination of destinationCatalog.destinations) urls.push({ url: new URL(`/destinations/${encodeURIComponent(destination.slug)}`, BASE_URL).toString() });
   const blogs = [...firstBlogPage.posts];
   const scholarships = [...firstScholarshipPage.scholarships];
   if (firstBlogPage.available) {

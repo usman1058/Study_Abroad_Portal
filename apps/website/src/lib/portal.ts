@@ -29,6 +29,18 @@ export type ProgramListing = {
   filters: { countries: string[]; levels: string[]; fields: string[] };
 };
 
+export type PublicDestination = {
+  country: string;
+  slug: string;
+  image: { imageUrl: string; sourceUrl?: string; attribution?: string };
+  programCount: number;
+  universityCount: number;
+  cityCount: number;
+  levels: { level: string; count: number }[];
+  topFields: { field: string; count: number }[];
+  universities: { name: string; city: string | null; logoUrl: string | null; programCount: number }[];
+};
+
 export type PublicBlogCard = {
   slug: string; title: string; excerpt: string; coverImageUrl: string | null; category: string; tags: string[]; publishedAt: string | null;
   authorName?: string | null;
@@ -92,6 +104,16 @@ export async function getPrograms(filters: ProgramFilters = {}): Promise<Program
   }
 }
 
+export async function getDestinations(): Promise<{ available: boolean; destinations: PublicDestination[] }> {
+  try {
+    const response = await fetch(`${apiBase()}/api/public/destinations`, { next: { revalidate: 300 } });
+    if (!response.ok) throw new Error("Destination catalog unavailable");
+    return { available: true, ...await response.json() as { destinations: PublicDestination[] } };
+  } catch {
+    return { available: false, destinations: [] };
+  }
+}
+
 export async function getProgram(id: string): Promise<PublicProgram | null> {
   try {
     const response = await fetch(`${apiBase()}/api/public/programs/${encodeURIComponent(id)}`, { next: { revalidate: 300 } });
@@ -147,7 +169,25 @@ export function formatMoney(value: string | number | null | undefined, currency 
   if (value === null || value === undefined || value === "") return "Ask us for current fees";
   const amount = Number(value);
   if (!Number.isFinite(amount)) return "Ask us for current fees";
+  // A zero fee means the amount has not been published yet, not that study is free.
+  if (amount === 0) return "Fee on request";
   return new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: 0 }).format(amount);
+}
+
+const PROGRAM_LEVEL_LABELS: Record<string, string> = {
+  undergrad: "Undergrad",
+  postgrad: "Postgrad",
+  phd: "PhD",
+  mbbs: "MBBS",
+  diploma: "Diploma",
+  foundation: "Foundation",
+  english: "English",
+  other: "Other",
+};
+
+export function programLevelLabel(level: string | null | undefined) {
+  if (!level) return "Study level";
+  return PROGRAM_LEVEL_LABELS[level.toLowerCase()] ?? level.charAt(0).toUpperCase() + level.slice(1);
 }
 
 export function formatDuration(months?: number | null) {

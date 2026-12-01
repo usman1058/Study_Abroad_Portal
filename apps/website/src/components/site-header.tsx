@@ -8,6 +8,7 @@ import { ArrowUpRight, Menu } from "lucide-react";
 import { portalUrl } from "@/lib/portal";
 
 const navigation = [
+  { href: "/destinations", label: "Destinations" },
   { href: "/applications", label: "Study programs" },
   { href: "/scholarships", label: "Scholarships" },
   { href: "/blog", label: "Blog" },

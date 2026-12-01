@@ -11,6 +11,7 @@ import { getWorkingCountries } from "@/lib/working-countries";
 import { WorkingCountriesForm } from "@/components/working-countries-form";
 import { CountryRequestsPanel } from "@/components/country-requests-panel";
 import { BlogAiSettings } from "@/components/blog-ai-settings";
+import { parseCountryImages, type CountryImage } from "@/lib/country-images";
 
 export const metadata = { title: "Settings" };
 
@@ -19,12 +20,15 @@ export default async function SettingsPage() {
   if (!user) redirect("/");
 
   const me = await prisma.user.findUnique({ where: { id: user.id } });
-  const [portalRows, workingCountries] = await Promise.all([
+  const [portalRows, workingCountries, countryImageSetting] = await Promise.all([
     user.role === "SUPER_ADMIN"
       ? prisma.portalSetting.findMany({ where: { key: { in: ["paymentDetails", "whatsappNumber", "maxUploadSizeMB"] } } })
       : Promise.resolve([]),
     user.role === "SUPER_ADMIN" ? getWorkingCountries() : Promise.resolve([]),
+    user.role === "SUPER_ADMIN" ? prisma.portalSetting.findUnique({ where: { key: "countryImages" }, select: { value: true } }) : Promise.resolve(null),
   ]);
+  let countryImages: Record<string, CountryImage> = {};
+  try { countryImages = parseCountryImages(countryImageSetting ? JSON.parse(countryImageSetting.value) : null); } catch { /* Use empty image settings. */ }
   let portalSettings = { ...blankPortalSettings };
   const paymentSetting = portalRows.find((row) => row.key === "paymentDetails");
   if (paymentSetting) {
@@ -100,7 +104,7 @@ export default async function SettingsPage() {
           <p className="mt-1 text-sm text-ink-muted">{user.role === "SUPER_ADMIN" ? "Manage supported destinations and review requests from your team." : "Request a destination that is not currently available in the portal."}</p>
         </CardHeader>
         <CardContent className="space-y-7 p-6 sm:p-7">
-          {user.role === "SUPER_ADMIN" && <WorkingCountriesForm initial={workingCountries} />}
+          {user.role === "SUPER_ADMIN" && <WorkingCountriesForm initial={workingCountries} initialImages={countryImages} />}
           <div className={user.role === "SUPER_ADMIN" ? "border-t border-line pt-6 dark:border-navy-700" : ""}>
             {user.role === "SUPER_ADMIN" && <h3 className="mb-4 text-base font-semibold">Country requests</h3>}
             <CountryRequestsPanel role={user.role} />

@@ -7,7 +7,9 @@ export async function GET(_req: Request, { params }: Params) {
   try {
     const { id } = await params;
     const program = await prisma.program.findFirst({
-      where: { OR: [{ id }, { slug: id }] },
+      // Hidden universities keep their rows but their courses stay out of the
+      // public catalog, including direct links.
+      where: { OR: [{ id }, { slug: id }], university: { isActive: true } },
       select: {
         id: true, slug: true, name: true, level: true, field: true, location: true,
         tuitionFee: true, applicationFee: true, intakeDates: true, requiredDocuments: true,
