@@ -24,16 +24,16 @@ export function SiteHeader({ destinations }: { destinations: NavigationDestinati
   useEffect(() => {
     if (menuRef.current) menuRef.current.open = false;
   }, [pathname]);
-  return <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 shadow-[0_6px_24px_rgba(25,48,95,0.07)] backdrop-blur-xl">
-    <div className="site-container flex h-[4.5rem] items-center justify-between gap-4 sm:h-[5.25rem] xl:h-[5.75rem]">
-      <div className="flex min-w-0 flex-1 items-center gap-4 xl:gap-6">
-        <Link href="/" aria-label="CheckMyUni home" className="group inline-flex w-fit shrink-0 items-center rounded-md focus-visible:outline-offset-4">
-          <Image src="/checkmyuni-full-logo.png" alt="" aria-hidden="true" width={128} height={95} priority unoptimized className="block h-auto w-24 shrink-0 sm:w-28 xl:w-[7.5rem]" />
+  return <header className="sticky top-0 z-40 border-b border-slate-200 bg-white shadow-[0_3px_14px_rgba(17,37,74,.06)]">
+    <div className="site-container flex h-[4.25rem] items-center justify-between gap-3 sm:h-[4.5rem]">
+      <div className="flex min-w-0 items-center gap-5">
+        <Link href="/" aria-label="CheckMyUni home" className="inline-flex h-14 w-[4.75rem] shrink-0 items-center overflow-hidden rounded-md focus-visible:outline-offset-4">
+          <Image src="/checkmyuni-full-logo.png" alt="CheckMyUni" width={128} height={95} priority unoptimized className="block h-full w-full object-contain" />
         </Link>
-        <nav aria-label="Main navigation" className="hidden min-w-0 items-center gap-1 rounded-2xl border border-slate-200/80 bg-slate-50/80 p-1.5 shadow-sm xl:flex">
+        <nav aria-label="Main navigation" className="hidden min-w-0 items-center gap-0.5 lg:flex">
           {navigation.map((item) => {
             const active = pathname === item.href || pathname.startsWith(`${item.href}/`) || (item.href === "/applications" && pathname.startsWith("/destinations"));
-            const linkClass = `site-nav-link rounded-xl px-3 py-2 text-sm font-bold transition hover:bg-white hover:text-blue-dark ${active ? "is-active bg-white text-blue-dark shadow-sm" : "text-slate-600"}`;
+            const linkClass = `site-nav-link inline-flex min-h-10 items-center rounded-lg px-3 py-2 text-[0.925rem] font-semibold transition hover:bg-slate-50 hover:text-blue-dark ${active ? "is-active bg-blue-soft/70 text-blue-dark" : "text-slate-600"}`;
             if (item.href !== "/applications") return <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} className={linkClass}>{item.label}</Link>;
             return <div key={item.href} className="site-nav-country-group group relative">
               <Link href={item.href} aria-current={active ? "page" : undefined} className={linkClass}>{item.label}<ChevronDown aria-hidden="true" className="ml-1 h-4 w-4 text-slate-400 transition group-hover:rotate-180 group-focus-within:rotate-180" /></Link>
@@ -47,11 +47,11 @@ export function SiteHeader({ destinations }: { destinations: NavigationDestinati
           })}
         </nav>
       </div>
-      <div className="flex shrink-0 items-center justify-end gap-3">
-        <Link href={portalUrl("/")} aria-label="Open your CheckMyUni portal" className="btn-primary hidden min-h-11 rounded-xl px-4 text-sm shadow-[0_6px_16px_rgba(49,91,213,.2)] xl:inline-flex">My portal <ArrowUpRight aria-hidden="true" className="h-4 w-4" /></Link>
-        <details ref={menuRef} className="site-nav-menu relative xl:hidden">
-          <summary aria-label="Toggle navigation menu" className="flex h-11 cursor-pointer list-none items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold text-navy shadow-sm transition hover:border-blue/40 hover:bg-blue-soft focus-visible:outline-none [&::-webkit-details-marker]:hidden"><Menu aria-hidden="true" className="h-[1.125rem] w-[1.125rem]" /><span>Menu</span></summary>
-          <nav aria-label="Mobile navigation" className="site-nav-menu-panel absolute right-0 top-14 z-50 flex w-[min(20rem,calc(100vw_-_2.5rem))] flex-col gap-1 rounded-2xl border border-slate-200/80 bg-white/95 p-3 shadow-[0_20px_50px_rgba(17,31,65,.18)] backdrop-blur-xl">
+      <div className="flex shrink-0 items-center justify-end gap-2">
+        <Link href={portalUrl("/")} aria-label="Open your CheckMyUni portal" className="hidden min-h-10 items-center gap-2 rounded-lg bg-blue-dark px-4 text-sm font-bold text-white transition hover:bg-navy sm:inline-flex">Portal <ArrowUpRight aria-hidden="true" className="h-4 w-4" /></Link>
+        <details ref={menuRef} className="site-nav-menu relative lg:hidden">
+          <summary aria-label="Toggle navigation menu" className="flex h-10 cursor-pointer list-none items-center justify-center rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-navy transition hover:border-blue/40 hover:bg-blue-soft focus-visible:outline-none [&::-webkit-details-marker]:hidden"><Menu aria-hidden="true" className="h-5 w-5" /><span className="sr-only">Menu</span></summary>
+          <nav aria-label="Mobile navigation" className="site-nav-menu-panel absolute right-0 top-12 z-50 flex w-[min(20rem,calc(100vw_-_2rem))] flex-col gap-1 rounded-xl border border-slate-200 bg-white p-3 shadow-[0_16px_40px_rgba(17,31,65,.16)]">
             {navigation.map((item) => {
               const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
               const isCurrent = active || (item.href === "/applications" && pathname.startsWith("/destinations"));
@@ -64,7 +64,7 @@ export function SiteHeader({ destinations }: { destinations: NavigationDestinati
                 <Link href="/destinations" className="flex min-h-10 items-center rounded-lg px-3 text-sm font-bold text-blue-dark hover:bg-blue-soft">View all destinations</Link>
               </div>
             </details>
-            <Link href={portalUrl("/")} className="btn-primary mt-2 min-h-11 rounded-xl text-sm" aria-label="Open your CheckMyUni portal">My portal <ArrowUpRight aria-hidden="true" className="h-4 w-4" /></Link>
+            <Link href={portalUrl("/")} className="btn-primary mt-2 min-h-11 rounded-lg text-sm" aria-label="Open your CheckMyUni portal">Open portal <ArrowUpRight aria-hidden="true" className="h-4 w-4" /></Link>
           </nav>
         </details>
       </div>

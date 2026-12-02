@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowUpRight, CalendarClock, FileEdit, Newspaper, Plus, Search, Settings2 } from "lucide-react";
+import { ArrowUpRight, CalendarClock, FileEdit, Newspaper, Plus, Search, Settings2, Sparkles } from "lucide-react";
 import { currentUser } from "@/lib/session";
 import { prisma } from "@/lib/db";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { BlogWorkspaceNav } from "@/components/blog-workspace-nav";
 
 export const metadata = { title: "Blog studio" };
 const statuses = ["ALL", "DRAFT", "SCHEDULED", "PUBLISHED", "ARCHIVED"] as const;
@@ -28,9 +29,10 @@ export default async function BlogStudioPage({ searchParams }: { searchParams: P
   function href(nextStatus: string) { const params = new URLSearchParams(); if (q) params.set("q", q); if (nextStatus !== "ALL") params.set("status", nextStatus); return `/blog${params.size ? `?${params}` : ""}`; }
 
   return <div className="space-y-6 pb-8">
+    <BlogWorkspaceNav active="/blog" />
     <header className="flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-indigo-200/70 bg-gradient-to-r from-white via-blue-50/80 to-violet-100/70 p-5 shadow-sm dark:border-indigo-900/60 dark:from-navy-900 dark:via-blue-950/40 dark:to-violet-950/40 sm:p-7">
       <div><p className="inline-flex items-center gap-2 text-sm font-semibold text-brand-700 dark:text-brand-300"><Newspaper className="h-4 w-4" /> Editorial workspace</p><h1 className="mt-2 text-3xl font-bold tracking-tight">Blog studio</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-ink-muted">Create useful study-abroad guides, turn verified catalog details into a draft, and publish or schedule when it’s ready.</p></div>
-      <div className="flex flex-wrap gap-2"><Link href="/blog/schedule" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-line-strong bg-white px-4 text-sm font-semibold hover:bg-canvas-subtle dark:border-navy-700 dark:bg-navy-900 dark:hover:bg-navy-800"><CalendarClock className="h-4 w-4" /> Schedule calendar</Link><Link href="/blog/settings" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-line-strong bg-white px-4 text-sm font-semibold hover:bg-canvas-subtle dark:border-navy-700 dark:bg-navy-900 dark:hover:bg-navy-800"><Settings2 className="h-4 w-4" /> AI settings</Link><Link href="/blog/new" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-blue-700 to-violet-700 px-4 text-sm font-semibold text-white shadow-sm hover:brightness-110"><Plus className="h-4 w-4" /> New article</Link></div>
+      <div className="flex flex-wrap gap-2"><Link href="/blog/schedule" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-line-strong bg-white px-4 text-sm font-semibold hover:bg-canvas-subtle dark:border-navy-700 dark:bg-navy-900 dark:hover:bg-navy-800"><CalendarClock className="h-4 w-4" /> Schedule calendar</Link><Link href="/blog/ai" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-violet-200 bg-violet-50 px-4 text-sm font-semibold text-violet-800 hover:bg-violet-100 dark:border-violet-900 dark:bg-violet-950/40 dark:text-violet-200"><Sparkles className="h-4 w-4" /> AI publishing planner</Link><Link href="/blog/settings" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-line-strong bg-white px-4 text-sm font-semibold hover:bg-canvas-subtle dark:border-navy-700 dark:bg-navy-900 dark:hover:bg-navy-800"><Settings2 className="h-4 w-4" /> AI settings</Link><Link href="/blog/new" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-blue-700 to-violet-700 px-4 text-sm font-semibold text-white shadow-sm hover:brightness-110"><Plus className="h-4 w-4" /> New article</Link></div>
     </header>
 
     <section aria-label="Blog totals" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

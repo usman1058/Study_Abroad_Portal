@@ -4,7 +4,7 @@ import { fail, ok, requireUser, serverError } from "@/lib/api";
 import { prisma } from "@/lib/db";
 
 const schema = z.object({
-  items: z.array(z.object({ id: z.string().min(1).max(40), scheduledAt: z.string().datetime() })).min(1).max(14),
+  items: z.array(z.object({ id: z.string().min(1).max(40), scheduledAt: z.string().datetime() })).min(1).max(60),
 }).refine((value) => new Set(value.items.map((item) => item.id)).size === value.items.length, "Choose each article only once.");
 
 export async function POST(req: NextRequest) {
