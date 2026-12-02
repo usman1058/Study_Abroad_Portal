@@ -1,10 +1,9 @@
 import Link from "next/link";
-import { CalendarClock, Newspaper, Settings2, Sparkles } from "lucide-react";
+import { CalendarClock, Newspaper, Settings2 } from "lucide-react";
 
 const links = [
   { href: "/blog", label: "Articles", icon: Newspaper },
-  { href: "/blog/schedule", label: "Publishing calendar", icon: CalendarClock },
-  { href: "/blog/ai", label: "AI planner", icon: Sparkles },
+  { href: "/blog/schedule", label: "Publishing planner", icon: CalendarClock },
   { href: "/blog/settings", label: "AI settings", icon: Settings2 },
 ];
 
