@@ -60,7 +60,7 @@ export type PublicAdPlacement = {
   key: string;
   enabled: boolean;
   provider: "ADSENSE" | "ADSTERRA";
-  format: "BANNER" | "NATIVE" | "POPUNDER";
+  format: "BANNER" | "NATIVE" | "POPUNDER" | "SOCIAL_BAR" | "SMARTLINK";
   adsenseSlot: string;
   desktopCode: string;
   mobileCode: string;

@@ -70,7 +70,7 @@ export function AdPlacementUnit({ placement, fallbackAdsenseSlot, label = "Adver
   if (!placement) return fallbackAdsenseSlot ? <AdSenseUnit slot={fallbackAdsenseSlot} label={label} /> : null;
   if (!placement.enabled) return null;
   if (placement.provider === "ADSENSE") return placement.adsenseSlot ? <AdSenseUnit slot={placement.adsenseSlot} label={label} /> : null;
-  if (placement.format === "POPUNDER") return <AdsterraPopunder placement={placement} />;
+  if (placement.format === "POPUNDER" || placement.format === "SOCIAL_BAR") return <AdsterraPopunder placement={placement} />;
   if (mobile === null) return null;
   const code = mobile ? (placement.mobileCode || (placement.useSameCodeOnMobile ? placement.desktopCode : "")) : placement.desktopCode;
   if (!code) return null;

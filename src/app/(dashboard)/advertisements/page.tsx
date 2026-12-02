@@ -35,7 +35,7 @@ export default async function AdvertisementsPage() {
           Create and control the announcements, offers, and deadlines shown on partner dashboards.
         </p>
       </div>
-      <Link href="/advertisements/placements" className="inline-flex min-h-11 items-center rounded-lg border border-border bg-white px-4 text-sm font-semibold shadow-sm hover:bg-slate-50">Manage public website ad placements →</Link>
+      <div className="flex flex-wrap gap-3"><Link href="/advertisements/units" className="inline-flex min-h-11 items-center rounded-lg border border-border bg-white px-4 text-sm font-semibold shadow-sm hover:bg-slate-50">Ad code library →</Link><Link href="/advertisements/placements" className="inline-flex min-h-11 items-center rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white shadow-sm hover:bg-blue-800">Page placements →</Link></div>
       <AdvertisementsClient initialAds={advertisements} />
     </div>
   );
