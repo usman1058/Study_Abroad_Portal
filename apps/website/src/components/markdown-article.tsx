@@ -1,4 +1,5 @@
-import { AdSenseUnit } from "@/components/adsense-unit";
+import { AdPlacementUnit } from "@/components/ad-placement-unit";
+import type { PublicAdPlacement } from "@/lib/portal";
 import Image from "next/image";
 
 type HeadingBlock = { type: "heading"; depth: number; text: string; id: string };
@@ -65,7 +66,7 @@ export function getArticleReadingTime(markdown: string) {
   return Math.max(1, Math.ceil(words / 220));
 }
 
-export function MarkdownArticle({ markdown, adAfterParagraph }: { markdown: string; adAfterParagraph: number }) {
+export function MarkdownArticle({ markdown, adAfterParagraph, adPlacement, fallbackAdsenseSlot }: { markdown: string; adAfterParagraph: number; adPlacement?: PublicAdPlacement; fallbackAdsenseSlot?: string }) {
   const blocks = parseMarkdown(markdown);
   let paragraphs = 0;
   let adsShown = 0;
@@ -82,7 +83,7 @@ export function MarkdownArticle({ markdown, adAfterParagraph }: { markdown: stri
         : <p key={index} className="leading-8 text-slate-700 sm:leading-9">{block.text}</p>;
       const shouldAd = block.type === "paragraph" && paragraphs >= Math.max(2, adAfterParagraph) && adsShown === 0;
       if (shouldAd) adsShown++;
-      return <div key={`article-block-${index}`}>{content}{shouldAd && <AdSenseUnit label="Advertisement" />}</div>;
+      return <div key={`article-block-${index}`}>{content}{shouldAd && <AdPlacementUnit placement={adPlacement} fallbackAdsenseSlot={fallbackAdsenseSlot} />}</div>;
     })}
   </div>;
 }

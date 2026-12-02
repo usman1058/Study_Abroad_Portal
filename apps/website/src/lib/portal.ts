@@ -56,6 +56,27 @@ export type PublicScholarship = {
   eligibilityCriteria?: string[]; applicationUrl?: string | null; blogPosts?: { slug: string; title: string; excerpt: string; publishedAt: string | null }[];
 };
 
+export type PublicAdPlacement = {
+  key: string;
+  enabled: boolean;
+  provider: "ADSENSE" | "ADSTERRA";
+  format: "BANNER" | "NATIVE" | "POPUNDER";
+  adsenseSlot: string;
+  desktopCode: string;
+  mobileCode: string;
+  useSameCodeOnMobile: boolean;
+  desktopSize: string;
+  mobileSize: string;
+};
+
+export async function getPublicAdPlacements(): Promise<{ placements: PublicAdPlacement[]; configuredKeys: string[] }> {
+  try {
+    const response = await fetch(`${apiBase()}/api/public/ad-placements`, { next: { revalidate: 120 } });
+    if (!response.ok) throw new Error("Ad placements unavailable");
+    return await response.json() as { placements: PublicAdPlacement[]; configuredKeys: string[] };
+  } catch { return { placements: [], configuredKeys: [] }; }
+}
+
 function apiBase() {
   if (process.env.NODE_ENV === "production") return "https://portal.checkmyuni.com";
   const candidate = process.env.PORTAL_API_BASE_URL;
