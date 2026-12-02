@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { AdPlacementConfig, AdPlacementKey, AdProvider, AdFormat } from "@/lib/ad-placements";
-import { adPlacementDefinitions } from "@/lib/ad-placements";
+import { adPlacementDefinitions } from "@/lib/ad-placement-definitions";
 
 export function AdPlacementManager({ initial }: { initial: AdPlacementConfig[] }) {
   const [items, setItems] = useState(initial);
