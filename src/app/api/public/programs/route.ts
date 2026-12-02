@@ -1,7 +1,6 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { serverError } from "@/lib/api";
-import { getWorkingCountries } from "@/lib/working-countries";
 
 const PAGE_SIZE = 12;
 
@@ -31,7 +30,7 @@ export async function GET(req: NextRequest) {
     const total = await prisma.program.count({ where });
     const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
     const currentPage = Math.min(page, pageCount);
-    const [programs, countries, levels, fields] = await Promise.all([
+    const [programs, countryRows, levels, fields] = await Promise.all([
       prisma.program.findMany({
         where,
         orderBy: [{ university: { name: "asc" } }, { name: "asc" }],
@@ -44,10 +43,15 @@ export async function GET(req: NextRequest) {
           university: { select: { name: true, country: true, city: true, logoUrl: true } },
         },
       }),
-      getWorkingCountries(),
+      prisma.university.findMany({ where: { isActive: true, programs: { some: {} } }, distinct: ["country"], orderBy: { country: "asc" }, select: { country: true } }),
       prisma.program.findMany({ where: { university: { isActive: true } }, distinct: ["level"], orderBy: { level: "asc" }, select: { level: true } }),
       prisma.program.findMany({ where: { university: { isActive: true } }, distinct: ["field"], orderBy: { field: "asc" }, select: { field: true } }),
     ]);
+
+    const countries = [...new Map(countryRows.map(({ country }) => {
+      const normalized = country.trim().replace(/\s+/g, " ");
+      return [normalized.toLocaleLowerCase(), normalized] as const;
+    })).values()].sort((left, right) => left.localeCompare(right));
 
     return Response.json({
       programs,
