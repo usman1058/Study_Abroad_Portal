@@ -23,7 +23,15 @@ export type PublicProgram = {
   university: { name: string; country: string; city: string | null; website?: string | null; logoUrl?: string | null };
 };
 
-export type ProgramFilters = { q?: string; country?: string | string[]; level?: string; field?: string; page?: string | number };
+export type ProgramFilters = {
+  q?: string;
+  country?: string | string[];
+  level?: string | string[];
+  field?: string | string[];
+  duration?: string;
+  sort?: string;
+  page?: string | number;
+};
 export type ProgramListing = {
   available: boolean;
   programs: PublicProgram[];

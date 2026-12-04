@@ -372,16 +372,20 @@
   to { opacity: 1; transform: translateY(0); }
 }
 @keyframes home-reveal {
-  from { opacity: .48; transform: translateY(24px); }
+  from { opacity: .26; transform: translateY(36px); }
   to { opacity: 1; transform: translateY(0); }
 }
 @keyframes home-photo {
-  from { scale: 1.05; }
+  from { scale: 1.11; }
   to { scale: 1; }
 }
 @keyframes home-answer {
   from { opacity: .35; transform: translateY(-4px); }
   to { opacity: 1; transform: translateY(0); }
+}
+@keyframes home-search-arrow {
+  0%, 100% { translate: 0 0; }
+  45% { translate: 0 4px; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -390,9 +394,10 @@
   .heroCopy > :nth-child(3) { animation-delay: .14s; }
   .heroCopy > :nth-child(n + 4) { animation-delay: .2s; }
   .heroVisual { animation-delay: .09s; }
-  .heroImage { animation: home-photo 1.15s cubic-bezier(.2,.75,.25,1) both; }
+  .heroImage { animation: home-photo 1.6s cubic-bezier(.2,.75,.25,1) both; }
   .searchPanel { animation-delay: .2s; }
-  .home [data-home-reveal][data-home-entered]:not(:focus-within) { animation: home-reveal .62s cubic-bezier(.2,.75,.25,1) both; }
+  .home [data-home-reveal][data-home-entered]:not(:focus-within) { animation: home-reveal .85s cubic-bezier(.2,.68,.28,1) both; }
+  .heroActions > a:first-child svg { animation: home-search-arrow .8s .7s ease-in-out 2; }
   .heroCopy > :focus-within, .searchPanel:focus-within { animation: none; }
   .questions details[open] > p { animation: home-answer .23s ease-out both; }
   @media (min-width: 761px) {

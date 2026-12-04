@@ -1,3 +1,21 @@
+import Image from "next/image";
+import styles from "./loading.module.css";
+
 export default function Loading() {
-  return <div aria-label="Loading page" role="status" className="site-container min-h-[50vh] animate-pulse py-16"><span className="sr-only">Loading page…</span><div className="h-3 w-28 rounded bg-slate-200" /><div className="mt-5 h-12 max-w-xl rounded-lg bg-slate-200" /><div className="mt-3 h-5 max-w-2xl rounded bg-slate-100" /><div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{[1, 2, 3].map((item) => <div key={item} className="h-72 rounded-2xl bg-slate-100" />)}</div></div>;
+  return (
+    <div className={styles.loading} role="status" aria-live="polite">
+      <div className={`site-container ${styles.inner}`}>
+        <div className={styles.copy}>
+          <Image src="/checkmyuni-logo-green.svg" width={476} height={354} alt="CheckMyUni" unoptimized className={styles.logo} />
+          <p className={styles.title}>Getting your page ready.</p>
+          <span className={styles.track} aria-hidden="true"><span /></span>
+        </div>
+        <div className={styles.preview} aria-hidden="true">
+          <span className={styles.orbit} />
+          <span className={styles.card}><span /><span /><span /></span>
+          <span className={styles.card}><span /><span /><span /></span>
+        </div>
+      </div>
+    </div>
+  );
 }

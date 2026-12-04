@@ -1,0 +1,33 @@
+.loading {
+  min-height: clamp(28rem, 65svh, 46rem);
+  display: grid;
+  align-items: center;
+  padding-block: 3rem;
+  border-bottom: 1px solid var(--public-line);
+  background: radial-gradient(ellipse at 85% 18%, var(--public-leaf), transparent 58%), var(--public-paper);
+  color: var(--public-ink);
+}
+
+.inner { display: grid; grid-template-columns: 1fr minmax(0, .9fr); align-items: center; gap: clamp(2rem, 7vw, 6rem); }
+.logo { width: 5rem; height: auto; }
+.title { max-width: 9ch; margin-top: 1.1rem; font: 400 clamp(3.3rem, 7.4vw, 6rem)/.96 var(--public-editorial); letter-spacing: -.06em; }
+.track { display: block; width: min(10rem, 100%); height: .26rem; margin-top: 1.65rem; overflow: hidden; border-radius: 99px; background: #d7e4ce; }
+.track > span { display: block; width: 45%; height: 100%; border-radius: inherit; background: var(--public-green); }
+.preview { position: relative; display: grid; min-height: clamp(12rem, 29vw, 24rem); align-content: center; justify-items: center; overflow: hidden; border-radius: 50% 50% 1.15rem 1.15rem / 19% 19% 1.15rem 1.15rem; background: var(--public-green-deep); }
+.orbit { position: absolute; inset: 0; background: repeating-radial-gradient(circle at 90% 89%, transparent 0 24px, #d5ed9626 25px 26px); }
+.card { position: relative; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; align-items: center; gap: .45rem .7rem; width: 71%; padding: .8rem; border-radius: .65rem; background: #f5f8ee; box-shadow: 0 12px 22px #0b251d44; transform: translateX(-5%); }
+.card + .card { margin-top: .6rem; opacity: .8; transform: translateX(5%); }
+.card > span { height: .35rem; border-radius: 10rem; background: #b7cdb7; }
+.card > span:first-child { width: 1.75rem; height: 1.75rem; grid-row: span 2; background: #d5e6af; }
+.card > span:last-child { width: 64%; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .track > span { animation: loading-progress 1.5s cubic-bezier(.5, 0, .5, 1) infinite alternate; }
+  @keyframes loading-progress { 0%, 12% { translate: 0; } 88%, 100% { translate: 122%; } }
+}
+
+@media (max-width: 640px) {
+  .inner { grid-template-columns: 1fr; gap: 1.5rem; }
+  .preview { min-height: 9rem; border-radius: 1rem; }
+  .card { width: min(75%, 18rem); }
+}
