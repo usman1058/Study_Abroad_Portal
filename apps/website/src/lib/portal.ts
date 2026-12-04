@@ -7,6 +7,8 @@ export type PublicProgram = {
   location: string | null;
   tuitionFee: string | number;
   applicationFee: string | number | null;
+  visaApplicationFee?: string | number | null;
+  otherCharges?: string | number | null;
   intakeDates: string[];
   requiredDocuments?: string[];
   minGpa: number | null;
@@ -21,7 +23,7 @@ export type PublicProgram = {
   university: { name: string; country: string; city: string | null; website?: string | null; logoUrl?: string | null };
 };
 
-export type ProgramFilters = { q?: string; country?: string; level?: string; field?: string; page?: string | number };
+export type ProgramFilters = { q?: string; country?: string | string[]; level?: string; field?: string; page?: string | number };
 export type ProgramListing = {
   available: boolean;
   programs: PublicProgram[];
@@ -56,28 +58,48 @@ export type PublicScholarship = {
   eligibilityCriteria?: string[]; applicationUrl?: string | null; blogPosts?: { slug: string; title: string; excerpt: string; publishedAt: string | null }[];
 };
 
-function apiBase() {
-  if (process.env.NODE_ENV === "production") return "https://portal.checkmyuni.com";
-  const candidate = process.env.PORTAL_API_BASE_URL;
-  if (candidate) {
-    try {
-      const url = new URL(candidate);
-      if (!url.hostname.toLowerCase().endsWith(".vercel.app")) return url.origin;
-    } catch { /* use the local portal */ }
-  }
-  return "http://localhost:3000";
+export type PublicAdPlacement = {
+  key: string;
+  enabled: boolean;
+  provider: "ADSENSE" | "ADSTERRA";
+  format: "BANNER" | "NATIVE" | "POPUNDER" | "SOCIAL_BAR" | "SMARTLINK";
+  adsenseSlot: string;
+  desktopCode: string;
+  mobileCode: string;
+  useSameCodeOnMobile: boolean;
+  desktopSize: string;
+  mobileSize: string;
+};
+
+export async function getPublicAdPlacements(): Promise<{ placements: PublicAdPlacement[]; configuredKeys: string[] }> {
+  try {
+    const response = await fetch(`${apiBase()}/api/public/ad-placements`, { next: { revalidate: 120 } });
+    if (!response.ok) throw new Error("Ad placements unavailable");
+    return await response.json() as { placements: PublicAdPlacement[]; configuredKeys: string[] };
+  } catch { return { placements: [], configuredKeys: [] }; }
+}
+
+function configuredOrigin(value?: string) {
+  if (!value) return undefined;
+  try {
+    const url = new URL(value);
+    const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+    if (!url.username && !url.password && (url.protocol === "https:" || (loopback && url.protocol === "http:"))) return url.origin;
+  } catch { /* The caller uses the environment default. */ }
+}
+
+function defaultOrigin() {
+  return process.env.NODE_ENV === "production" && process.env.VERCEL_ENV !== "preview"
+    ? "https://portal.checkmyuni.com"
+    : "http://localhost:3000";
+}
+
+export function apiBase() {
+  return configuredOrigin(process.env.PORTAL_API_BASE_URL) ?? configuredOrigin(process.env.NEXT_PUBLIC_PORTAL_URL) ?? defaultOrigin();
 }
 
 export function portalUrl(path = "") {
-  let origin = "http://localhost:3000";
-  if (process.env.NODE_ENV === "production") origin = "https://portal.checkmyuni.com";
-  else if (process.env.NEXT_PUBLIC_PORTAL_URL) {
-    try {
-      const url = new URL(process.env.NEXT_PUBLIC_PORTAL_URL);
-      if (!url.hostname.toLowerCase().endsWith(".vercel.app")) origin = url.origin;
-    } catch { /* use the local portal */ }
-  }
-  return `${origin}${path}`;
+  return `${configuredOrigin(process.env.NEXT_PUBLIC_PORTAL_URL) ?? apiBase()}${path}`;
 }
 
 export async function getWhatsAppNumber(): Promise<string> {
@@ -94,7 +116,10 @@ export async function getWhatsAppNumber(): Promise<string> {
 
 export async function getPrograms(filters: ProgramFilters = {}): Promise<ProgramListing> {
   const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(filters)) if (value) params.set(key, String(value));
+  for (const [key, value] of Object.entries(filters)) {
+    const values = Array.isArray(value) ? value : [value];
+    for (const item of values) if (item) params.append(key, String(item));
+  }
   try {
     const response = await fetch(`${apiBase()}/api/public/programs?${params}`, { next: { revalidate: 300 } });
     if (!response.ok) throw new Error("Catalog unavailable");
@@ -114,15 +139,22 @@ export async function getDestinations(): Promise<{ available: boolean; destinati
   }
 }
 
-export async function getProgram(id: string): Promise<PublicProgram | null> {
+export type DetailResult<T> = { status: "found"; value: T } | { status: "missing" | "unavailable" };
+
+async function getDetail<T>(path: string, key: string, revalidate: number): Promise<DetailResult<T>> {
   try {
-    const response = await fetch(`${apiBase()}/api/public/programs/${encodeURIComponent(id)}`, { next: { revalidate: 300 } });
-    if (!response.ok) return null;
-    const result = await response.json() as { program?: PublicProgram };
-    return result.program ?? null;
+    const response = await fetch(`${apiBase()}/api/public/${path}`, { next: { revalidate } });
+    if (response.status === 404 || response.status === 410) return { status: "missing" };
+    if (!response.ok) return { status: "unavailable" };
+    const value = (await response.json() as Record<string, T | undefined>)[key];
+    return value ? { status: "found", value } : { status: "unavailable" };
   } catch {
-    return null;
+    return { status: "unavailable" };
   }
+}
+
+export function getProgram(id: string) {
+  return getDetail<PublicProgram>(`programs/${encodeURIComponent(id)}`, "program", 300);
 }
 
 export async function getBlogListing(filters: { q?: string; category?: string; tag?: string; page?: string | number } = {}) {
@@ -137,15 +169,11 @@ export async function getBlogListing(filters: { q?: string; category?: string; t
   }
 }
 
-export async function getBlogPost(slug: string): Promise<PublicBlogPost | null> {
-  try {
-    const response = await fetch(`${apiBase()}/api/public/blog/${encodeURIComponent(slug)}`, { next: { revalidate: 60 } });
-    if (!response.ok) return null;
-    return (await response.json() as { post?: PublicBlogPost }).post ?? null;
-  } catch { return null; }
+export function getBlogPost(slug: string) {
+  return getDetail<PublicBlogPost>(`blog/${encodeURIComponent(slug)}`, "post", 60);
 }
 
-export async function getScholarshipListing(filters: { q?: string; country?: string; category?: string; level?: string; page?: string | number } = {}) {
+export async function getScholarshipListing(filters: { q?: string; country?: string; category?: string; level?: string; deadline?: string; page?: string | number } = {}) {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(filters)) if (value) params.set(key, String(value));
   try {
@@ -157,12 +185,8 @@ export async function getScholarshipListing(filters: { q?: string; country?: str
   }
 }
 
-export async function getScholarship(slug: string): Promise<PublicScholarship | null> {
-  try {
-    const response = await fetch(`${apiBase()}/api/public/scholarships/${encodeURIComponent(slug)}`, { next: { revalidate: 120 } });
-    if (!response.ok) return null;
-    return (await response.json() as { scholarship?: PublicScholarship }).scholarship ?? null;
-  } catch { return null; }
+export function getScholarship(slug: string) {
+  return getDetail<PublicScholarship>(`scholarships/${encodeURIComponent(slug)}`, "scholarship", 120);
 }
 
 export function formatMoney(value: string | number | null | undefined, currency = "MYR") {
@@ -171,7 +195,7 @@ export function formatMoney(value: string | number | null | undefined, currency 
   if (!Number.isFinite(amount)) return "Ask us for current fees";
   // A zero fee means the amount has not been published yet, not that study is free.
   if (amount === 0) return "Fee on request";
-  return new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: 0 }).format(amount);
+  return new Intl.NumberFormat("en", { style: "currency", currency }).format(amount);
 }
 
 const PROGRAM_LEVEL_LABELS: Record<string, string> = {

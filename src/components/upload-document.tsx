@@ -2,6 +2,8 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { uploadWithProgress } from "@/lib/upload-progress";
+import { UploadProgress } from "@/components/ui/upload-progress";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -30,6 +32,7 @@ export function UploadDocument({
   const [type, setType] = useState(defaultType);
   const [applicationId, setApplicationId] = useState(defaultApplicationId);
   const [busy, setBusy] = useState(false);
+  const [fraction, setFraction] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -37,6 +40,7 @@ export function UploadDocument({
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (busy) return;
     const file = fileRef.current?.files?.[0];
     if (!file) {
       setError("Choose a file to upload.");
@@ -47,6 +51,7 @@ export function UploadDocument({
       return;
     }
     setBusy(true);
+    setFraction(null);
     setError(null);
     setNotice(null);
     setDone(false);
@@ -63,14 +68,9 @@ export function UploadDocument({
         reader.onerror = reject;
         reader.readAsDataURL(prepared.file);
       });
-      const res = await fetch("/api/documents", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type, applicationId: applicationId || null, fileName: prepared.file.name, base64, ...(replaceDocumentId ? { replaceDocumentId } : {}) }),
-      });
-      const json = await res.json();
+      const res = await uploadWithProgress("/api/documents", { type, applicationId: applicationId || null, fileName: prepared.file.name, base64, ...(replaceDocumentId ? { replaceDocumentId } : {}) }, setFraction);
       if (!res.ok) {
-        setError(json.error ?? "Upload failed");
+        setError(res.error ?? "Upload failed");
         return;
       }
       fileRef.current!.value = "";
@@ -84,7 +84,7 @@ export function UploadDocument({
   }
 
   return (
-    <form onSubmit={submit} data-upload-form className="grid gap-4 sm:grid-cols-2">
+    <form onSubmit={submit} aria-busy={busy} data-upload-form className="grid gap-4 sm:grid-cols-2">
       {error && <div role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 sm:col-span-2">{error}</div>}
       {done && <div role="status" className="rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800 sm:col-span-2">{replaceDocumentId ? "Replacement uploaded. It is waiting for staff review." : "Upload received. It is now waiting for staff review."}</div>}
       <Field label="Document type">
@@ -104,7 +104,7 @@ export function UploadDocument({
       </Field>
       {notice && <p role="status" className="rounded-lg bg-blue-50 px-3 py-2 text-sm text-blue-800 sm:col-span-2">{notice}</p>}
       <Field label="File" hint={`Maximum file size: ${formatUploadSizeMB(maxUploadSizeMB)}. JPG/PNG images are optimized as WebP; PDF, WebP and Word files keep their format.`} className="sm:col-span-2">
-        <Input ref={fileRef} type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx" onChange={(event) => {
+        <Input ref={fileRef} type="file" disabled={busy} accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx" onChange={(event) => {
           const selected = event.target.files?.[0];
           setNotice(null);
           setError(selected && selected.size > maxUploadSizeBytes && !canConvertImageToWebP(selected)
@@ -116,6 +116,7 @@ export function UploadDocument({
         }} />
       </Field>
       <div className="sm:col-span-2">
+        {busy && <UploadProgress fraction={fraction} />}
         <Button type="submit" disabled={busy}>{busy ? "Uploading…" : submitLabel}</Button>
       </div>
     </form>

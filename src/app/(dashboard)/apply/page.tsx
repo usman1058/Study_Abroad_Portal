@@ -4,17 +4,21 @@ import { currentUser } from "@/lib/session";
 import { prisma } from "@/lib/db";
 import { ApplicationWizard, type WizardEducation, type WizardPersonal } from "@/components/application-wizard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { programSelection } from "@/lib/student-entry";
 
 export const metadata = { title: "Start an application" };
 
-type SearchParams = Promise<{ draft?: string; edit?: string; programId?: string }>;
+type SearchParams = Promise<{ draft?: string | string[]; edit?: string | string[]; programId?: string | string[] }>;
 
 export default async function ApplyPage({ searchParams }: { searchParams: SearchParams }) {
   const user = await currentUser();
   if (!user) redirect("/");
   if (user.role !== "STUDENT") redirect("/home");
 
-  const { draft: draftParam = "", edit: editParam = "", programId: programParam = "" } = await searchParams;
+  const raw = await searchParams;
+  const draftParam = programSelection(raw.draft);
+  const editParam = programSelection(raw.edit);
+  const programParam = programSelection(raw.programId);
   const applicationParam = editParam || draftParam;
 
   const [me, documents, drafts, selectedProgram] = await Promise.all([
@@ -22,7 +26,7 @@ export default async function ApplyPage({ searchParams }: { searchParams: Search
       where: { id: user.id },
       select: {
         firstName: true, lastName: true, userTitle: true, gender: true, birthday: true,
-        passportNumber: true, nationality: true, countryOfResidence: true, cityOfResidence: true,
+        passportNumber: true, passportExpiry: true, nationality: true, countryOfResidence: true, cityOfResidence: true,
         address: true, motherName: true, fatherName: true, educationHistory: true,
       },
     }),
@@ -36,7 +40,7 @@ export default async function ApplyPage({ searchParams }: { searchParams: Search
       orderBy: { updatedAt: "desc" },
       select: { id: true, program: { select: { name: true, university: { select: { name: true } } } } },
     }),
-    programParam ? prisma.program.findUnique({ where: { id: programParam.slice(0, 64) }, select: { id: true, name: true, university: { select: { name: true } } } }) : Promise.resolve(null),
+    programParam ? prisma.program.findFirst({ where: { id: programParam, university: { isActive: true } }, select: { id: true, name: true, university: { select: { name: true } } } }) : Promise.resolve(null),
   ]);
 
   // Draft editing: only the owner's own DRAFT applications can be completed here.
@@ -55,7 +59,7 @@ export default async function ApplyPage({ searchParams }: { searchParams: Search
     }
   }
 
-  const personal: WizardPersonal = me ?? {};
+  const personal: WizardPersonal = { ...me, passportExpiry: me?.passportExpiry?.toISOString().slice(0, 10) };
   const education = Array.isArray(me?.educationHistory) ? (me!.educationHistory as unknown as WizardEducation[]) : [];
 
   return (
@@ -72,6 +76,11 @@ export default async function ApplyPage({ searchParams }: { searchParams: Search
         </p>
       </div>
 
+      {raw.programId && !selectedProgram && !draftProgramId && (
+        <p role="status" className="rounded-lg border border-line bg-white p-3 text-sm text-ink-muted dark:border-navy-700 dark:bg-navy-900">
+          That program is unavailable. Choose another program below to continue.
+        </p>
+      )}
       {draftId && !draftProgramId && (
         <Card>
           <CardContent className="py-6 text-center text-sm text-ink-muted">

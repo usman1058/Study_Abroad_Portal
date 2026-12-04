@@ -40,8 +40,8 @@ export const blogPostSchema = z.object({
   if (post.status === "SCHEDULED" && (!post.scheduledAt || new Date(post.scheduledAt).getTime() <= Date.now())) {
     context.addIssue({ code: "custom", path: ["scheduledAt"], message: "Choose a future date and time to schedule this post." });
   }
-  if (post.status !== "SCHEDULED" && post.scheduledAt) {
-    context.addIssue({ code: "custom", path: ["scheduledAt"], message: "A publish time is only used for scheduled posts." });
+  if (post.status === "PUBLISHED" && post.scheduledAt) {
+    context.addIssue({ code: "custom", path: ["scheduledAt"], message: "An already published article cannot have a proposed publish time." });
   }
 });
 

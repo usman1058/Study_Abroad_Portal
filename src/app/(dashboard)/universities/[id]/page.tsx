@@ -51,7 +51,7 @@ export default async function UniversityDetailPage({ params, searchParams }: Pro
 
   return <div className="mx-auto max-w-6xl space-y-7 pb-8">
     <Link href="/universities" className="inline-flex min-h-10 items-center gap-2 rounded-lg text-sm font-semibold text-brand-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:text-brand-300"><ArrowLeft aria-hidden className="h-4 w-4" /> Back to universities</Link>
-    <header className="flex flex-col gap-5 rounded-2xl border border-line bg-gradient-to-br from-white to-brand-50/60 p-5 sm:flex-row sm:items-center sm:p-7 dark:border-navy-700 dark:from-navy-900 dark:to-brand-950/30">
+    <header className="flex flex-col gap-5 rounded-xl border border-line p-5 sm:flex-row sm:items-center sm:p-7 dark:border-navy-700 bg-white dark:bg-navy-900">
       <FallbackLogo src={university.logoUrl} alt={`${university.name} logo`} className="h-20 w-20 shrink-0 rounded-2xl border border-line bg-white object-contain p-2 shadow-sm dark:border-navy-700" />
       <div className="min-w-0 flex-1"><p className="text-sm font-semibold text-brand-700 dark:text-brand-300">University overview</p><h1 className="mt-1 break-words text-3xl font-bold tracking-tight sm:text-4xl">{university.name}</h1><p className="mt-2 text-base text-ink-muted">{[university.city, university.country].filter(Boolean).join(", ")}</p>{university.website && <a href={university.website} target="_blank" rel="noreferrer" className="mt-3 inline-flex min-h-9 items-center gap-2 text-sm font-semibold text-brand-700 hover:underline dark:text-brand-300">University website <ExternalLink aria-hidden className="h-4 w-4" /></a>}</div>
     </header>

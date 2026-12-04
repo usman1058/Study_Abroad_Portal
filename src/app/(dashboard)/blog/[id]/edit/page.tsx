@@ -17,5 +17,5 @@ export default async function EditBlogPostPage({ params }: { params: Promise<{ i
   ]);
   if (!post) notFound();
   const initial = { ...post, scheduledAt: post.scheduledAt?.toISOString() ?? null };
-  return <BlogEditor initial={initial} options={{ scholarships, programs: programs.map(({ id: programId, name, university }) => ({ id: programId, name, universityName: university.name })), shortCourses }} />;
+  return <BlogEditor viewerId={user.id} initial={initial} options={{ scholarships, programs: programs.map(({ id: programId, name, university }) => ({ id: programId, name, universityName: university.name })), shortCourses }} />;
 }

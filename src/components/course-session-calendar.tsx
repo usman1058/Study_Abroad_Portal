@@ -30,15 +30,16 @@ function formatSelectedDate(key: string) {
 
 export function CourseSessionCalendar({ sessions, canJoin }: { sessions: ShortCourseSessionInfo[]; canJoin: boolean }) {
   const timeZone = sessions[0]?.timeZone || "Asia/Kuala_Lumpur";
-  const initial = sessions[0] ? dateParts(new Date(sessions[0].startsAt), timeZone) : dateParts(new Date(), timeZone);
+  const focus = sessions.find((session) => Date.parse(session.endsAt) >= Date.now()) ?? sessions.at(-1);
+  const initial = focus ? dateParts(new Date(focus.startsAt), timeZone) : dateParts(new Date(), timeZone);
   const [view, setView] = useState(monthKey(initial.year, initial.month));
-  const [selected, setSelected] = useState(sessions[0] ? dateKey(sessions[0].startsAt, timeZone) : "");
+  const [selected, setSelected] = useState(focus ? dateKey(focus.startsAt, timeZone) : "");
   const [year, month] = view.split("-").map(Number);
 
   const sessionsByDate = useMemo(() => {
     const map = new Map<string, ShortCourseSessionInfo[]>();
     for (const session of sessions) {
-      const key = dateKey(session.startsAt, session.timeZone || timeZone);
+      const key = dateKey(session.startsAt, timeZone);
       map.set(key, [...(map.get(key) ?? []), session]);
     }
     return map;
@@ -54,7 +55,7 @@ export function CourseSessionCalendar({ sessions, canJoin }: { sessions: ShortCo
   }
 
   return <div className="grid gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(300px,.85fr)]">
-    <section aria-label="Course class calendar" className="rounded-3xl border border-indigo-100 bg-gradient-to-br from-white via-indigo-50/50 to-violet-50/60 p-4 shadow-sm dark:border-indigo-900/60 dark:from-navy-900 dark:via-indigo-950/20 dark:to-violet-950/30 sm:p-6">
+    <section aria-label="Course class calendar" className="rounded-xl border border-line bg-white p-4 dark:border-navy-700 dark:bg-navy-900 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-100 to-violet-100 text-indigo-700 dark:from-indigo-900/60 dark:to-violet-900/50 dark:text-indigo-200"><CalendarDays className="h-5 w-5" aria-hidden="true" /></span><div><h2 className="text-lg font-extrabold">Class calendar</h2><p className="text-xs text-ink-muted">Dates shown in {timeZone}</p></div></div>
         <div className="flex items-center gap-2"><button type="button" onClick={() => moveMonth(-1)} aria-label="Previous month" className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-indigo-100 bg-white text-indigo-800 hover:bg-indigo-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:border-indigo-900 dark:bg-navy-900 dark:text-indigo-200"><ChevronLeft className="h-4 w-4" aria-hidden="true" /></button><p aria-live="polite" className="min-w-32 text-center font-bold">{new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(year, month - 1, 1, 12)))}</p><button type="button" onClick={() => moveMonth(1)} aria-label="Next month" className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-indigo-100 bg-white text-indigo-800 hover:bg-indigo-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:border-indigo-900 dark:bg-navy-900 dark:text-indigo-200"><ChevronRight className="h-4 w-4" aria-hidden="true" /></button></div>

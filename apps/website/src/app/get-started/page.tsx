@@ -29,7 +29,7 @@ export default function GetStartedPage() {
       <div className="site-container relative max-w-5xl">
         <div className="site-reveal mx-auto max-w-3xl text-center">
           <p className="eyebrow">Get started</p>
-          <h1 className="mt-3 font-display text-4xl font-extrabold leading-tight text-navy sm:text-5xl">Choose the account that fits you.</h1>
+          <h1 className="mt-3 font-display text-4xl font-extrabold leading-tight text-navy sm:text-5xl">Get started with CheckMyUni</h1>
           <p className="mx-auto mt-5 max-w-2xl text-lg leading-8 text-slate-600">Select a student or an institution/partner account. You’ll continue to the secure portal to complete registration.</p>
         </div>
 

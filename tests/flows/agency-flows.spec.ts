@@ -14,8 +14,8 @@ test.describe("Agency role", () => {
 
   test("agency can create application officer accounts", async ({ page }) => {
     await page.goto("/users");
-    await page.getByRole("button", { name: "+ Create user" }).click();
-    const role = page.getByLabel("Role");
+    await page.getByRole("button", { name: "Create user", exact: true }).click();
+    const role = page.getByRole("region", { name: "Create a new account" }).getByLabel("Role", { exact: true });
     await expect(role.locator("option", { hasText: "Application Officer / Consultant" })).toHaveCount(1);
     await expect(role.locator('option[value="STUDENT"]')).toHaveCount(1);
   });

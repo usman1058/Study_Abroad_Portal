@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { hasValidPassportExpiry, PASSPORT_EXPIRY_MESSAGE } from "@/lib/passport-expiry";
 import { prisma } from "@/lib/db";
 import { ok, fail, requireUser, serverError } from "@/lib/api";
 import { logAudit, createNotification } from "@/lib/audit";
@@ -21,8 +22,10 @@ export async function POST(_req: NextRequest, { params }: Params) {
 
     const student = await prisma.user.findUnique({
       where: { id: user.id },
-      select: { assignedCounselorId: true, createdById: true },
+      select: { assignedCounselorId: true, createdById: true, passportExpiry: true },
     });
+
+    if (!hasValidPassportExpiry(student?.passportExpiry)) return fail(PASSPORT_EXPIRY_MESSAGE, 422);
 
     const updated = await prisma.application.update({
       where: { id },

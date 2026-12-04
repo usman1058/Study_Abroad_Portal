@@ -21,6 +21,9 @@
 # vercel
 .vercel
 
+# database exports (contain personal data)
+/db-export/
+
 # misc
 .DS_Store
 *.pem

@@ -76,6 +76,8 @@ export default async function ProgramDetailPage({ params }: PageProps) {
   const details: { label: string; value: React.ReactNode }[] = [];
   if (program.applicationFee != null) details.push({ label: "Application Fee", value: <FeeDisplay amount={toNum(program.applicationFee)} /> });
   details.push({ label: "Tuition Fee", value: <FeeDisplay amount={toNum(program.tuitionFee)} /> });
+  details.push({ label: "Visa application fee", value: program.visaApplicationFee == null ? "Not listed" : <FeeDisplay amount={toNum(program.visaApplicationFee)} /> });
+  details.push({ label: "Other charges", value: program.otherCharges == null ? "Not listed" : <FeeDisplay amount={toNum(program.otherCharges)} /> });
   details.push({ label: "Visa Required", value: program.visaRequired ? "Yes" : "No" });
   if (program.offerTurnaroundDays != null) details.push({ label: "Offer Turnaround Time", value: `${program.offerTurnaroundDays} days` });
   if (program.courseDurationMonths != null) details.push({ label: "Course Duration", value: `${program.courseDurationMonths} months` });

@@ -30,7 +30,7 @@ export default async function ShortCourseEnrollPage({ params }: { params: Promis
 
   return <main className="mx-auto max-w-5xl space-y-6 pb-10">
     <Link href={`/short-courses/${encodeURIComponent(id)}`} className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-indigo-700 hover:underline dark:text-indigo-300"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to course</Link>
-    <header className="overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-950 via-indigo-800 to-violet-700 p-6 text-white shadow-lg sm:p-9">
+    <header className="overflow-hidden rounded-xl p-6 text-white sm:p-9 bg-navy-900">
       <p className="text-xs font-bold uppercase tracking-[.18em] text-indigo-100">Enrollment · {humanize(course.paymentType)}</p>
       <h1 className="mt-2 text-3xl font-extrabold sm:text-4xl">Your next learning step</h1>
       <p className="mt-3 max-w-2xl text-sm leading-6 text-indigo-50 sm:text-base">Review how enrollment works, check the details attached to your student profile, then submit your request. We’ll email you as it moves through review.</p>

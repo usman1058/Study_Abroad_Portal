@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type Ref } from "react";
 import Link from "next/link";
 import { signOut } from "next-auth/react";
 import { Bell, Sun, Moon, LogOut, CheckCheck, ExternalLink, House, Menu } from "lucide-react";
@@ -10,7 +10,7 @@ import { ROLE_LABELS } from "@/lib/constants";
 import type { Role } from "@/generated/prisma/client";
 import { CurrencySwitcher } from "@/components/currency";
 
-export function Topbar({ role, userName, userEmail, preferredCurrency = "MYR", onOpenNavigation }: { role: Role; userName: string; userEmail: string; preferredCurrency?: string; onOpenNavigation?: () => void }) {
+export function Topbar({ role, userName, userEmail, preferredCurrency = "MYR", onOpenNavigation, navigationTrigger, navigationOpen }: { role: Role; userName: string; userEmail: string; preferredCurrency?: string; onOpenNavigation?: () => void; navigationTrigger?: Ref<HTMLButtonElement>; navigationOpen?: boolean }) {
   const { theme, toggle } = useTheme();
   const { t } = useLang();
   const [unread, setUnread] = useState(0);
@@ -56,10 +56,10 @@ export function Topbar({ role, userName, userEmail, preferredCurrency = "MYR", o
   }, [openMenu]);
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-2 border-b border-line bg-white/90 px-4 backdrop-blur dark:border-navy-800 dark:bg-navy-900/90">
-      <div className="flex min-w-0 items-center gap-1.5"><button type="button" onClick={onOpenNavigation} className="flex h-10 w-10 items-center justify-center rounded-lg text-ink-muted hover:bg-canvas-subtle dark:text-slate-300 dark:hover:bg-navy-800 lg:hidden" aria-label="Open navigation"><Menu className="h-5 w-5" /></button><Link
+    <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-2 border-b border-line bg-white px-4 dark:border-navy-800 dark:bg-navy-900">
+      <div className="flex min-w-0 items-center gap-1.5"><button ref={navigationTrigger} type="button" onClick={onOpenNavigation} className="flex h-11 w-11 items-center justify-center rounded-lg text-ink-muted hover:bg-canvas-subtle dark:text-slate-300 dark:hover:bg-navy-800 lg:hidden" aria-label="Open navigation" aria-haspopup="dialog" aria-expanded={navigationOpen} aria-controls={navigationOpen ? "mobile-workspace-nav" : undefined}><Menu className="h-5 w-5" /></button><Link
           href={role === "STUDENT" ? "/student-home" : "/home"}
-          className="flex min-w-0 items-center gap-2.5"
+          className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
           aria-label="Home"
         >
           <span className="truncate text-xs font-semibold text-navy-800 dark:text-white sm:text-sm">{role === "STUDENT" ? "Student workspace" : "Partner workspace"}</span>

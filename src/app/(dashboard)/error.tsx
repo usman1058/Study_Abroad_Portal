@@ -22,20 +22,19 @@ export default function DashboardError({
         <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400">
           <RefreshCw className="h-8 w-8" />
         </div>
-        <h2 className="text-2xl font-bold">Something went wrong</h2>
+        <h1 className="text-2xl font-bold">We couldn’t load this page</h1>
         <p className="text-ink-muted dark:text-slate-400 max-w-md mx-auto">
           We encountered an unexpected error. Please try again or go back to the dashboard.
         </p>
-        <div className="flex items-center justify-center gap-3">
+        {error.digest && <p className="text-sm text-ink-muted">Support reference {error.digest}</p>}
+        <div className="flex flex-wrap items-center justify-center gap-3">
           <Button onClick={reset} variant="primary">
             <RefreshCw className="mr-2 h-4 w-4" />
             Try again
           </Button>
-          <Link href="/home">
-            <Button variant="outline">
-              <Home className="mr-2 h-4 w-4" />
-              Go to Dashboard
-            </Button>
+          <Link href="/home" className="portal-secondary">
+            <Home aria-hidden className="h-4 w-4" />
+            Return to workspace
           </Link>
         </div>
         {process.env.NODE_ENV === "development" && (

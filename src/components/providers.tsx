@@ -5,9 +5,12 @@ import { SessionProvider } from "next-auth/react";
 import { LANGS, translate, dirForLang, type LangCode } from "@/lib/i18n";
 
 type Theme = "light" | "dark";
+type ThemePreference = Theme | "system";
 
-const ThemeContext = createContext<{ theme: Theme; toggle: () => void }>({
+const ThemeContext = createContext<{ theme: Theme; preference: ThemePreference; setPreference: (value: ThemePreference) => void; toggle: () => void }>({
   theme: "light",
+  preference: "system",
+  setPreference: () => {},
   toggle: () => {},
 });
 
@@ -17,23 +20,51 @@ export function useTheme() {
 
 function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<Theme>("light");
+  const [preference, setPreferenceState] = useState<ThemePreference>("system");
 
   useEffect(() => {
-    const initial: Theme = localStorage.getItem("theme") === "dark" ? "dark" : "light";
-    setTheme(initial);
-    document.documentElement.classList.toggle("dark", initial === "dark");
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const sync = () => {
+      let stored: string | null = null;
+      try { stored = localStorage.getItem("theme"); } catch { /* Browser storage can be unavailable. */ }
+      const selected = stored === "light" || stored === "dark" ? stored : "system";
+      const resolved = selected === "system" ? (media.matches ? "dark" : "light") : selected;
+      setPreferenceState(selected);
+      setTheme(resolved);
+      document.documentElement.classList.toggle("dark", resolved === "dark");
+    };
+    sync();
+    media.addEventListener("change", sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      media.removeEventListener("change", sync);
+      window.removeEventListener("storage", sync);
+    };
   }, []);
 
-  const toggle = () => {
-    setTheme((prev) => {
-      const next: Theme = prev === "dark" ? "light" : "dark";
-      document.documentElement.classList.toggle("dark", next === "dark");
-      localStorage.setItem("theme", next);
-      return next;
-    });
+  const setPreference = (value: ThemePreference) => {
+    const resolved = value === "system" ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : value;
+    setTheme(resolved);
+    setPreferenceState(value);
+    document.documentElement.classList.toggle("dark", resolved === "dark");
+    try { localStorage.setItem("theme", value); } catch { /* The selection still applies this session. */ }
   };
 
-  return <ThemeContext.Provider value={{ theme, toggle }}>{children}</ThemeContext.Provider>;
+  return <ThemeContext.Provider value={{ theme, preference, setPreference, toggle: () => setPreference(theme === "dark" ? "light" : "dark") }}>{children}</ThemeContext.Provider>;
+}
+
+export function ThemePreferenceSelect() {
+  const { preference, setPreference } = useTheme();
+  return <div>
+    <label className="block text-sm font-semibold" htmlFor="theme-preference">Appearance</label>
+    <select id="theme-preference" value={preference} onChange={(event) => setPreference(event.currentTarget.value as ThemePreference)}
+      className="mt-2 min-h-11 rounded-lg border border-line-strong bg-white px-3 text-sm dark:bg-navy-900">
+      <option value="system">Use device setting</option>
+      <option value="light">Light</option>
+      <option value="dark">Dark</option>
+    </select>
+    <p className="mt-2 text-sm text-ink-muted">Saved on this device.</p>
+  </div>;
 }
 
 type LangContextValue = {

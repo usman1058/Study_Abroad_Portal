@@ -6,18 +6,19 @@ const items = [
   { key: "classroom", label: "Classroom", suffix: "/classroom", icon: GraduationCap },
   { key: "sessions", label: "Schedule", suffix: "/classroom/sessions", icon: CalendarDays },
   { key: "materials", label: "Materials", suffix: "/classroom/materials", icon: BookOpen },
+  { key: "edit", label: "Course setup", suffix: "/edit", icon: FileText, adminOnly: true },
   { key: "students", label: "Students", suffix: "/classroom/students", icon: Users, adminOnly: true },
 ] as const;
 
 export function ShortCourseWorkspaceNav({ courseId, active, isAdmin }: { courseId: string; active: string; isAdmin: boolean }) {
   return (
-    <nav aria-label="Short course sections" className="flex gap-2 overflow-x-auto rounded-2xl border border-line bg-white p-2 shadow-sm dark:border-navy-700 dark:bg-navy-900">
+    <nav aria-label="Short course sections" className="flex flex-wrap gap-2 rounded-xl border border-line bg-white p-2 dark:border-navy-700 dark:bg-navy-900">
       {items.filter((item) => !("adminOnly" in item) || !item.adminOnly || isAdmin).map((item) => {
         const Icon = item.icon;
         const selected = active === item.key;
         return (
           <Link key={item.key} href={`/short-courses/${courseId}${item.suffix}`} aria-current={selected ? "page" : undefined}
-            className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl px-3 text-sm font-semibold transition ${selected ? "bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm" : "text-ink-muted hover:bg-canvas-subtle hover:text-ink dark:hover:bg-navy-800 dark:hover:text-white"}`}>
+            className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl px-3 text-sm font-semibold transition ${selected ? "bg-brand-100 text-brand-800 dark:bg-brand-900 dark:text-brand-100" : "text-ink-muted hover:bg-canvas-subtle hover:text-ink dark:hover:bg-navy-800 dark:hover:text-white"}`}>
             <Icon className="h-4 w-4" aria-hidden="true" />{item.label}
           </Link>
         );
@@ -27,10 +28,10 @@ export function ShortCourseWorkspaceNav({ courseId, active, isAdmin }: { courseI
 }
 
 export function CourseSectionHeader({ eyebrow, title, description }: { eyebrow: string; title: string; description: string }) {
-  return <header className="rounded-3xl bg-gradient-to-br from-[#10254f] via-[#263c83] to-[#6546b8] px-5 py-7 text-white shadow-lg sm:px-8 sm:py-9">
-    <p className="text-xs font-bold uppercase tracking-[0.18em] text-indigo-100">{eyebrow}</p>
+  return <header className="rounded-xl border border-line bg-white px-5 py-6 dark:border-navy-700 dark:bg-navy-900 sm:px-7">
+    <p className="text-sm font-semibold text-brand-700 dark:text-brand-200">{eyebrow}</p>
     <h1 className="mt-2 max-w-3xl text-2xl font-bold tracking-tight sm:text-3xl">{title}</h1>
-    <p className="mt-2 max-w-3xl text-sm leading-6 text-blue-50 sm:text-base">{description}</p>
+    <p className="mt-2 max-w-3xl text-sm leading-6 text-ink-muted sm:text-base">{description}</p>
   </header>;
 }
 

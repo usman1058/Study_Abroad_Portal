@@ -10,7 +10,9 @@ import { Select } from "@/components/ui/select";
 import { Field } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { ShortlistedProgramSelect } from "@/components/shortlisted-program-select";
 import { ProgramPicker } from "@/components/program-picker";
+import { hasValidPassportExpiry, PASSPORT_EXPIRY_MESSAGE } from "@/lib/passport-expiry";
 import { DOCUMENT_STATUS_LABELS } from "@/lib/constants";
 import { UploadDocument } from "@/components/upload-document";
 
@@ -21,6 +23,7 @@ export type WizardPersonal = {
   gender?: string | null;
   birthday?: string | Date | null;
   passportNumber?: string | null;
+  passportExpiry?: string | null;
   nationality?: string | null;
   countryOfResidence?: string | null;
   cityOfResidence?: string | null;
@@ -86,6 +89,7 @@ export function ApplicationWizard({
     gender: personal.gender ?? "",
     birthday: personal.birthday ? new Date(personal.birthday).toISOString().slice(0, 10) : "",
     passportNumber: personal.passportNumber ?? "",
+    passportExpiry: personal.passportExpiry ?? "",
     nationality: personal.nationality ?? "",
     countryOfResidence: personal.countryOfResidence ?? "",
     cityOfResidence: personal.cityOfResidence ?? "",
@@ -98,13 +102,14 @@ export function ApplicationWizard({
     education.length > 0 ? education : [{ ...EMPTY_EDU }]
   );
 
+  const [shortlistLabel, setShortlistLabel] = useState<string>();
   const [programId, setProgramId] = useState(draftProgramId ?? initialProgramId ?? "");
 
   const verifiedDocs = documents.filter((d) => d.status === "VERIFIED").length;
 
   const canNext = useMemo(() => {
     if (step === 0) {
-      return Boolean(pForm.firstName && pForm.lastName && pForm.gender && pForm.birthday && pForm.passportNumber);
+      return Boolean(pForm.firstName && pForm.lastName && pForm.gender && pForm.birthday && pForm.passportNumber && hasValidPassportExpiry(pForm.passportExpiry));
     }
     return true;
   }, [step, pForm]);
@@ -174,7 +179,6 @@ export function ApplicationWizard({
         return;
       }
       router.push(editExisting ? "/my-applications?updated=1" : "/my-applications?submitted=1");
-      router.refresh();
     } catch {
       setError("Network error. Please try again.");
     } finally {
@@ -241,6 +245,9 @@ export function ApplicationWizard({
           </Field>
           <Field label="Passport number *">
             <Input maxLength={20} value={pForm.passportNumber ?? ""} onChange={(e) => setP("passportNumber", e.target.value)} placeholder="A12345678" />
+          </Field>
+          <Field label="Passport expiry date *" hint={PASSPORT_EXPIRY_MESSAGE}>
+            <Input type="date" required value={pForm.passportExpiry ?? ""} onChange={(e) => setP("passportExpiry", e.target.value)} aria-invalid={Boolean(pForm.passportExpiry) && !hasValidPassportExpiry(pForm.passportExpiry)} />
           </Field>
           <Field label="Nationality">
             <Input maxLength={80} value={pForm.nationality ?? ""} onChange={(e) => setP("nationality", e.target.value)} />
@@ -343,7 +350,8 @@ export function ApplicationWizard({
           ) : (
            <div>
                <p className="mb-1.5 block text-sm font-medium text-navy-900 dark:text-slate-300">Choose university &amp; program *</p>
-               <ProgramPicker value={programId} onChange={(id) => { setTouched(true); setProgramId(id); }} emptyLabel="Search and select a program…" selectedLabel={initialProgramLabel} />
+               <ShortlistedProgramSelect own value={programId} onChange={(id, label) => { setTouched(true); setProgramId(id); setShortlistLabel(label); }} />
+               <ProgramPicker value={programId} onChange={(id) => { setTouched(true); setProgramId(id); setShortlistLabel(undefined); }} emptyLabel="Search and select a program…" selectedLabel={shortlistLabel ?? (programId === initialProgramId ? initialProgramLabel : undefined)} />
                <p className="mt-1 text-xs text-ink-muted">Browse the full catalogs under Programs or Scholarships before deciding.</p>
              </div>
           )}

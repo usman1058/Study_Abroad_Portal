@@ -85,36 +85,36 @@ export default async function HomePage() {
 
   return (
     <div className="space-y-6 sm:space-y-8">
-      <section className="relative isolate overflow-hidden rounded-[1.75rem] bg-gradient-to-br from-[#15152f] via-[#302b72] to-[#315bd5] text-white shadow-xl shadow-indigo-950/20">
-        <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-28 h-80 w-80 rounded-full bg-violet-400/20 blur-3xl" />
-        <div aria-hidden="true" className="pointer-events-none absolute -bottom-36 left-[38%] h-64 w-64 rounded-full bg-blue-300/15 blur-3xl" />
-        <div className="relative grid gap-7 p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:p-10">
-          <div className="max-w-3xl">
-            <p className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-bold tracking-wide text-blue-100 backdrop-blur-sm"><span aria-hidden="true" className="h-2 w-2 rounded-full bg-emerald-300 shadow-[0_0_0_4px_rgba(110,231,183,0.12)]" />{ROLE_LABELS[user.role]} workspace</p>
-            <h1 className="mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl">Good to see you, {user.name.split(" ")[0]}.</h1>
-            <p className="mt-3 max-w-2xl text-sm leading-7 text-blue-50/90 sm:text-base">{unreadNotifs ? `You have ${unreadNotifs} update${unreadNotifs === 1 ? "" : "s"} waiting. ` : "Everything is up to date. "}Here is your live admissions overview.</p>
-          </div>
-          <div className="flex flex-wrap gap-3">
-            <Link href="/application" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-[#315bd5] via-[#4b55d0] to-[#8058d6] px-5 text-sm font-bold text-white shadow-lg shadow-blue-950/25 transition hover:-translate-y-0.5 hover:brightness-110 hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-indigo-900"><ClipboardList className="h-4 w-4" /> Applications <ArrowRight className="h-4 w-4" /></Link>
-            <Link href="/search" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-5 text-sm font-bold text-white backdrop-blur-sm transition hover:-translate-y-0.5 hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-indigo-900"><Users className="h-4 w-4" /> Search programs</Link>
-          </div>
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-5 dark:border-navy-700">
+        <div>
+          <p className="text-sm text-ink-muted">{ROLE_LABELS[user.role]} workspace</p>
+          <h1 className="mt-1">Admissions overview</h1>
         </div>
+        <Link href="/application" className="portal-primary">Open applications <ArrowRight aria-hidden className="h-4 w-4" /></Link>
+      </header>
+
+      <section aria-labelledby="needs-attention" className="rounded-xl border border-line bg-white p-5 dark:border-navy-700 dark:bg-navy-900">
+        <h2 id="needs-attention" className="text-xl font-semibold">Needs attention</h2>
+        <ul className="mt-4 grid gap-3 sm:grid-cols-3">
+          <li><Link className="portal-secondary w-full justify-between" href="/documents">Documents to review <strong>{pendingDocs}</strong></Link></li>
+          <li><Link className="portal-secondary w-full justify-between" href="/application">Visa-stage cases <strong>{visaApps}</strong></Link></li>
+          <li><Link className="portal-secondary w-full justify-between" href="/messages">Messages <ArrowRight aria-hidden className="h-4 w-4" /></Link></li>
+        </ul>
       </section>
 
-      <section aria-label="Dashboard overview" className={`grid grid-cols-1 items-start gap-5 xl:gap-6 ${showUpdatesPanel ? "xl:grid-cols-[minmax(0,1fr)_20rem]" : ""}`}>
+      <section aria-label="Dashboard overview" className="space-y-5">
         <div className="min-w-0 space-y-5">
           <section aria-labelledby="dashboard-metrics-heading" className="space-y-3">
             <h2 id="dashboard-metrics-heading" className="text-lg font-bold tracking-tight">At a glance</h2>
             <div className="grid grid-cols-2 gap-3 sm:gap-4">
               <MetricCard label="Applications in progress" value={appsInProgress} hint="Across your accessible students" icon={ClipboardList} tone="brand" href="/application" />
               <MetricCard label="Pending documents" value={pendingDocs} hint="Needs verification" icon={FileCheck2} tone="amber" href="/documents" />
-              <MetricCard label="New leads" value={leadsThisWeek} hint="Created in the last 7 days" icon={Users} tone="indigo" href={canManageUsers ? "/users" : null} />
+              <MetricCard label="New student accounts" value={leadsThisWeek} hint="Created in the last 7 days" icon={Users} tone="indigo" href={canManageUsers ? "/users" : null} />
               <MetricCard label="Visa-stage cases" value={visaApps} hint="Ready for attention" icon={GraduationCap} tone="violet" href="/application" />
             </div>
           </section>
-          {user.role === "SUPER_ADMIN" && <section aria-labelledby="admin-metrics-heading" className="space-y-3"><h2 id="admin-metrics-heading" className="text-lg font-bold tracking-tight">Administration snapshot</h2><div className="grid grid-cols-2 gap-3 sm:gap-4"><MetricCard label="Total students" value={totalStudents} hint="All active records" icon={Users} tone="brand" href="/users" /><MetricCard label="Active programs" value={activePrograms} hint="Catalog availability" icon={GraduationCap} tone="indigo" href="/programs" /><MetricCard label="Course enrollments" value={courseEnrollments} hint="Enrolled or completed" icon={BookOpen} tone="violet" href="/short-courses" /><MetricCard label="Recorded revenue" value={revenueSummary} hint="Excluding refunds" icon={WalletCards} tone="amber" href="/transaction" /></div></section>}
+          {user.role === "SUPER_ADMIN" && <section aria-labelledby="admin-metrics-heading" className="space-y-3"><h2 id="admin-metrics-heading" className="text-lg font-bold tracking-tight">Administration snapshot</h2><div className="grid grid-cols-2 gap-3 sm:gap-4"><MetricCard label="Total students" value={totalStudents} hint="All active records" icon={Users} tone="brand" href="/users" /><MetricCard label="Programs" value={activePrograms} hint="Catalog availability" icon={GraduationCap} tone="indigo" href="/programs" /><MetricCard label="Course enrollments" value={courseEnrollments} hint="Enrolled or completed" icon={BookOpen} tone="violet" href="/short-courses" /><MetricCard label="Recorded revenue" value={revenueSummary} hint="Excluding refunds" icon={WalletCards} tone="amber" href="/transaction" /></div></section>}
         </div>
-        {showUpdatesPanel && <aside aria-label="Featured updates" className="min-w-0 xl:sticky xl:top-20"><DashboardAdRail id="dashboard-advertisements" ads={advertisements} canManage={user.role === "SUPER_ADMIN"} variant="hero" /></aside>}
       </section>
 
       <div className="space-y-7">
@@ -137,7 +137,7 @@ export default async function HomePage() {
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
             <Card>
               <CardHeader className="flex flex-row items-center justify-between"><div><CardTitle>Recent application activity</CardTitle><CardDescription>Latest updates across your portfolio</CardDescription></div><Link href="/application" className="inline-flex min-h-6 items-center text-sm font-semibold text-brand-600 hover:underline">View all</Link></CardHeader>
-              <CardContent>{recentApps.length === 0 ? <EmptyState text="Applications will appear here as soon as students start applying." href="/application" label="Open applications" /> : <ul className="divide-y divide-line dark:divide-navy-700">{recentApps.map((application) => <li key={application.id} className="flex min-w-0 items-center gap-3 py-3 first:pt-0 last:pb-0"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700 dark:bg-brand-900/30 dark:text-brand-200"><GraduationCap className="h-4 w-4" /></span><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{application.student.firstName} {application.student.lastName}</p><p className="truncate text-xs text-ink-muted">{application.program.name} · {application.program.university.name}</p></div><div className="shrink-0 text-right"><Badge tone={application.stage === "REJECTED" ? "red" : application.stage === "OFFER" || application.stage === "ENROLLED" ? "green" : "brand"}>{application.stage.replace(/_/g, " ")}</Badge><p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">{formatDate(application.updatedAt)}</p></div></li>)}</ul>}</CardContent>
+              <CardContent>{recentApps.length === 0 ? <EmptyState text="Applications will appear here as soon as students start applying." href="/application" label="Open applications" /> : <ul className="divide-y divide-line dark:divide-navy-700">{recentApps.map((application) => <li key={application.id} className="flex min-w-0 items-center gap-3 py-3 first:pt-0 last:pb-0"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700 dark:bg-brand-900/30 dark:text-brand-200"><GraduationCap className="h-4 w-4" /></span><div className="min-w-0 flex-1"><Link className="block truncate text-sm font-semibold text-brand-600 hover:underline dark:text-brand-200" href={`/application/${application.id}`}>{application.student.firstName} {application.student.lastName}</Link><p className="truncate text-xs text-ink-muted">{application.program.name} · {application.program.university.name}</p></div><div className="shrink-0 text-right"><Badge tone={application.stage === "REJECTED" ? "red" : application.stage === "OFFER" || application.stage === "ENROLLED" ? "green" : "brand"}>{application.stage.replace(/_/g, " ")}</Badge><p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">{formatDate(application.updatedAt)}</p></div></li>)}</ul>}</CardContent>
             </Card>
             <Card>
               <CardHeader><CardTitle>Workspace tools</CardTitle><CardDescription>Common actions for today</CardDescription></CardHeader>
@@ -147,6 +147,7 @@ export default async function HomePage() {
           </section>
 
       </div>
+      {showUpdatesPanel && <aside aria-label="Featured updates" className="min-w-0"><DashboardAdRail id="dashboard-advertisements" ads={advertisements} canManage={user.role === "SUPER_ADMIN"} variant="hero" /></aside>}
     </div>
   );
 }
@@ -158,13 +159,13 @@ function MetricCard({ label, value, hint, icon: Icon, tone, href }: { label: str
 }
 
 function PipelineRow({ label, value, max }: { label: string; value: number; max: number }) {
-  return <div><div className="mb-1.5 flex items-center justify-between gap-3 text-xs"><span className="font-medium text-ink-muted dark:text-slate-300">{label}</span><span className="font-semibold">{value}</span></div><div className="h-2 overflow-hidden rounded-full bg-canvas-subtle dark:bg-navy-800"><div className="h-full rounded-full bg-gradient-to-r from-brand-500 to-indigo-500" style={{ width: `${value ? Math.max(8, Math.round((value / max) * 100)) : 0}%` }} /></div></div>;
+  return <div><div className="mb-1.5 flex items-center justify-between gap-3 text-xs"><span className="font-medium text-ink-muted dark:text-slate-300">{label}</span><span className="font-semibold">{value}</span></div><meter aria-hidden min={0} max={max} value={value} className="portal-meter" /></div>;
 }
 
 function TrendChart({ points }: { points: { label: string; value: number }[] }) {
   const max = Math.max(...points.map((point) => point.value), 1);
   const coords = points.map((point, index) => `${index * 20 + 5},${90 - (point.value / max) * 66}`).join(" ");
-  return <div aria-label="Applications over the last six months" role="img"><svg viewBox="0 0 110 108" className="h-44 w-full overflow-visible sm:h-52" preserveAspectRatio="none"><defs><linearGradient id="home-trend-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#704cc8" stopOpacity=".28" /><stop offset="1" stopColor="#704cc8" stopOpacity="0" /></linearGradient></defs><line x1="5" x2="105" y1="90" y2="90" stroke="currentColor" className="text-slate-200 dark:text-slate-700" strokeDasharray="2 3" /><polyline points={`5,90 ${coords} 105,90`} fill="url(#home-trend-fill)" stroke="none" /><polyline points={coords} fill="none" stroke="#704cc8" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />{points.map((point, index) => <g key={point.label}><circle cx={index * 20 + 5} cy={90 - (point.value / max) * 66} r="2.5" fill="#704cc8" /><text x={index * 20 + 5} y="104" textAnchor="middle" fontSize="6" fill="currentColor">{point.label}</text></g>)}</svg><div className="mt-1 flex justify-between text-xs text-ink-muted"><span>0 applications</span><span>{max} monthly peak</span></div></div>;
+  return <div aria-label={`Applications over the last six months. ${points.map(({ label, value }) => `${label}: ${value}`).join(", ")}`} role="img"><svg viewBox="0 0 110 108" className="h-44 w-full overflow-visible sm:h-52" preserveAspectRatio="none"><defs><linearGradient id="home-trend-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#2548b8" stopOpacity=".28" /><stop offset="1" stopColor="#2548b8" stopOpacity="0" /></linearGradient></defs><line x1="5" x2="105" y1="90" y2="90" stroke="currentColor" className="text-slate-200 dark:text-slate-700" strokeDasharray="2 3" /><polyline points={`5,90 ${coords} 105,90`} fill="url(#home-trend-fill)" stroke="none" /><polyline points={coords} fill="none" stroke="#2548b8" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />{points.map((point, index) => <g key={point.label}><circle cx={index * 20 + 5} cy={90 - (point.value / max) * 66} r="2.5" fill="#2548b8" /><text x={index * 20 + 5} y="104" textAnchor="middle" fontSize="6" fill="currentColor">{point.label}</text></g>)}</svg><div className="mt-1 flex justify-between text-xs text-ink-muted"><span>0 applications</span><span>{max} monthly peak</span></div></div>;
 }
 
 function EmptyState({ text, href, label }: { text: string; href: string; label: string }) {

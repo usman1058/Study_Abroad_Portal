@@ -1,0 +1,11 @@
+:root {
+  --cmu-canvas: #f5f7fb;
+  --cmu-surface: #fff;
+  --cmu-ink: #17243a;
+  --cmu-muted: #475569;
+  --cmu-line: #d9e2ef;
+  --cmu-interactive: #64748b;
+  --cmu-action: #2548b8;
+  --cmu-action-hover: #1c3690;
+  --cmu-selected: #e9efff;
+}

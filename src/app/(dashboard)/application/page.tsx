@@ -16,7 +16,7 @@ import { CopyRecordId } from "@/components/copy-record-id";
 
 export const metadata = { title: "Applications" };
 
-type SearchParams = Promise<{ stage?: string; page?: string; sort?: string; q?: string }>;
+type SearchParams = Promise<{ stage?: string; page?: string; sort?: string; q?: string; studentId?: string; programId?: string }>;
 
 const PAGE_SIZE = 25;
 
@@ -45,7 +45,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
   const user = await currentUser();
   if (!user || user.role === "STUDENT") redirect("/");
 
-  const { stage = "", page = "", sort = "", q: rawQuery = "" } = await searchParams;
+  const { stage = "", page = "", sort = "", q: rawQuery = "", studentId, programId } = await searchParams;
   const q = rawQuery.trim().slice(0, 120);
   const validStage = APPLICATION_STAGES.some((s) => s.value === stage) ? (stage as ApplicationStage) : null;
   const sortKey = (Object.keys(SORTS) as (keyof typeof SORTS)[]).find((key) => key === sort) ?? "updated_desc";
@@ -88,6 +88,8 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
     allCount += group._count._all;
   }
 
+  const initialStudentId = applicationStudents.find(({ id }) => id === studentId)?.id;
+  const initialProgram = initialStudentId && typeof programId === "string" ? await prisma.program.findFirst({ where: { id: programId, university: { isActive: true } }, select: { id: true, name: true } }) : null;
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
   // A page number past the end would render an empty table with a nonsensical
   // range, so send the reader to the last real page instead.
@@ -118,7 +120,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
     if (q && !Object.prototype.hasOwnProperty.call(extra, "q")) params.set("q", q);
     if (typeof extra.q === "string" && extra.q) params.set("q", extra.q);
     if (validStage) params.set("stage", validStage);
-    if (sortKey !== "updated_desc") params.set("sort", sortKey);
+    if (sortKey !== "updated_desc" && !Object.prototype.hasOwnProperty.call(extra, "sort")) params.set("sort", sortKey);
     for (const [key, value] of Object.entries(extra)) {
       if (value != null && value !== "") params.set(key, String(value));
     }
@@ -136,12 +138,15 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
             full application.
           </p>
         </div>
-        <a
-          href="#new-application"
-          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-2 text-sm font-semibold text-white hover:bg-brand-700"
-        >
-          <Plus aria-hidden className="h-4 w-4" /> Add application
-        </a>
+        <ApplicationCreateForm
+          key={(initialStudentId ?? "") + ":" + (initialProgram?.id ?? "")}
+          initialStudentId={initialStudentId}
+          initialProgram={initialProgram ? { id: initialProgram.id, label: initialProgram.name } : undefined}
+        students={applicationStudents.map((student) => ({
+          id: student.id,
+          label: `${student.firstName} ${student.lastName} · ID ${student.id} · ${student.email}`,
+        }))}
+      />
       </div>
 
       <form action="/application" method="get" role="search" className="flex flex-wrap gap-2 rounded-xl border border-line p-3">
@@ -152,13 +157,6 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
         <button className="min-h-10 rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white">Search</button>
         {q && <Link href={query({ q: undefined, page: undefined })} className="inline-flex min-h-10 items-center px-3 text-sm text-brand-600 hover:underline">Clear</Link>}
       </form>
-
-      <ApplicationCreateForm
-        students={applicationStudents.map((student) => ({
-          id: student.id,
-          label: `${student.firstName} ${student.lastName} · ID ${student.id} · ${student.email}`,
-        }))}
-      />
 
       <ResponsiveFilterPanel title="Application stages & sorting" activeCount={(validStage ? 1 : 0) + (sortKey !== "updated_desc" ? 1 : 0)}>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -196,9 +194,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
                   Show all stages
                 </Link>
               ) : (
-                <a href="#new-application" className="inline-flex min-h-8 items-center text-sm font-medium text-brand-600 hover:underline">
-                  Create the first application
-                </a>
+                <p className="text-sm text-ink-muted">Use Create application above to add a case.</p>
               )}
             </div>
           ) : (

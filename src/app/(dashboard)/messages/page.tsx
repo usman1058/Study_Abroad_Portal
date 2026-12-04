@@ -172,7 +172,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Sea
 
   return (
     <div className="space-y-6">
-      <header className="rounded-2xl bg-gradient-to-r from-navy-900 to-brand-700 px-5 py-6 text-white shadow-sm sm:px-7">
+      <header className="rounded-xl px-5 py-6 text-white sm:px-7 bg-navy-900">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-blue-200">Communication center</p>
         <h1 className="mt-1 text-2xl font-bold sm:text-3xl">Messages</h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-blue-100">{subtitle}</p>

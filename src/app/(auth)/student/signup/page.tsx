@@ -2,14 +2,15 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { AuthShell } from "@/components/auth-shell";
 import { SignupForm } from "@/components/signup-form";
+import { programSelection, studentLoginPath } from "@/lib/student-entry";
+import { ApplicationEntryContext } from "@/components/application-entry-context";
 
 export const metadata = { title: "Student Signup" };
 
-export default async function StudentSignupPage({ searchParams }: { searchParams: Promise<{ programId?: string }> }) {
+export default async function StudentSignupPage({ searchParams }: { searchParams: Promise<{ programId?: string | string[] }> }) {
   await connection();
   const params = await searchParams;
-  const programId = params.programId?.slice(0, 64);
-  const nextPath = programId ? `/apply?programId=${encodeURIComponent(programId)}` : "/student-home";
+  const programId = programSelection(params.programId);
   return (
     <AuthShell
       title="Student Signup"
@@ -17,12 +18,13 @@ export default async function StudentSignupPage({ searchParams }: { searchParams
       footer={
         <>
           Already registered?{" "}
-          <Link href={`/student/login?next=${encodeURIComponent(nextPath)}`} className="font-medium text-brand-600 hover:underline">
+          <Link href={studentLoginPath(programId)} className="font-medium text-brand-600 hover:underline">
             Sign in
           </Link>
         </>
       }
     >
+      <ApplicationEntryContext programId={programId} />
       <SignupForm initialProgramId={programId} />
     </AuthShell>
   );

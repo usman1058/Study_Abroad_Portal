@@ -5,22 +5,33 @@ import { ok, fail, requireUser, serverError } from "@/lib/api";
 import { canAccessStudent } from "@/lib/permissions";
 import { logAudit } from "@/lib/audit";
 
-async function getOrCreateShortlist(studentId: string) {
-  const existing = await prisma.shortlist.findUnique({ where: { studentId } });
-  if (existing) return existing;
-  return prisma.shortlist.create({ data: { studentId } });
-}
-
+const programIdSchema = z.string().min(1).max(64);
 const addSchema = z.object({
-  programId: z.string().min(1).max(64),
+  programId: programIdSchema.optional(),
+  programIds: z.array(programIdSchema).min(1).max(50).optional(),
   studentId: z.string().max(64).optional(),
-});
+}).refine((value) => Boolean(value.programId) !== Boolean(value.programIds), "Choose one or more programs");
 
 const moveSchema = z.object({
   programId: z.string().min(1).max(64),
   direction: z.enum(["up", "down"]),
   studentId: z.string().max(64).optional(),
 });
+
+export async function GET(req: NextRequest) {
+  try {
+    const { user, error } = await requireUser();
+    if (error) return error;
+    const studentId = user.role === "STUDENT" ? user.id : req.nextUrl.searchParams.get("studentId");
+    if (!studentId) return fail("Choose a student first", 422);
+    if (user.role !== "STUDENT") {
+      const student = await prisma.user.findUnique({ where: { id: studentId } });
+      if (!student || student.role !== "STUDENT" || !(await canAccessStudent(user, student))) return fail("Student not found", 404);
+    }
+    const items = await prisma.shortlistItem.findMany({ where: { shortlist: { studentId }, program: { university: { isActive: true } } }, orderBy: [{ position: "asc" }, { id: "asc" }], select: { program: { select: { id: true, name: true, university: { select: { name: true } } } } } });
+    return ok(items.map(({ program }) => ({ id: program.id, label: program.name + " — " + program.university.name })));
+  } catch (error) { return serverError(error); }
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -31,9 +42,9 @@ export async function POST(req: NextRequest) {
     const parsed = addSchema.safeParse(body);
     if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Invalid input", 422);
 
-    const { programId } = parsed.data;
-    const program = await prisma.program.findUnique({ where: { id: programId } });
-    if (!program) return fail("Program not found", 404);
+    const programIds = [...new Set(parsed.data.programIds ?? [parsed.data.programId!])];
+    const count = await prisma.program.count({ where: { id: { in: programIds }, university: { isActive: true } } });
+    if (count !== programIds.length) return fail("One or more programs are unavailable", 404);
 
     let studentId: string;
     if (user.role === "STUDENT") {
@@ -46,25 +57,23 @@ export async function POST(req: NextRequest) {
       if (!(await canAccessStudent(user, student))) return fail("You do not have access to this student", 403);
     }
 
-    const shortlist = await getOrCreateShortlist(studentId);
-
-    const existing = await prisma.shortlistItem.findUnique({
-      where: { shortlistId_programId: { shortlistId: shortlist.id, programId } },
+    const result = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${studentId} FOR UPDATE`;
+      const shortlist = await tx.shortlist.upsert({ where: { studentId }, create: { studentId }, update: {} });
+      const current = await tx.shortlistItem.findMany({ where: { shortlistId: shortlist.id }, select: { id: true, programId: true, position: true } });
+      const existing = new Map(current.map((item) => [item.programId, item.id]));
+      const missing = programIds.filter((id) => !existing.has(id));
+      const position = Math.max(-1, ...current.map((item) => item.position)) + 1;
+      const added = await tx.shortlistItem.createManyAndReturn({
+        data: missing.map((programId, index) => ({ shortlistId: shortlist.id, programId, position: position + index })),
+        select: { id: true, programId: true },
+      });
+      return { id: added[0]?.id ?? existing.get(programIds[0]), added };
     });
-    if (existing) return ok({ id: existing.id });
-
-    const nextPosition = await prisma.shortlistItem.count({ where: { shortlistId: shortlist.id } });
-
-    const item = await prisma.shortlistItem.create({
-      data: { shortlistId: shortlist.id, programId, position: nextPosition },
-      select: { id: true },
-    });
-
     if (user.role !== "STUDENT") {
-      await logAudit({ actorId: user.id, action: "create", entityType: "ShortlistItem", entityId: item.id, after: { studentId, programId } });
+      await Promise.all(result.added.map(({ id, programId }) => logAudit({ actorId: user.id, action: "create", entityType: "ShortlistItem", entityId: id, after: { studentId, programId } })));
     }
-
-    return ok({ id: item.id }, { status: 201 });
+    return ok({ id: result.id, added: result.added.length }, { status: result.added.length ? 201 : 200 });
   } catch (e) {
     return serverError(e);
   }

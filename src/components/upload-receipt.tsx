@@ -2,6 +2,8 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { uploadWithProgress } from "@/lib/upload-progress";
+import { UploadProgress } from "@/components/ui/upload-progress";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,6 +16,7 @@ export function UploadReceipt({ shortCourseId }: { shortCourseId: string }) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const [fraction, setFraction] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [fileName, setFileName] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
@@ -21,6 +24,7 @@ export function UploadReceipt({ shortCourseId }: { shortCourseId: string }) {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (busy) return;
     const file = fileRef.current?.files?.[0];
     if (!file) {
       setError("Choose a file to upload.");
@@ -33,6 +37,7 @@ export function UploadReceipt({ shortCourseId }: { shortCourseId: string }) {
       return;
     }
     setBusy(true);
+    setFraction(null);
     setError(null);
     setNotice(null);
     try {
@@ -52,14 +57,9 @@ export function UploadReceipt({ shortCourseId }: { shortCourseId: string }) {
         reader.onerror = reject;
         reader.readAsDataURL(prepared.file);
       });
-      const res = await fetch(`/api/short-courses/${shortCourseId}/receipt`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fileName: prepared.file.name, base64 }),
-      });
-      const json = await res.json().catch(() => ({}));
+      const res = await uploadWithProgress(`/api/short-courses/${shortCourseId}/receipt`, { fileName: prepared.file.name, base64 }, setFraction);
       if (!res.ok) {
-        setError(json.error ?? "Upload failed. Please try again.");
+        setError(res.error ?? "Upload failed. Please try again.");
         fileRef.current?.focus();
         return;
       }
@@ -76,7 +76,7 @@ export function UploadReceipt({ shortCourseId }: { shortCourseId: string }) {
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-4">
+    <form onSubmit={submit} aria-busy={busy} className="grid gap-4">
       {error && (
         <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-200">
           {error}
@@ -88,7 +88,7 @@ export function UploadReceipt({ shortCourseId }: { shortCourseId: string }) {
           ref={fileRef}
           id="receipt-file"
           name="receipt"
-          type="file"
+          type="file" disabled={busy}
           accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx"
           onChange={(e) => {
             const selected = e.target.files?.[0];
@@ -109,6 +109,7 @@ export function UploadReceipt({ shortCourseId }: { shortCourseId: string }) {
         {notice && <p role="status" className="mt-1 text-xs text-blue-700 dark:text-blue-300">{notice}</p>}
       </div>
       <div>
+        {busy && <UploadProgress fraction={fraction} />}
         <Button type="submit" disabled={busy}>
           {busy ? "Uploading…" : "Upload receipt"}
         </Button>

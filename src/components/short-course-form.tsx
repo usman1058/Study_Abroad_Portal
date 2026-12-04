@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -45,6 +46,7 @@ export function ShortCourseForm({ initial, standalone = false }: Props) {
   const [open, setOpen] = useState(standalone);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [reviewed, setReviewed] = useState(false);
   const [loading, setLoading] = useState(false);
   const [feeCurrency, setFeeCurrency] = useState("MYR");
   const [form, setForm] = useState({
@@ -93,11 +95,13 @@ export function ShortCourseForm({ initial, standalone = false }: Props) {
 
   function set<K extends keyof typeof form>(k: K, v: string) {
     setForm((prev) => ({ ...prev, [k]: v }));
+    setReviewed(false);
   }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    if (form.status === "active" && initial?.status !== "active" && !reviewed) { setError("Confirm the course preview before publishing."); return; }
     setLoading(true);
     try {
       const feeNum = parseFloat(form.fee || "0");
@@ -143,9 +147,12 @@ export function ShortCourseForm({ initial, standalone = false }: Props) {
         return;
       }
       setFeedback(initial?.id ? "Short course changes saved." : form.status === "active" ? "Short course published." : "Short course saved as a draft.");
-      if (standalone) router.push(`/short-courses/${initial?.id ?? json.id}`);
-      else setOpen(false);
-      router.refresh();
+      if (standalone) {
+        router.push(`/short-courses/${initial?.id ?? json.data?.id ?? json.id}`);
+      } else {
+        setOpen(false);
+        router.refresh();
+      }
     } catch {
       setError("Network error. Please try again.");
     } finally {
@@ -253,8 +260,14 @@ export function ShortCourseForm({ initial, standalone = false }: Props) {
           <Textarea rows={3} value={form.description} onChange={(e) => set("description", e.target.value)} />
         </Field>
       </div></fieldset>
+      <section className="space-y-3 rounded-xl border border-line bg-canvas p-4 dark:border-navy-700" aria-labelledby="course-publish-preview">
+        <div className="flex flex-wrap items-center gap-2"><h2 id="course-publish-preview" className="text-lg font-semibold">Student-facing preview</h2><Badge tone={form.status === "active" ? "green" : "slate"}>{form.status === "active" ? "Published" : "Draft"}</Badge></div>
+        <p className="font-semibold">{form.title || "Untitled course"}</p><p className="text-sm text-ink-muted">{[form.provider, humanize(form.deliveryMode), form.duration, form.paymentType === "FREE" ? "Free" : (form.fee ? feeCurrency + " " + form.fee : "Fee not set")].filter(Boolean).join(" · ")}</p>
+        {form.description && <p className="break-words text-sm text-ink-muted">{form.description}</p>}
+        {form.status === "active" && initial?.status !== "active" && <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={reviewed} onChange={(event) => setReviewed(event.target.checked)} className="mt-1" />I reviewed the preview and want to open student enrollment.</label>}
+      </section>
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={loading}>{loading ? "Saving…" : form.status === "active" ? "Publish course" : "Save draft"}</Button>
+        <Button type="submit" disabled={loading}>{loading ? "Saving…" : form.status === "active" ? (initial?.status === "active" ? "Save course" : "Publish course") : "Save draft"}</Button>
         <Button type="button" variant="outline" onClick={() => router.push("/short-courses")}>Cancel</Button>
       </div>
     </form>

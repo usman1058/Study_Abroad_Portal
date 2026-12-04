@@ -31,6 +31,11 @@ export async function GET(req: NextRequest) {
     const maxFee = maxFeeRaw && maxFeeRaw.trim() !== "" ? Number(maxFeeRaw) : NaN;
 
     const where = {
+      university: {
+        isActive: true,
+        ...(country ? { country } : {}),
+        ...(city ? { city } : {}),
+      },
       ...(level ? { level } : {}),
       ...(field ? { field } : {}),
       ...(q
@@ -42,9 +47,6 @@ export async function GET(req: NextRequest) {
               { university: { country: { contains: q, mode: "insensitive" as const } } },
             ],
           }
-        : {}),
-      ...(country || city
-        ? { university: { ...(country ? { country } : {}), ...(city ? { city } : {}) } }
         : {}),
       ...(Number.isFinite(minFee) || Number.isFinite(maxFee)
         ? {
@@ -73,13 +75,13 @@ export async function GET(req: NextRequest) {
       prisma.program.count({ where }),
       getWorkingCountries(),
       prisma.university.findMany({
-        where: { city: { not: null } },
+        where: { city: { not: null }, isActive: true },
         distinct: ["city"],
         select: { city: true },
         orderBy: { city: "asc" },
       }),
-      prisma.program.findMany({ distinct: ["level"], select: { level: true }, orderBy: { level: "asc" } }),
-      prisma.program.findMany({ distinct: ["field"], select: { field: true }, orderBy: { field: "asc" } }),
+      prisma.program.findMany({ where: { university: { isActive: true } }, distinct: ["level"], select: { level: true }, orderBy: { level: "asc" } }),
+      prisma.program.findMany({ where: { university: { isActive: true } }, distinct: ["field"], select: { field: true }, orderBy: { field: "asc" } }),
     ]);
 
     return ok({

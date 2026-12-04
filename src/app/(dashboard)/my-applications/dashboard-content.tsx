@@ -5,7 +5,7 @@ import { prisma } from "@/lib/db";
 import { DashboardAdRail } from "@/components/dashboard-ad-rail";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { ArrowRight, FileCheck2, GraduationCap, MessageSquare, Sparkles, ClipboardList } from "lucide-react";
+import { ArrowRight, FileCheck2, GraduationCap, MessageSquare, ClipboardList } from "lucide-react";
 import { humanize } from "@/lib/utils";
 import { APPLICATION_STAGE_ORDER } from "@/lib/constants";
 
@@ -15,7 +15,7 @@ export async function StudentDashboardContent() {
   if (user.role !== "STUDENT") redirect("/home");
 
   const now = new Date();
-  const [courseEnrollments, availableCourses, advertisements, totalDocs, pendingDocs, unreadMessages, applications] = await Promise.all([
+  const [courseEnrollments, availableCourses, advertisements, totalDocs, pendingDocs, rejectedDocs, unreadMessages, applications] = await Promise.all([
     prisma.shortCourseEnrollment.findMany({
       where: { studentId: user.id, status: { notIn: ["withdrawn", "rejected"] } },
       orderBy: { enrolledAt: "desc" },
@@ -34,9 +34,10 @@ export async function StudentDashboardContent() {
       orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
     }),
     prisma.document.count({ where: { ownerId: user.id } }),
-    prisma.document.count({ where: { ownerId: user.id, status: { not: "VERIFIED" } } }),
+    prisma.document.count({ where: { ownerId: user.id, status: "PENDING" } }),
+    prisma.document.count({ where: { ownerId: user.id, status: "REJECTED" } }),
     prisma.message.count({ where: { recipientId: user.id, readAt: null } }),
-    prisma.application.findMany({ where: { studentId: user.id }, select: { stage: true, createdAt: true } }),
+    prisma.application.findMany({ where: { studentId: user.id }, select: { id: true, stage: true, createdAt: true, updatedAt: true, program: { select: { name: true } } }, orderBy: { updatedAt: "desc" } }),
   ]);
 
   const appStages = APPLICATION_STAGE_ORDER.map((stage) => ({ stage, count: applications.filter((app) => app.stage === stage).length }));
@@ -48,15 +49,42 @@ export async function StudentDashboardContent() {
   const monthlyApplications = monthLabels.map((item) => applications.filter((app) => app.createdAt.getFullYear() === item.year && app.createdAt.getMonth() === item.month).length);
   const maxMonthly = Math.max(1, ...monthlyApplications);
 
+  const draft = applications.find((application) => application.stage === "DRAFT");
+  const current = applications.find((application) => application.stage !== "DRAFT");
+  const nextAction = rejectedDocs
+    ? { label: "Replace a document", detail: `${rejectedDocs} document${rejectedDocs === 1 ? " needs" : "s need"} to be uploaded again.`, href: "/documents" }
+    : draft
+      ? { label: "Continue your application", detail: draft.program.name, href: `/apply?draft=${encodeURIComponent(draft.id)}` }
+      : current
+        ? { label: "Track your application", detail: `Current stage · ${humanize(current.stage)}`, href: `/my-applications#application-${encodeURIComponent(current.id)}` }
+        : { label: "Find a program", detail: "Explore universities and entry requirements to start an application.", href: "/programs" };
+
   return <div className="space-y-6">
-    <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#211744] via-[#37318c] to-[#315ebd] px-5 py-6 text-white shadow-lg sm:px-7 sm:py-8">
-      <div aria-hidden="true" className="absolute right-0 top-0 h-56 w-56 rounded-full bg-white/10 blur-2xl" />
-      <div className="relative flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between"><div><p className="flex items-center gap-2 text-sm font-semibold text-brand-200"><Sparkles className="h-4 w-4" /> Student workspace</p><h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">Welcome, {user.name.split(" ")[0]}</h1><p className="mt-2 max-w-xl text-sm leading-6 text-navy-100">Your courses, documents, announcements, and support in one place.</p></div><div className="flex flex-wrap gap-2"><Link href="/scholarships" className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-white px-4 text-sm font-semibold text-brand-700 shadow-sm hover:bg-brand-50"><GraduationCap className="h-4 w-4" /> Explore scholarships</Link><Link href="/messages" className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-white/30 bg-white/10 px-4 text-sm font-semibold text-white hover:bg-white/20"><MessageSquare className="h-4 w-4" /> Contact support</Link></div></div>
-    </section>
+    <header className="space-y-1">
+      <h1>Welcome, {user.name.split(" ")[0]}</h1>
+      <p className="text-ink-muted">Track your applications, documents and messages.</p>
+    </header>
+    <Card>
+      <CardHeader><CardTitle>Next step</CardTitle></CardHeader>
+      <CardContent className="flex flex-wrap items-center justify-between gap-4">
+        <div className="min-w-0">
+          <p className="font-semibold">{nextAction.label}</p>
+          <p className="mt-1 text-sm text-ink-muted">{nextAction.detail}</p>
+        </div>
+        <Link href={nextAction.href} className="portal-primary">{nextAction.label}<ArrowRight aria-hidden className="h-4 w-4" /></Link>
+      </CardContent>
+    </Card>
+    {current && <Card>
+      <CardHeader><CardTitle>Latest application</CardTitle></CardHeader>
+      <CardContent className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0"><p className="font-semibold">{current.program.name}</p><Badge tone="brand">{humanize(current.stage)}</Badge></div>
+        <Link href={`/my-applications#application-${encodeURIComponent(current.id)}`} className="portal-secondary">Track application</Link>
+      </CardContent>
+    </Card>}
 
     <section aria-label="Student overview" className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
       <Link href="/my-applications" className="min-w-0"><Card className="h-full transition hover:border-brand-300 hover:shadow-md"><CardContent className="flex min-h-32 flex-col justify-between gap-2 p-3 sm:min-h-36 sm:gap-4 sm:p-5"><div className="flex items-start justify-between gap-2"><p className="min-h-8 min-w-0 text-sm font-medium leading-4 text-ink-muted">Applications</p><ClipboardList className="h-4 w-4 shrink-0 text-brand-600 sm:h-5 sm:w-5" /></div><div><p className="text-2xl font-bold leading-none tabular-nums sm:text-3xl">{applications.length}</p><p className="mt-1.5 text-xs leading-4 text-ink-muted sm:mt-2 sm:leading-5">View application progress</p></div></CardContent></Card></Link>
-      <Link href="/documents" className="min-w-0"><Card className="h-full transition hover:border-brand-300 hover:shadow-md"><CardContent className="flex min-h-32 flex-col justify-between gap-2 p-3 sm:min-h-36 sm:gap-4 sm:p-5"><div className="flex items-start justify-between gap-2"><p className="min-h-8 min-w-0 text-sm font-medium leading-4 text-ink-muted">Documents needing attention</p><FileCheck2 className="h-4 w-4 shrink-0 text-brand-600 sm:h-5 sm:w-5" /></div><div><p className="text-2xl font-bold leading-none tabular-nums sm:text-3xl">{pendingDocs}</p><p className="mt-1.5 text-xs leading-4 text-ink-muted sm:mt-2 sm:leading-5">{totalDocs} total documents</p></div></CardContent></Card></Link>
+      <Link href="/documents" className="min-w-0"><Card className="h-full transition hover:border-brand-300 hover:shadow-md"><CardContent className="flex min-h-32 flex-col justify-between gap-2 p-3 sm:min-h-36 sm:gap-4 sm:p-5"><div className="flex items-start justify-between gap-2"><p className="min-h-8 min-w-0 text-sm font-medium leading-4 text-ink-muted">Documents awaiting review</p><FileCheck2 className="h-4 w-4 shrink-0 text-brand-600 sm:h-5 sm:w-5" /></div><div><p className="text-2xl font-bold leading-none tabular-nums sm:text-3xl">{pendingDocs}</p><p className="mt-1.5 text-xs leading-4 text-ink-muted sm:mt-2 sm:leading-5">{totalDocs} total documents</p></div></CardContent></Card></Link>
       <Link href="/messages" className="min-w-0"><Card className="h-full transition hover:border-brand-300 hover:shadow-md"><CardContent className="flex min-h-32 flex-col justify-between gap-2 p-3 sm:min-h-36 sm:gap-4 sm:p-5"><div className="flex items-start justify-between gap-2"><p className="min-h-8 min-w-0 text-sm font-medium leading-4 text-ink-muted">Unread messages</p><MessageSquare className="h-4 w-4 shrink-0 text-brand-600 sm:h-5 sm:w-5" /></div><div><p className="text-2xl font-bold leading-none tabular-nums sm:text-3xl">{unreadMessages}</p><p className="mt-1.5 text-xs leading-4 text-ink-muted sm:mt-2 sm:leading-5">Updates from your support team</p></div></CardContent></Card></Link>
       <Link href="/short-courses" className="min-w-0"><Card className="h-full transition hover:border-brand-300 hover:shadow-md"><CardContent className="flex min-h-32 flex-col justify-between gap-2 p-3 sm:min-h-36 sm:gap-4 sm:p-5"><div className="flex items-start justify-between gap-2"><p className="min-h-8 min-w-0 text-sm font-medium leading-4 text-ink-muted">My short courses</p><GraduationCap className="h-4 w-4 shrink-0 text-brand-600 sm:h-5 sm:w-5" /></div><div><p className="text-2xl font-bold leading-none tabular-nums sm:text-3xl">{courseEnrollments.length}</p><p className="mt-1.5 text-xs leading-4 text-ink-muted sm:mt-2 sm:leading-5">Active learning</p></div></CardContent></Card></Link>
     </section>

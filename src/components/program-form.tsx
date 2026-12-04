@@ -24,6 +24,8 @@ type Props = {
     location?: string;
     tuitionFee?: string;
     applicationFee?: string;
+    visaApplicationFee?: string;
+    otherCharges?: string;
     intakeDates?: string[];
     requiredDocuments?: string[];
     minGpa?: number | null;
@@ -54,6 +56,8 @@ export function ProgramForm({ universities, initial, startOpen = false, standalo
     location: initial?.location ?? "",
     tuitionFee: initial?.tuitionFee ?? "",
     applicationFee: initial?.applicationFee ?? "",
+    visaApplicationFee: initial?.visaApplicationFee ?? "",
+    otherCharges: initial?.otherCharges ?? "",
     intakeDates: initial?.intakeDates?.join(", ") ?? "",
     requiredDocuments: initial?.requiredDocuments?.join(", ") ?? "",
     minGpa: initial?.minGpa != null ? String(initial.minGpa) : "",
@@ -74,7 +78,7 @@ export function ProgramForm({ universities, initial, startOpen = false, standalo
         const amount = Number(value);
         return value && Number.isFinite(amount) ? convertAmount(amount, feeCurrency, currency).toFixed(2) : value;
       };
-      return { ...previous, tuitionFee: convertField(previous.tuitionFee), applicationFee: convertField(previous.applicationFee) };
+      return { ...previous, tuitionFee: convertField(previous.tuitionFee), applicationFee: convertField(previous.applicationFee), visaApplicationFee: convertField(previous.visaApplicationFee), otherCharges: convertField(previous.otherCharges) };
     });
     setFeeCurrency(currency);
   }, [currency, feeCurrency]);
@@ -132,6 +136,8 @@ export function ProgramForm({ universities, initial, startOpen = false, standalo
         ...form,
         tuitionFee: num,
         applicationFee: form.applicationFee ? convertAmount(parseFloat(form.applicationFee), feeCurrency, "MYR") : null,
+        visaApplicationFee: form.visaApplicationFee ? convertAmount(Number(form.visaApplicationFee), feeCurrency, "MYR") : null,
+        otherCharges: form.otherCharges ? convertAmount(Number(form.otherCharges), feeCurrency, "MYR") : null,
         minGpa: form.minGpa ? parseFloat(form.minGpa) : null,
         commissionRate: parseFloat(form.commissionRate || "0"),
         offerTurnaroundDays: form.offerTurnaroundDays ? parseInt(form.offerTurnaroundDays) : null,
@@ -211,6 +217,7 @@ export function ProgramForm({ universities, initial, startOpen = false, standalo
               value={form.universityId}
               onChange={(v) => set("universityId", v)}
               placeholder="Search universities…"
+              ariaLabel="University"
               id={fieldId("university")}
               required
             />
@@ -258,6 +265,8 @@ export function ProgramForm({ universities, initial, startOpen = false, standalo
           <Label htmlFor={fieldId("application-fee")}>Application fee ({feeCurrency})</Label>
           <Input id={fieldId("application-fee")} type="number" min="0" step="0.01" value={form.applicationFee} onChange={(e) => set("applicationFee", e.target.value)} />
         </div>
+        <div><Label htmlFor={fieldId("visa-application-fee")}>Visa application fee</Label><Input id={fieldId("visa-application-fee")} type="number" min="0" step="0.01" value={form.visaApplicationFee} onChange={(e) => set("visaApplicationFee", e.target.value)} /></div>
+        <div><Label htmlFor={fieldId("other-charges")}>Other charges</Label><Input id={fieldId("other-charges")} type="number" min="0" step="0.01" value={form.otherCharges} onChange={(e) => set("otherCharges", e.target.value)} /></div>
         <div>
           <Label htmlFor={fieldId("commission-rate")}>Commission rate (%)</Label>
           <Input id={fieldId("commission-rate")} type="number" min="0" max="100" step="0.01" value={form.commissionRate} onChange={(e) => set("commissionRate", e.target.value)} />

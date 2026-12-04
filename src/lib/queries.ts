@@ -13,6 +13,8 @@ export type ProgramCard = {
   location: string | null;
   tuitionFee: number;
   applicationFee: number | null;
+  visaApplicationFee: number | null;
+  otherCharges: number | null;
   visaRequired: boolean;
   commissionRate: number;
   tags: string[];
@@ -45,6 +47,8 @@ export function serializeProgram(p: ProgramWithUniversity): ProgramCard {
     location: p.location,
     tuitionFee: toNum(p.tuitionFee),
     applicationFee: p.applicationFee != null ? toNum(p.applicationFee) : null,
+    visaApplicationFee: p.visaApplicationFee != null ? toNum(p.visaApplicationFee) : null,
+    otherCharges: p.otherCharges != null ? toNum(p.otherCharges) : null,
     visaRequired: p.visaRequired,
     commissionRate: toNum(p.commissionRate),
     tags: p.tags ?? [],

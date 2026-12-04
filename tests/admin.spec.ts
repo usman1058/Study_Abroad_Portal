@@ -1,16 +1,16 @@
 import { test, expect } from "@playwright/test";
 
 const ADMIN_PAGES: [string, RegExp][] = [
-  ["/home", /Good to see you/],
+  ["/home", /Admissions overview/],
   ["/users", /^Users$/],
   ["/programs", /^Programs$/],
   ["/short-courses", /^Short courses$/],
-  ["/search", /^Search$/],
+  ["/search", /^Advanced search$/],
   ["/application", /^Applications$/],
   ["/partner-commissions", /^Partner Commissions$/],
   ["/transaction", /^Transactions$/],
   ["/documents", /^Documents$/],
-  ["/reports", /^Reports$/],
+  ["/reports", /^Reports & analytics$/],
   ["/visitor-form", /^Visitor leads$/],
   ["/messages", /^Messages$/],
   ["/payments", /^Payments$/],
@@ -54,7 +54,7 @@ test.describe("Admin dashboard (SUPER_ADMIN)", () => {
 
   test("program form offers PhD as a study level", async ({ page }) => {
     await page.goto("/programs");
-    await page.getByRole("button", { name: "Add a new program" }).click();
+    await page.goto("/programs/new");
     const phd = page.getByLabel("Level").locator('option[value="phd"]');
     await expect(phd).toHaveCount(1);
     await expect(phd).toHaveText("PhD");
@@ -89,7 +89,7 @@ test.describe("Admin dashboard (SUPER_ADMIN)", () => {
     );
     expect(application?.programId).toBeTruthy();
 
-    const deletion = await page.request.delete(`/api/scholarships/${application.programId}`);
+    const deletion = await page.request.delete(`/api/programs/${application.programId}`);
     expect(deletion.status()).toBe(409);
     const deletionBody = await deletion.json();
     expect(deletionBody.success).toBe(false);
@@ -121,7 +121,7 @@ test.describe("Admin dashboard (SUPER_ADMIN)", () => {
   });
 
   test("admin cannot open student pages", async ({ page }) => {
-    for (const route of ["/my-applications", "/apply", "/my-shortlist"]) {
+    for (const route of ["/my-applications", "/apply"]) {
       await page.goto(route);
       await expect(page).toHaveURL(/\/home\/?$/);
       await expect(page.getByRole("complementary", { name: "Main navigation" })).toBeVisible();
@@ -152,6 +152,28 @@ test.describe("Admin dashboard (SUPER_ADMIN)", () => {
   test("main dashboard renders the application trend graph", async ({ page }) => {
     await page.goto("/home");
     await expect(page.getByRole("img", { name: "Applications over the last six months" })).toBeVisible();
-    await expect(page.getByRole("complementary", { name: "Dashboard carousel" })).toBeVisible();
   });
+});
+
+test("business keywords match the program subject and program fees appear separately", async ({ page, request }) => {
+  const catalog = await request.get("/api/programs/picker");
+  expect(catalog.status()).toBe(200);
+  const universityId = (await catalog.json()).data.programs[0].universityId as string;
+  const created = await request.post("/api/programs", {
+    data: { universityId, name: "QA Management and Finance", level: "undergrad", field: "Business administration", tuitionFee: 12000, visaApplicationFee: 975, otherCharges: 450 },
+  });
+  expect(created.status(), await created.text()).toBe(201);
+  const { id } = (await created.json()).data;
+  try {
+    await page.goto("/programs?q=business&perPage=6&sort=tuition");
+    await expect(page.getByRole("checkbox", { name: "Select QA Management and Finance" })).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: "Select Bachelor of Computer Science" })).toHaveCount(0);
+    await page.goto("/programs/" + id);
+    await expect(page.getByText("Visa application fee", { exact: true })).toBeVisible();
+    await expect(page.getByText("Other charges", { exact: true })).toBeVisible();
+    const response = await request.get("/api/public/programs?q=business");
+    expect((await response.json()).programs).toEqual(expect.arrayContaining([expect.objectContaining({ id, visaApplicationFee: "975", otherCharges: "450" })]));
+  } finally {
+    await request.delete("/api/programs/" + id);
+  }
 });

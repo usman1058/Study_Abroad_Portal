@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { currentUser } from "@/lib/session";
 import { getShortCourse } from "@/lib/queries";
+import { ShortCourseWorkspaceNav } from "@/components/short-course-workspace-nav";
 import { ShortCourseForm } from "@/components/short-course-form";
 
 export const metadata = { title: "Edit short course" };
@@ -15,6 +16,7 @@ export default async function EditShortCoursePage({ params }: { params: Promise<
   if (!course) notFound();
   return <div className="mx-auto max-w-4xl space-y-5">
     <nav aria-label="Breadcrumb" className="text-sm text-ink-muted"><Link href="/short-courses" className="hover:text-brand-700 hover:underline">Short courses</Link><span aria-hidden="true"> / </span><Link href={`/short-courses/${course.id}`} className="hover:text-brand-700 hover:underline">{course.title}</Link><span aria-hidden="true"> / Edit</span></nav>
+    <ShortCourseWorkspaceNav courseId={id} active="edit" isAdmin />
     <ShortCourseForm standalone initial={{
       id: course.id, title: course.title, provider: course.provider, category: course.category,
       duration: course.duration, startDates: course.startDates, fee: String(course.fee),

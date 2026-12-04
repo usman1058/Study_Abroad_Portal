@@ -11,6 +11,8 @@ type CompareItem = {
   university: string;
   tuition: number;
   applicationFee: number | null;
+  visaApplicationFee?: number | null;
+  otherCharges?: number | null;
   durationMonths: number | null;
   intakeDates: string[];
   minGpa: number | null;
@@ -146,6 +148,8 @@ export function CompareCourses({ items }: { items: CompareItem[] }) {
                     <th scope="row" className="p-2 text-left font-normal text-ink-muted">Application fee</th>
                     {chosen.map((c) => <td key={c.id} className="p-2">{c.applicationFee != null ? <FeeDisplay amount={c.applicationFee} /> : "—"}</td>)}
                   </tr>
+                  <tr><th scope="row" className="p-2 text-left font-normal text-ink-muted">Visa application fee</th>{chosen.map((course) => <td key={course.id} className="p-2">{course.visaApplicationFee == null ? "—" : <FeeDisplay amount={course.visaApplicationFee} />}</td>)}</tr>
+                  <tr><th scope="row" className="p-2 text-left font-normal text-ink-muted">Other charges</th>{chosen.map((course) => <td key={course.id} className="p-2">{course.otherCharges == null ? "—" : <FeeDisplay amount={course.otherCharges} />}</td>)}</tr>
                   <tr>
                     <th scope="row" className="p-2 text-left font-normal text-ink-muted">Duration</th>
                     {chosen.map((c) => <td key={c.id} className="p-2">{c.durationMonths ? `${c.durationMonths} months` : "—"}</td>)}

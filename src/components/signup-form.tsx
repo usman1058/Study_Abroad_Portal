@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { PasswordInput } from "@/components/password-input";
 import { PasswordChecklist, isStrongPassword } from "@/components/password-checklist";
 import { Spinner } from "@/components/ui/spinner";
+import { studentEntryPath, studentLoginPath } from "@/lib/student-entry";
 
 export function SignupForm({ initialProgramId }: { initialProgramId?: string }) {
   const router = useRouter();
@@ -71,13 +72,10 @@ export function SignupForm({ initialProgramId }: { initialProgramId?: string }) 
         email: form.email,
         password: form.password,
         redirect: false,
-      });
-      if (login?.error) {
-        router.push("/student/login");
-        return;
-      }
-      const session = await getSession();
-      router.push(session?.user?.role === "STUDENT" ? (initialProgramId ? `/apply?programId=${encodeURIComponent(initialProgramId)}` : "/student-home") : "/home");
+      }).catch(() => null);
+      const session = login?.ok ? await getSession().catch(() => null) : null;
+      const role = session?.user?.role;
+      router.push(role === "STUDENT" ? studentEntryPath(initialProgramId) : role ? "/home" : studentLoginPath(initialProgramId));
       router.refresh();
     } catch {
       setError("Network error. Please try again.");
@@ -87,7 +85,7 @@ export function SignupForm({ initialProgramId }: { initialProgramId?: string }) 
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4" noValidate>
+    <form method="post" onSubmit={onSubmit} className="space-y-4" noValidate>
       <div aria-live="assertive">
         {error && (
           <div id="signup-error" role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-200">

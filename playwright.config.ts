@@ -4,6 +4,7 @@ import { config } from "dotenv";
 // Playwright runs outside Next's environment loader. Keep test credentials and
 // the app server on the same configured values.
 config({ path: ".env" });
+process.env.PLAYWRIGHT_FIXTURE_RUN ??= Date.now().toString(36);
 
 const PORT = Number(process.env.PORT ?? 3100);
 const baseURL = process.env.BASE_URL ?? `http://127.0.0.1:${PORT}`;
@@ -48,7 +49,7 @@ export default defineConfig({
     },
     {
       name: "admin",
-      testMatch: /(admin|chrome|journey|short-course-studio)\.spec\.ts/,
+      testMatch: /(admin|chrome|journey|short-course-studio|blog-workspace)\.spec\.ts/,
       dependencies: ["setup"],
       use: {
         ...devices["Desktop Chrome"],
@@ -57,15 +58,21 @@ export default defineConfig({
     },
     {
       name: "agency",
-      testMatch: /agency-flows\.spec\.ts/,
+      testMatch: /(agency-flows|staff-shortlist)\.spec\.ts/,
       dependencies: ["setup"],
       use: {
         ...devices["Desktop Chrome"],
         storageState: ".auth/agency.json",
       },
     },
+    ...(["manager", "counselor"] as const).map((role) => ({
+      name: role,
+      testMatch: /staff-shortlist\.spec\.ts/,
+      dependencies: ["setup"],
+      use: { ...devices["Desktop Chrome"], storageState: `.auth/${role}.json` },
+    })),
   ],
-  webServer: {
+  webServer: process.env.PLAYWRIGHT_EXTERNAL_SERVER === "1" ? undefined : {
     command: `pnpm exec next start --port ${PORT}`,
     url: baseURL,
     reuseExistingServer: !process.env.CI,

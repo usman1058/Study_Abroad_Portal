@@ -45,7 +45,7 @@ export default async function ProfilePage() {
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-7">
-      <header className="rounded-2xl border border-line bg-gradient-to-br from-white via-white to-blue-50/70 p-6 shadow-sm dark:border-navy-700 dark:from-navy-900 dark:via-navy-900 dark:to-indigo-950/40 sm:p-8">
+      <header className="rounded-xl border border-line p-6 dark:border-navy-700 sm:p-8 bg-white dark:bg-navy-900">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-700 dark:text-blue-300">Account workspace</p>
         <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Profile</h1>
         <p className="mt-2 text-sm text-ink-muted sm:text-base">

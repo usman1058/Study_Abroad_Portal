@@ -13,7 +13,7 @@ export default async function NewScholarshipPage() {
   if (!user) redirect("/");
   if (user.role !== "SUPER_ADMIN") redirect("/scholarships");
   const [universities, programs] = await Promise.all([
-    prisma.university.findMany({ orderBy: [{ country: "asc" }, { name: "asc" }], select: { id: true, name: true, country: true } }),
+    prisma.university.findMany({ where: { isActive: true }, orderBy: [{ country: "asc" }, { name: "asc" }], select: { id: true, name: true, country: true } }),
     prisma.program.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, level: true, field: true, universityId: true, university: { select: { name: true } } } }),
   ]);
   const programOptions = programs.map((program) => ({ id: program.id, name: program.name, level: program.level, field: program.field, universityId: program.universityId, universityName: program.university.name }));

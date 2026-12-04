@@ -69,11 +69,11 @@ export function Sidebar({
   sections,
   role,
   userName,
-  mobileOpen = false,
+  mobile = false,
   onClose,
   collapsed = false,
   onToggleCollapsed,
-}: { sections: Section[]; role: Role; userName: string; mobileOpen?: boolean; onClose?: () => void; collapsed?: boolean; onToggleCollapsed?: () => void }) {
+}: { sections: Section[]; role: Role; userName: string; mobile?: boolean; onClose?: () => void; collapsed?: boolean; onToggleCollapsed?: () => void }) {
   const pathname = usePathname();
   const { t } = useLang();
   const [whatsappNumber, setWhatsappNumber] = useState("");
@@ -97,19 +97,38 @@ export function Sidebar({
     };
   }, []);
 
-  const isPartner = role !== "STUDENT";
+
+  const groups = (role === "STUDENT" ? [
+    { label: "", keys: ["home", "my-applications", "documents", "messages"] },
+    { label: "Explore", keys: ["programs", "scholarships", "short-courses", "my-shortlist"] },
+    { label: "Account", keys: ["apply", "profile", "settings"] },
+  ] : [
+    { label: "", keys: ["home"] },
+    { label: "Cases", keys: ["application", "documents", "messages", "visitor-form"] },
+    { label: "Catalog", keys: ["programs", "universities", "scholarships", "short-courses", "search", "my-shortlist"] },
+    { label: "Finance", keys: ["payments", "transaction", "partner-commissions", "reports"] },
+    { label: "Administration", keys: ["users", "blog", "advertisements", "profile", "settings"] },
+  ]).map(({ label, keys }) => ({
+    label,
+    items: keys.flatMap((key) => sections.filter((section) => section.key === key)),
+  })).filter(({ items }) => items.length > 0);
 
   return (
     <>
-      {mobileOpen && <button type="button" className="fixed inset-0 z-40 bg-navy-950/50 lg:hidden" onClick={onClose} aria-label="Close navigation" />}
-      <aside aria-label="Main navigation" className={cn("fixed inset-y-0 left-0 z-50 flex w-60 -translate-x-full flex-col border-r border-line bg-gradient-to-b from-white via-[#f8f9ff] to-[#eaf0ff] transition-[transform,width] duration-200 dark:border-navy-800 dark:from-[#111429] dark:via-[#171c3b] dark:to-[#202a54] lg:z-40 lg:translate-x-0", collapsed ? "lg:w-16" : "lg:w-60", mobileOpen && "translate-x-0")}>
-      <div className="relative flex h-[5.25rem] items-center border-b border-line dark:border-navy-800"><Link href={role === "STUDENT" ? "/student-home" : "/home"} onClick={onClose} aria-label={`${t("CheckMyUni")} ${isPartner ? "partner" : "student"} workspace home`} className={cn("flex h-full flex-1 items-center gap-3 px-4 transition hover:bg-brand-50/80 dark:hover:bg-white/5", collapsed && "lg:justify-center lg:px-0")}>
+      <aside aria-label="Main navigation" className={cn(
+        "flex flex-col border-r border-line bg-white dark:border-navy-800 dark:bg-navy-900",
+        mobile ? "h-full" : "fixed inset-y-0 left-0 z-40 hidden lg:flex",
+        !mobile && (collapsed ? "lg:w-16" : "lg:w-60")
+      )}>
+      <div className="relative flex h-16 shrink-0 items-center border-b border-line dark:border-navy-800"><Link href={role === "STUDENT" ? "/student-home" : "/home"} onClick={onClose} aria-label="CheckMyUni workspace home" className={cn("flex h-full flex-1 items-center px-4 hover:bg-canvas-subtle dark:hover:bg-navy-800", collapsed && "lg:justify-center lg:px-0")}>
         <Image src="/checkmyuni-full-logo.png" alt="" aria-hidden="true" width={76} height={57} priority unoptimized className={cn("h-auto w-[4.75rem] shrink-0", collapsed && "lg:w-12")} />
-        {isPartner && <span className={cn("min-w-0", collapsed && "lg:hidden")}><span className="block truncate text-[11px] font-medium text-ink-muted dark:text-navy-200">Partner workspace</span></span>}
       </Link>{onToggleCollapsed && <button type="button" onClick={onToggleCollapsed} className="absolute -right-3 top-5 hidden h-6 w-6 items-center justify-center rounded-full border border-line-strong bg-white text-navy-700 shadow-sm hover:bg-brand-50 hover:text-brand-800 dark:border-navy-600 dark:bg-navy-800 dark:text-navy-200 dark:hover:bg-navy-700 dark:hover:text-white lg:flex" aria-label={collapsed ? "Expand navigation" : "Collapse navigation"}>{collapsed ? <PanelLeftOpen className="h-3.5 w-3.5" /> : <PanelLeftClose className="h-3.5 w-3.5" />}</button>}</div>
 
-      <nav className="flex-1 space-y-0.5 overflow-y-auto p-2">
-        {sections.map((section) => {
+      <nav aria-label="Workspace sections" className="min-h-0 flex-1 space-y-4 overflow-y-auto p-2">
+        {groups.map(({ label, items }) => (
+          <div key={label || "home"} className="space-y-0.5">
+            {label && <h2 className={cn("px-3 pb-1 pt-1 text-xs font-semibold text-ink-muted", collapsed && "lg:sr-only")}>{t(label)}</h2>}
+            {items.map((section) => {
           const Icon = ICONS[section.icon] ?? FileText;
           const active = pathname === section.href || pathname.startsWith(`${section.href}/`);
           return (
@@ -123,7 +142,7 @@ export function Sidebar({
                 "flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition",
                 collapsed && "lg:justify-center lg:px-2",
                 active
-                  ? "bg-gradient-to-r from-[#5b3aab] to-[#354dc3] text-white shadow-sm shadow-blue-950/15"
+                  ? "bg-brand-100 font-semibold text-brand-800 dark:bg-brand-900 dark:text-brand-100"
                   : "text-navy-700 hover:bg-brand-50 hover:text-brand-900 dark:text-navy-200 dark:hover:bg-white/10 dark:hover:text-white"
               )}
             >
@@ -131,7 +150,9 @@ export function Sidebar({
               <span className={cn("truncate", collapsed && "lg:hidden")}>{t(section.label)}</span>
             </Link>
           );
-        })}
+            })}
+          </div>
+        ))}
       </nav>
 
       <div className={cn("border-t border-line p-3 dark:border-navy-800", collapsed && "lg:px-2")}>
@@ -147,11 +168,11 @@ export function Sidebar({
             <span className={cn(collapsed && "lg:hidden")}>{t("WhatsApp quick launch")}</span>
           </a>
         )}
-        <div className={cn("flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#17213e] to-[#314783] px-3 py-2.5 text-white shadow-sm dark:from-[#29214f] dark:to-[#263f80]", collapsed && "lg:justify-center lg:px-2")}>
-          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-[#8b6ce0] to-[#3d69d8] text-xs font-bold text-white ring-1 ring-white/30">
+        <div className={cn("flex items-center gap-2 rounded-xl bg-canvas-subtle px-3 py-2.5 text-ink dark:bg-navy-800 dark:text-white", collapsed && "lg:justify-center lg:px-2")}>
+          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-700 text-xs font-bold text-white">
             {userName?.[0]?.toUpperCase() ?? "?"}
           </span>
-          <span className={cn("truncate text-xs font-medium text-white/95", collapsed && "lg:hidden")}>
+          <span className={cn("truncate text-xs font-medium", collapsed && "lg:hidden")}>
             {userName} · {t(ROLE_LABELS[role])}
           </span>
         </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, ExternalLink, Megaphone, Pause, Pencil, Play } from "lucide-react";
+import { ChevronLeft, ChevronRight, ExternalLink, Megaphone, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { AdvertisementManager, adImageSrc, type DashboardAd } from "@/components/advertisement-manager";
@@ -22,9 +22,6 @@ export function DashboardAdRail({
   const [allItems, setAllItems] = useState(ads);
   const [index, setIndex] = useState(0);
   const [manageOpen, setManageOpen] = useState(false);
-  // WCAG 2.2.2: auto-rotating content must be stoppable.
-  const [paused, setPaused] = useState(false);
-  const [hovering, setHovering] = useState(false);
   const now = Date.now();
   const items = allItems.filter(
     (item) =>
@@ -37,11 +34,6 @@ export function DashboardAdRail({
     setAllItems(ads);
     setIndex(0);
   }, [ads]);
-  useEffect(() => {
-    if (items.length < 2 || paused || hovering) return;
-    const timer = window.setInterval(() => setIndex((current) => (current + 1) % items.length), 6500);
-    return () => window.clearInterval(timer);
-  }, [items.length, paused, hovering]);
 
   const ad = items[index];
   const move = (direction: number) => setIndex((current) => (current + direction + items.length) % items.length);
@@ -50,16 +42,14 @@ export function DashboardAdRail({
   return (
     <aside
       id={id}
-      onMouseEnter={() => setHovering(true)}
-      onMouseLeave={() => setHovering(false)}
       className="h-fit overflow-hidden rounded-2xl border border-line bg-white shadow-sm dark:border-navy-700 dark:bg-navy-900"
-      aria-label="Dashboard carousel"
+      aria-label="Announcements"
     >
       {!imageOnly && (
         <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3 dark:border-navy-700">
           <div className="min-w-0">
             <div className="flex items-center gap-2 text-sm font-semibold">
-              <Megaphone className="h-4 w-4 text-brand-600" /> {variant === "hero" ? "Featured updates" : "Dashboard carousel"}
+              <Megaphone className="h-4 w-4 text-brand-600" /> {variant === "hero" ? "Featured updates" : "Announcements"}
             </div>
             {variant === "hero" && <p className="mt-0.5 text-xs text-ink-muted">News, offers, and important deadlines</p>}
           </div>
@@ -100,7 +90,7 @@ export function DashboardAdRail({
           {!imageOnly && (
             <div className="space-y-2 p-3 sm:space-y-3 sm:p-4">
               <div>
-                <p className="text-sm font-semibold">{ad.title}</p>
+                <p aria-live="polite" className="text-sm font-semibold">{ad.title}</p>
                 {ad.body && <p className="mt-1 text-xs leading-5 text-ink-muted">{ad.body}</p>}
               </div>
               {ad.linkUrl && (
@@ -135,15 +125,6 @@ export function DashboardAdRail({
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setPaused((value) => !value)}
-                  aria-label={paused ? "Play announcements" : "Pause announcements"}
-                  aria-pressed={paused}
-                  className="absolute bottom-3 right-3 rounded-full bg-navy-950/55 p-2 text-white transition hover:bg-navy-950/80"
-                >
-                  {paused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
-                </button>
               </>
             ) : (
               <div className="flex items-center justify-between border-t border-line px-3 py-2 dark:border-navy-700">
@@ -159,15 +140,6 @@ export function DashboardAdRail({
                   <span className="text-[11px] text-ink-muted">
                     {index + 1} of {items.length}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => setPaused((value) => !value)}
-                    aria-label={paused ? "Play announcements" : "Pause announcements"}
-                    aria-pressed={paused}
-                    className="rounded-md p-1.5 text-ink-muted hover:bg-canvas-subtle dark:hover:bg-navy-800"
-                  >
-                    {paused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
-                  </button>
                 </div>
                 <button
                   type="button"

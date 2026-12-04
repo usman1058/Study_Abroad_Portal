@@ -42,7 +42,7 @@ export function WhatsAppContactButton() {
   const iconButton = "grid h-11 w-11 place-items-center rounded-full text-white shadow-lg shadow-black/20 transition hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-4 sm:h-12 sm:w-12";
 
   return (
-    <nav aria-label="Quick contact" className="fixed bottom-4 right-4 z-50 flex flex-col items-center gap-2 sm:bottom-6 sm:right-6">
+    <nav aria-label="Quick contact" className="fixed bottom-6 right-6 z-30 hidden flex-col items-center gap-2 lg:flex">
       <a href={CONTACT_URL} aria-label="Contact CheckMyUni" title="Contact CheckMyUni" className={`${iconButton} bg-brand-700 hover:bg-brand-800 focus-visible:ring-brand-500/40`}>
         <MessageCircle aria-hidden="true" className="h-5 w-5 sm:h-6 sm:w-6" />
       </a>

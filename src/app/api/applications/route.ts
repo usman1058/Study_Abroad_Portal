@@ -5,6 +5,7 @@ import { ok, fail, requireUser, serverError } from "@/lib/api";
 import { canAccessStudent, studentScopeWhere } from "@/lib/permissions";
 import { logAudit, createNotification } from "@/lib/audit";
 import { parsePaginationParams, buildPaginatedQuery, paginateResults } from "@/lib/pagination";
+import { hasValidPassportExpiry, parsePassportExpiry, PASSPORT_EXPIRY_MESSAGE } from "@/lib/passport-expiry";
 import { idField } from "@/lib/validation";
 import { sendStaffApplicationSubmittedEmail } from "@/lib/mail";
 import { getStudentSupportRecipients } from "@/lib/student-notifications";
@@ -13,6 +14,7 @@ const createSchema = z.object({
   programId: idField(),
   studentId: z.string().max(64).optional(),
   submit: z.boolean().optional(),
+  passportExpiry: z.string().optional(),
 });
 
 export async function POST(req: NextRequest) {
@@ -25,7 +27,7 @@ export async function POST(req: NextRequest) {
     if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Invalid input", 422);
 
     const { programId } = parsed.data;
-    const program = await prisma.program.findUnique({ where: { id: programId }, include: { university: { select: { name: true } } } });
+    const program = await prisma.program.findFirst({ where: { id: programId, university: { isActive: true } }, include: { university: { select: { name: true } } } });
     if (!program) return fail("Program not found", 404);
 
     let studentId: string;
@@ -39,11 +41,18 @@ export async function POST(req: NextRequest) {
       if (!(await canAccessStudent(user, student))) return fail("You do not have access to this student", 403);
     }
 
+    const passport = parsed.data.passportExpiry;
+    const studentProfile = await prisma.user.findUnique({ where: { id: studentId }, select: { passportExpiry: true } });
+    const expiry = passport ? parsePassportExpiry(passport) : studentProfile?.passportExpiry;
+    if ((passport || parsed.data.submit) && !hasValidPassportExpiry(expiry)) return fail(PASSPORT_EXPIRY_MESSAGE, 422);
+
     // Don't create duplicate applications for the same program.
     const existing = await prisma.application.findFirst({ where: { studentId, programId } });
     if (existing) return fail("An application for this program already exists", 409);
 
-    const application = await prisma.application.create({
+    const application = await prisma.$transaction(async (transaction) => {
+      if (passport && expiry) await transaction.user.update({ where: { id: studentId }, data: { passportExpiry: expiry } });
+      return transaction.application.create({
       data: {
         studentId,
         programId,
@@ -51,6 +60,7 @@ export async function POST(req: NextRequest) {
         ...(parsed.data.submit ? { submittedAt: new Date() } : {}),
       },
       select: { id: true },
+      });
     });
 
     // The wizard uploads documents before the application exists. Attach the

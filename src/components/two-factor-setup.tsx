@@ -115,7 +115,7 @@ export function TwoFactorSetup({ alreadyEnabled, enrollmentAllowed }: { alreadyE
       </div>
       <label htmlFor="setup-key" className="mt-5 block text-sm font-medium">Setup key</label><Input id="setup-key" readOnly value={setup.secret} className="mt-1 font-mono" onFocus={(event) => event.currentTarget.select()} />
       <details className="mt-3 text-sm"><summary className="cursor-pointer">Show provisioning URI</summary><code className="mt-2 block break-all rounded bg-muted p-3">{setup.otpauthUri}</code></details>
-      <form onSubmit={confirm} className="mt-5 space-y-3"><label htmlFor="mfa-code" className="block text-sm font-medium">Authenticator code</label><Input id="mfa-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="[0-9]{6}" required value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="123456" /><Button type="submit" disabled={busy || code.length !== 6}>{busy ? "Verifying…" : "Verify and enable"}</Button></form>
+      <form method="post" onSubmit={confirm} className="mt-5 space-y-3"><label htmlFor="mfa-code" className="block text-sm font-medium">Authenticator code</label><Input id="mfa-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="[0-9]{6}" required value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="123456" /><Button type="submit" disabled={busy || code.length !== 6}>{busy ? "Verifying…" : "Verify and enable"}</Button></form>
     </>}
     {error && <p role="alert" className="mt-4 text-sm text-destructive">{error}</p>}
     {reauthenticationRequired && <Button className="mt-3" disabled={busy} onClick={restartSignIn}>Sign out and sign in again</Button>}

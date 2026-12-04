@@ -27,7 +27,7 @@ export const SECTIONS: Section[] = [
   { key: "documents", label: "Documents", href: "/documents", icon: "shield", roles: ["SUPER_ADMIN", "MANAGER", "COUNSELOR", "AGENCY", "STUDENT"] },
   { key: "reports", label: "Reports", href: "/reports", icon: "chart", roles: ["SUPER_ADMIN", "MANAGER"] },
   { key: "visitor-form", label: "Visitor Form", href: "/visitor-form", icon: "form", roles: ["SUPER_ADMIN", "MANAGER"] },
-  { key: "my-shortlist", label: "My Shortlist", href: "/my-shortlist", icon: "star", roles: ["STUDENT"] },
+  { key: "my-shortlist", label: "Shortlists", href: "/my-shortlist", icon: "star", roles: ["STUDENT", "AGENCY", "COUNSELOR", "MANAGER", "SUPER_ADMIN"] },
   { key: "messages", label: "Messages", href: "/messages", icon: "message", roles: ["SUPER_ADMIN", "MANAGER", "COUNSELOR", "AGENCY", "STUDENT"] },
   { key: "payments", label: "Payments", href: "/payments", icon: "credit", roles: ["SUPER_ADMIN", "MANAGER", "COUNSELOR", "AGENCY"] },
   { key: "profile", label: "Profile", href: "/profile", icon: "user", roles: ["SUPER_ADMIN", "MANAGER", "COUNSELOR", "AGENCY", "STUDENT"] },
@@ -36,7 +36,8 @@ export const SECTIONS: Section[] = [
 
 export function sectionsForRole(role: Role): Section[] {
   return SECTIONS.filter((section) => section.roles.includes(role)).map((section) =>
-    role === "STUDENT" && section.key === "home" ? { ...section, href: "/student-home" } : section,
+    role === "STUDENT" && section.key === "home" ? { ...section, href: "/student-home" } :
+    role === "STUDENT" && section.key === "my-shortlist" ? { ...section, label: "My Shortlist" } : section,
   );
 }
 

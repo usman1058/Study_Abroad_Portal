@@ -39,6 +39,11 @@ function stageLabel(stage: ApplicationStage): string {
   return APPLICATION_STAGES.find((item) => item.value === stage)?.label ?? humanize(stage);
 }
 
+function recordedStage(value: unknown) {
+  if (!value || typeof value !== "object" || !("stage" in value)) return undefined;
+  return APPLICATION_STAGES.find((stage) => stage.value === value.stage);
+}
+
 export default async function ApplicationDetailPage({ params }: PageProps) {
   const { id } = await params;
   const user = await currentUser();
@@ -57,7 +62,22 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
   // must not be able to probe which applications exist.
   if (!application || !(await canAccessStudent(user, application.student))) notFound();
 
-  const canViewDocuments = await canAccessStudentDocuments(user, application.student);
+  const [canViewDocuments, auditEvents] = await Promise.all([
+    canAccessStudentDocuments(user, application.student),
+    prisma.auditLog.findMany({
+      where: { entityType: "Application", entityId: id, action: { in: ["create", "update"] } },
+      select: { id: true, action: true, before: true, after: true, timestamp: true },
+      orderBy: { timestamp: "desc" },
+      take: 30,
+    }),
+  ]);
+  const timeline = auditEvents.flatMap((event) => {
+    const next = recordedStage(event.after);
+    if (event.action === "create") return [{ id: event.id, label: "Application created", date: event.timestamp }];
+    if (!next || recordedStage(event.before)?.value === next.value) return [];
+    return [{ id: event.id, label: `Moved to ${next.label}`, date: event.timestamp }];
+  }).slice(0, 8);
+  if (!timeline.length) timeline.push({ id, label: "Application created", date: application.createdAt });
   const visibleDocuments = canViewDocuments ? application.documents : [];
   const verifiedDocs = visibleDocuments.filter((d) => d.status === "VERIFIED").length;
   const hasPendingVerification = visibleDocuments.some((d) => d.status === "PENDING");
@@ -102,6 +122,18 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
                 visaRequired={application.program.visaRequired}
                 documentsReady={documentsReady}
               />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader><CardTitle>Application timeline</CardTitle></CardHeader>
+            <CardContent>
+              <ol className="space-y-4 border-l border-line pl-4 dark:border-navy-700">
+                {timeline.map((event) => <li key={event.id}>
+                  <p className="text-sm font-semibold">{event.label}</p>
+                  <time className="text-sm text-ink-muted tabular-nums" dateTime={event.date.toISOString()}>{formatDate(event.date)}</time>
+                </li>)}
+              </ol>
             </CardContent>
           </Card>
 

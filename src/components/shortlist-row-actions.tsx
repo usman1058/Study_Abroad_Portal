@@ -13,11 +13,13 @@ import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
  */
 export function ShortlistRowActions({
   programId,
+  studentId,
   label,
   index,
   count,
 }: {
   programId: string;
+  studentId?: string;
   label: string;
   index: number;
   count: number;
@@ -34,7 +36,7 @@ export function ShortlistRowActions({
       const res = await fetch("/api/shortlist", {
         method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+        body: JSON.stringify({ ...body, studentId }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {

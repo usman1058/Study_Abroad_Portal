@@ -1,54 +1,100 @@
 "use client";
 
-import Link from "next/link";
 import Image from "next/image";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
-import { ArrowUpRight, Menu } from "lucide-react";
-import { portalUrl } from "@/lib/portal";
+import { useEffect, useRef, type KeyboardEvent } from "react";
+import { ChevronDown, Menu } from "lucide-react";
 
-const navigation = [
-  { href: "/destinations", label: "Destinations" },
-  { href: "/applications", label: "Study programs" },
+type Destination = { country: string; slug: string; programCount: number };
+
+const primaryLinks = [
+  { href: "/applications", label: "Programs" },
   { href: "/scholarships", label: "Scholarships" },
-  { href: "/blog", label: "Blog" },
-  { href: "/about", label: "About" },
-  { href: "/contact", label: "Contact" },
+  { href: "/blog", label: "Guides" },
+];
+const helpLinks = [
+  { href: "/how-it-works", label: "How it works" },
+  { href: "/faq", label: "Frequently asked questions" },
+  { href: "/contact", label: "Contact an advisor" },
 ];
 
-export function SiteHeader() {
+function closeWithEscape(event: KeyboardEvent<HTMLElement>) {
+  if (event.key !== "Escape" || !(event.currentTarget instanceof HTMLDetailsElement) || !event.currentTarget.open) return;
+  event.preventDefault();
+  event.currentTarget.open = false;
+  event.currentTarget.querySelector("summary")?.focus();
+}
+
+export function SiteHeader({ destinations, signInHref }: { destinations: Destination[]; signInHref: string }) {
   const pathname = usePathname();
-  const menuRef = useRef<HTMLDetailsElement>(null);
+  const header = useRef<HTMLElement>(null);
+
   useEffect(() => {
-    if (menuRef.current) menuRef.current.open = false;
+    header.current?.querySelectorAll("details[open]").forEach((details) => details.removeAttribute("open"));
   }, [pathname]);
-  return <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 shadow-[0_8px_28px_rgba(25,48,95,0.06)] backdrop-blur-xl">
-    <div className="site-container flex h-20 items-center justify-between gap-4 sm:h-[5.5rem] lg:h-24">
-      <div className="flex min-w-0 items-center gap-6 xl:gap-9">
-        <Link href="/" aria-label="CheckMyUni home" className="group inline-flex shrink-0 items-center rounded-md focus-visible:outline-offset-4">
-          <Image src="/checkmyuni-full-logo.png" alt="" aria-hidden="true" width={128} height={95} priority unoptimized className="block h-auto w-24 shrink-0 sm:w-28 lg:w-32" />
+
+  useEffect(() => {
+    const closeOutside = (event: PointerEvent) => {
+      header.current?.querySelectorAll("details[open]").forEach((details) => {
+        if (!details.contains(event.target as Node)) details.removeAttribute("open");
+      });
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    return () => document.removeEventListener("pointerdown", closeOutside);
+  }, []);
+
+  const current = (href: string) => pathname === href || pathname.startsWith(href + "/");
+  const link = ({ href, label }: { href: string; label: string }) => (
+    <Link key={href} href={href} aria-current={current(href) ? "page" : undefined} className="site-nav-link">{label}</Link>
+  );
+
+  return (
+    <header ref={header} className="sticky top-0 z-40 border-b border-line bg-white">
+      <div className="site-container flex h-16 items-center justify-between gap-4">
+        <Link href="/" aria-label="CheckMyUni home" className="flex h-14 w-20 shrink-0 items-center rounded-lg">
+          <Image src="/checkmyuni-full-logo.png" alt="CheckMyUni" width={128} height={95} priority unoptimized className="h-full w-full object-contain" />
         </Link>
-        <nav aria-label="Main navigation" className="hidden items-center gap-3 xl:gap-5 lg:flex">
-          {navigation.map((item) => {
-            const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
-            return <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} className={`site-nav-link rounded-md px-1 ${active ? "is-active" : ""}`}>{item.label}</Link>;
-          })}
+        <nav aria-label="Main navigation" className="hidden items-center gap-1 lg:flex">
+          {link(primaryLinks[0])}
+          <details className="site-nav-menu group relative" onKeyDown={closeWithEscape}>
+            <summary className="site-nav-link cursor-pointer" data-active={current("/destinations") || undefined}>
+              Destinations <ChevronDown aria-hidden className="h-4 w-4 transition-transform group-open:rotate-180" />
+            </summary>
+            <div className="site-nav-menu-panel absolute left-0 top-full grid w-72 rounded-xl border border-line bg-white p-2 shadow-lg">
+              {link({ href: "/destinations", label: "All destinations" })}
+              {destinations.length > 0 && (
+                <ul aria-label="Destinations by country" className="max-h-64 overflow-y-auto border-t border-line">
+                  {destinations.map(({ slug, country, programCount }) => (
+                    <li key={slug}><Link href={`/destinations/${encodeURIComponent(slug)}`} aria-current={pathname === `/destinations/${encodeURIComponent(slug)}` ? "page" : undefined} className="site-nav-link flex justify-between">
+                      {country} <span className="text-sm text-muted">{programCount}</span>
+                    </Link></li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </details>
+          {primaryLinks.slice(1).map(link)}
+          <details className="site-nav-menu group relative" onKeyDown={closeWithEscape}>
+            <summary className="site-nav-link cursor-pointer" data-active={helpLinks.some(({ href }) => current(href)) || undefined}>
+              Help <ChevronDown aria-hidden className="h-4 w-4 transition-transform group-open:rotate-180" />
+            </summary>
+            <div className="site-nav-menu-panel absolute right-0 top-full grid w-64 rounded-xl border border-line bg-white p-2 shadow-lg">{helpLinks.map(link)}</div>
+          </details>
         </nav>
+        <div className="flex items-center gap-2">
+          <Link href={signInHref} className="btn-secondary hidden sm:inline-flex">Sign in</Link>
+          <details className="site-nav-menu relative lg:hidden" onKeyDown={closeWithEscape}>
+            <summary aria-label="Toggle navigation menu" className="site-nav-link cursor-pointer border border-line">
+              <Menu aria-hidden className="h-5 w-5" /> Menu
+            </summary>
+            <nav aria-label="Mobile navigation" className="site-nav-menu-panel absolute right-0 top-full grid max-h-[calc(100dvh-5rem)] w-[min(20rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-line bg-white p-2 shadow-lg">
+              {[primaryLinks[0], { href: "/destinations", label: "Destinations" }, ...primaryLinks.slice(1), ...helpLinks, { href: "/partners", label: "Partner access" }].map(link)}
+              <Link href={signInHref} className="btn-primary mt-2">Sign in</Link>
+            </nav>
+          </details>
+        </div>
       </div>
-      <div className="hidden items-center lg:flex">
-        <Link href={portalUrl("/")} aria-label="Open your CheckMyUni portal" className="btn-primary">My portal <ArrowUpRight aria-hidden="true" className="h-4 w-4" /></Link>
-      </div>
-      <details ref={menuRef} className="site-nav-menu relative lg:hidden">
-        <summary aria-label="Open navigation menu" className="flex h-12 w-12 cursor-pointer list-none items-center justify-center rounded-xl border border-slate-200 bg-white text-navy shadow-sm transition hover:border-blue/40 hover:bg-blue-soft focus-visible:outline-none [&::-webkit-details-marker]:hidden"><Menu aria-hidden="true" className="h-5 w-5" /></summary>
-        <nav aria-label="Mobile navigation" className="site-nav-menu-panel absolute right-0 top-14 flex w-72 flex-col gap-1 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl">
-          {navigation.map((item) => {
-            const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
-            return <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} className={`flex min-h-12 items-center rounded-xl px-3 text-[1.0625rem] font-bold transition hover:bg-blue-soft hover:text-blue ${active ? "bg-blue-soft text-blue" : "text-slate-700"}`}>{item.label}</Link>;
-          })}
-          <Link href={portalUrl("/")} className="btn-primary mt-2 min-h-12" aria-label="Open your CheckMyUni portal">My portal <ArrowUpRight aria-hidden="true" className="h-4 w-4" /></Link>
-          <Link href="/contact" className="btn-secondary mt-1 min-h-12">Talk to an advisor <ArrowUpRight className="h-4 w-4" /></Link>
-        </nav>
-      </details>
-    </div>
-  </header>;
+    </header>
+  );
 }

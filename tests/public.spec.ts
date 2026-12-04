@@ -5,24 +5,24 @@ test.describe("Public pages (no auth)", () => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1, name: "Welcome. Let’s get you to the right place." })).toBeVisible();
 
-    const studentCard = page.getByRole("link", { name: /I am a Student/ });
-    const partnerCard = page.getByRole("link", { name: /I am a Partner/ });
+    const studentCard = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Student", exact: true }) }).getByRole("link", { name: "Sign in" });
+    const partnerCard = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Institution / Partner" }) }).getByRole("link", { name: "Sign in" });
     await expect(studentCard).toBeVisible();
     await expect(partnerCard).toBeVisible();
   });
 
   test("student card navigates to student login", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("link", { name: /I am a Student/ }).click();
+    await page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Student", exact: true }) }).getByRole("link", { name: "Sign in" }).click();
     await expect(page).toHaveURL(/\/student\/login$/);
     await expect(page.getByRole("heading", { level: 1, name: "Student Login" })).toBeVisible();
   });
 
   test("partner card navigates to partner login", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("link", { name: /I am a Partner/ }).click();
+    await page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Institution / Partner" }) }).getByRole("link", { name: "Sign in" }).click();
     await expect(page).toHaveURL(/\/partner\/login$/);
-    await expect(page.getByRole("heading", { level: 1, name: "Partner Login" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "Partner Login" })).toBeVisible();
   });
 
   test("password recovery pages are reachable without an account", async ({ page }) => {
@@ -37,14 +37,16 @@ test.describe("Public pages (no auth)", () => {
     await expect(page.getByRole("link", { name: "Request a new link" })).toBeVisible();
 
     await page.goto("/reset-password?token=smoke-test-token");
-    await expect(page).toHaveURL(/\/reset-password\?token=/);
-    await expect(page.getByRole("textbox", { name: "New password", exact: true })).toBeVisible();
-    await expect(page.getByRole("textbox", { name: "Confirm new password", exact: true })).toBeVisible();
+    await expect(page).toHaveURL(/\/reset-password$/);
+    await expect(page.getByLabel("New password", { exact: true })).toBeVisible();
+    await expect(page.getByLabel("Confirm new password", { exact: true })).toBeVisible();
   });
 
   test("keyboard users can navigate the landing page and login controls with visible focus", async ({ page }) => {
     await page.goto("/");
-    const studentCard = page.getByRole("link", { name: /I am a Student/ });
+    const studentCard = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Student", exact: true }) }).getByRole("link", { name: "Sign in" });
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("link", { name: "Back to CheckMyUni home" })).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(studentCard).toBeFocused();
     expect(await studentCard.evaluate((element) => {
@@ -54,10 +56,10 @@ test.describe("Public pages (no auth)", () => {
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\/student\/login$/);
 
-    const backLink = page.getByRole("link", { name: "← Back" });
+    const backLink = page.locator(`main a[href="/"]`).first();
     const email = page.getByRole("textbox", { name: "Email" });
     const forgotPassword = page.getByRole("link", { name: "Forgot password?" });
-    const password = page.getByRole("textbox", { name: "Password" });
+    const password = page.getByLabel("Password", { exact: true });
     const showPassword = page.getByRole("button", { name: "Show password" });
 
     await page.keyboard.press("Tab");
@@ -87,8 +89,8 @@ test.describe("Public pages (no auth)", () => {
   ] as const) {
     test(`${path} renders with back link`, async ({ page }) => {
       await page.goto(path);
-      await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
-      await page.getByRole("link", { name: "← Back" }).click();
+      await expect(page.getByRole("heading", { level: path.startsWith("/partner") ? 2 : 1, name: heading })).toBeVisible();
+      await page.locator(`main a[href="/"]`).first().click();
       await expect(page).toHaveURL(/\/$/);
     });
   }
@@ -101,7 +103,7 @@ test.describe("Public pages (no auth)", () => {
   ]) {
     test(`${path} shows visible keyboard focus on the back link`, async ({ page }) => {
       await page.goto(path);
-      const backLink = page.getByRole("link", { name: "← Back" });
+      const backLink = page.locator(`main a[href="/"]`).first();
       await page.keyboard.press("Tab");
       await expect(backLink).toBeFocused();
       expect(await backLink.evaluate((element) => {
@@ -117,8 +119,8 @@ test.describe("Public pages (no auth)", () => {
   ] as const) {
     test(`${path} supports keyboard navigation into the form`, async ({ page, browserName }) => {
       await page.goto(path);
-      const backLink = page.getByRole("link", { name: "← Back" });
-      const firstControlLocator = page.getByRole("textbox", { name: firstControl, exact: true });
+      const backLink = page.locator(`main a[href="/"]`).first();
+      const firstControlLocator = page.getByLabel(firstControl, { exact: true });
       if (browserName === "webkit") {
         // Safari/WebKit's default keyboard preference skips links while tabbing.
         expect(await backLink.evaluate((element) => (element as HTMLAnchorElement).tabIndex)).toBe(0);
@@ -135,14 +137,14 @@ test.describe("Public pages (no auth)", () => {
   test("login form shows error on invalid credentials", async ({ page }) => {
     await page.goto("/student/login");
     await page.getByRole("textbox", { name: "Email" }).fill("wrong@studyabroad.test");
-    await page.getByRole("textbox", { name: "Password" }).fill("WrongPassword123");
+    await page.getByLabel("Password", { exact: true }).fill("WrongPassword123");
     await page.getByRole("button", { name: "Sign in" }).click();
     await expect(page.getByText("Invalid email or password.")).toBeVisible();
   });
 
   test("password visibility toggle works", async ({ page }) => {
     await page.goto("/student/login");
-    const password = page.getByRole("textbox", { name: "Password" });
+    const password = page.getByLabel("Password", { exact: true });
     await expect(password).toHaveAttribute("type", "password");
     await page.getByRole("button", { name: "Show password" }).click();
     await expect(password).toHaveAttribute("type", "text");
@@ -167,19 +169,45 @@ test.describe("Public pages (no auth)", () => {
     await page.getByLabel("Last name").fill(`Tester${unique}`);
     await page.getByLabel("Phone").fill("+60129999999");
     await page.getByLabel("Email").fill(`e2e-student-${unique}@studyabroad.test`);
-    await page.getByRole("textbox", { name: "Password", exact: true }).fill("Test@12345");
-    await page.getByRole("textbox", { name: "Confirm password" }).fill("Test@12345");
+    await page.getByLabel("Password", { exact: true }).fill("Test@12345");
+    await page.getByLabel("Confirm password", { exact: true }).fill("Test@12345");
     await page.getByRole("checkbox", { name: /agree to the terms/i }).check();
     await page.getByRole("button", { name: "Create account" }).click();
 
-    await page.waitForURL(/\/my-applications/, { timeout: 20_000 });
-    await expect(page.getByRole("heading", { level: 1, name: "My applications" })).toBeVisible();
+    await page.waitForURL(/\/student-home/, { timeout: 20_000 });
+    await expect(page.getByRole("heading", { name: "Next step" })).toBeVisible();
+  });
+
+  test("student signup retains the chosen program when automatic sign-in fails", async ({ page }) => {
+    const catalog = await page.request.get("/api/public/programs");
+    expect(catalog.status()).toBe(200);
+    const { programs } = await catalog.json() as { programs: { id: string }[] };
+    expect(programs.length).toBeGreaterThan(0);
+    const programId = programs[0].id;
+    await page.route(/\/api\/auth\/callback\/credentials(?:\?|$)/, (route) => route.fulfill({
+      status: 401,
+      json: { url: new URL("/api/auth/error?error=CredentialsSignin", route.request().url()).href },
+    }));
+    await page.goto(`/student/signup?programId=${encodeURIComponent(programId)}`);
+    await page.getByLabel("First name").fill("QA");
+    await page.getByLabel("Last name").fill("Applicant");
+    await page.getByLabel("Phone").fill("+60129999999");
+    await page.getByLabel("Email").fill(`handoff-${Date.now()}@studyabroad.test`);
+    await page.getByLabel("Password", { exact: true }).fill("Test@12345");
+    await page.getByLabel("Confirm password", { exact: true }).fill("Test@12345");
+    await page.getByRole("checkbox", { name: /agree to the terms/i }).check();
+    await page.getByRole("button", { name: "Create account" }).click();
+
+    await page.waitForURL("**/student/login?*");
+    expect(new URL(page.url()).searchParams.get("next")).toBe(`/apply?programId=${encodeURIComponent(programId)}`);
+    await expect(page.getByText(/Applying for/)).toBeVisible();
   });
 
   test("partner signup form renders all fields", async ({ page }) => {
     await page.goto("/partner/signup");
     for (const label of [
-      "Agency / company name",
+      "Institution / partner name",
+      "Business registration / licence number",
       "First name",
       "Last name",
       "Phone",
@@ -188,7 +216,7 @@ test.describe("Public pages (no auth)", () => {
     ]) {
       await expect(page.getByLabel(label)).toBeVisible();
     }
-    await expect(page.getByRole("textbox", { name: "Password", exact: true })).toBeVisible();
-    await expect(page.getByText(/review and approve/i)).toBeVisible();
+    await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Verification documents" })).toBeVisible();
   });
 });

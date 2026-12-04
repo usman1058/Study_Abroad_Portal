@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Download, ExternalLink } from "lucide-react";
 import { currentUser } from "@/lib/session";
+import { shortlistStudents } from "@/lib/shortlist-students";
 import { prisma } from "@/lib/db";
 import { CompareCourses } from "@/components/compare-courses";
 import { ShortlistRowActions } from "@/components/shortlist-row-actions";
@@ -20,23 +21,27 @@ const TAG_TONE: Record<string, "green" | "brand" | "amber" | "slate"> = {
   "Popular with Partners": "slate",
 };
 
-export default async function MyShortlistPage() {
+export default async function MyShortlistPage({ searchParams }: { searchParams: Promise<{ studentId?: string }> }) {
   const user = await currentUser();
   if (!user) redirect("/");
 
-  if (user.role !== "STUDENT") redirect("/home");
+  const isStudent = user.role === "STUDENT";
+  const students = await shortlistStudents(user);
+  const selectedStudent = (await searchParams).studentId;
+  const studentId = isStudent ? user.id : students.find(({ id }) => id === selectedStudent)?.id;
+  const startApplication = (programId: string) => isStudent ? "/apply?" + new URLSearchParams({ programId }) : "/application?" + new URLSearchParams({ studentId: studentId ?? "", programId });
 
   // Read-only: opening a page must not write to the database. Last-viewed
   // tracking is written by the explicit "share/export" actions instead.
-  const shortlist = await prisma.shortlist.findUnique({
-    where: { studentId: user.id },
+  const shortlist = studentId ? await prisma.shortlist.findUnique({
+    where: { studentId },
     include: {
       items: {
         orderBy: { position: "asc" },
         include: { program: { include: { university: true } } },
       },
     },
-  });
+  }) : null;
 
   const items = shortlist?.items ?? [];
   // Sharing the authenticated /my-shortlist URL only ever shows the recipient a
@@ -45,15 +50,15 @@ export default async function MyShortlistPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">My shortlist</h1>
+          <h1 className="text-2xl font-bold">{isStudent ? "My shortlist" : "Student shortlists"}</h1>
           <p className="text-sm text-ink-muted">
-            Courses you are considering, in the order you ranked them.
+            {isStudent ? "Compare your saved programs or start an application." : "Review saved programs and start applications for students you support."}
           </p>
         </div>
         {items.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
             <a
-              href={`/api/shortlist/${user.id}/pdf`}
+              href={`/api/shortlist/${studentId}/pdf`}
               target="_blank"
               rel="noreferrer"
               className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-brand-600 px-3 py-2 text-sm font-medium text-white hover:bg-brand-700"
@@ -65,15 +70,19 @@ export default async function MyShortlistPage() {
         )}
       </div>
 
+      {!isStudent && <form action="/my-shortlist" className="flex flex-wrap items-end gap-3 rounded-xl border border-line p-4">
+        <label className="grid min-w-0 gap-1 text-sm font-medium">Student<select name="studentId" defaultValue={studentId ?? ""} required className="min-h-11 max-w-full rounded-lg border border-line bg-white px-3 dark:bg-navy-900"><option value="">Choose a student</option>{students.map(({ id, label }) => <option value={id} key={id}>{label}</option>)}</select></label>
+        <button className="portal-primary" type="submit">View shortlist</button>
+      </form>}
       {items.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center">
-            <p className="text-sm font-medium">Your shortlist is empty.</p>
+            <p className="text-sm font-medium">{studentId ? "This shortlist is empty." : "Choose a student to view their shortlist."}</p>
             <p className="mx-auto mt-1 max-w-md text-sm text-ink-muted">
               Add courses from the catalogue and they will appear here, ready to compare and export.
             </p>
             <Link
-              href="/scholarships"
+              href="/programs"
               className="mt-4 inline-flex min-h-10 items-center rounded-lg bg-brand-600 px-4 text-sm font-medium text-white hover:bg-brand-700"
             >
               Browse the course catalogue
@@ -94,6 +103,8 @@ export default async function MyShortlistPage() {
                   university: it.program.university?.name ?? "Unknown",
                   tuition: Number(it.program.tuitionFee),
                   applicationFee: it.program.applicationFee != null ? Number(it.program.applicationFee) : null,
+                  visaApplicationFee: it.program.visaApplicationFee == null ? null : Number(it.program.visaApplicationFee),
+                  otherCharges: it.program.otherCharges == null ? null : Number(it.program.otherCharges),
                   durationMonths: it.program.courseDurationMonths,
                   intakeDates: it.program.intakeDates.map((d) => d.toISOString()),
                   minGpa: it.program.minGpa,
@@ -138,7 +149,9 @@ export default async function MyShortlistPage() {
                         >
                           <ExternalLink className="h-3 w-3" aria-hidden="true" /> View details
                         </Link>
+                        <Link href={startApplication(p.id)} className="portal-primary">Start application</Link>
                         <ShortlistRowActions
+                          studentId={isStudent ? undefined : studentId}
                           programId={p.id}
                           label={`${university} — ${p.name}`}
                           index={idx}
@@ -201,7 +214,9 @@ export default async function MyShortlistPage() {
                               >
                                 <ExternalLink className="h-3 w-3" aria-hidden="true" /> View details
                               </Link>
-                              <ShortlistRowActions
+                              <Link href={startApplication(p.id)} className="portal-primary">Start application</Link>
+                        <ShortlistRowActions
+                          studentId={isStudent ? undefined : studentId}
                                 programId={p.id}
                                 label={`${university} — ${p.name}`}
                                 index={idx}

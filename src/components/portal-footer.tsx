@@ -6,10 +6,10 @@ export function PortalFooter() {
       <div className="mx-auto flex max-w-7xl flex-col gap-3 text-xs text-ink-muted sm:flex-row sm:items-center sm:justify-between">
         <p>© {new Date().getFullYear()} CheckMyUni</p>
         <nav aria-label="Legal and support" className="flex flex-wrap gap-x-4 gap-y-2">
-          <a href="https://checkmyuni.com/terms" className="rounded-sm hover:text-navy-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:hover:text-white">Terms and conditions</a>
-          <a href="https://checkmyuni.com/privacy" className="rounded-sm hover:text-navy-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:hover:text-white">Privacy</a>
-          <a href="https://checkmyuni.com/cookies" className="rounded-sm hover:text-navy-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:hover:text-white">Cookies</a>
-          <a href="https://checkmyuni.com/contact" className="rounded-sm hover:text-navy-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:hover:text-white">Contact</a>
+          <a href="https://checkmyuni.com/terms" className="inline-flex min-h-8 items-center rounded-sm hover:text-navy-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:hover:text-white">Terms and conditions</a>
+          <a href="https://checkmyuni.com/privacy" className="inline-flex min-h-8 items-center rounded-sm hover:text-navy-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:hover:text-white">Privacy</a>
+          <a href="https://checkmyuni.com/cookies" className="inline-flex min-h-8 items-center rounded-sm hover:text-navy-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:hover:text-white">Cookies</a>
+          <a href="https://checkmyuni.com/contact" className="inline-flex min-h-8 items-center rounded-sm hover:text-navy-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:hover:text-white">Contact</a>
         </nav>
         <a
           href="https://unifexsolutions.com"

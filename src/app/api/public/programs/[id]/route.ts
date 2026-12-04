@@ -12,7 +12,7 @@ export async function GET(_req: Request, { params }: Params) {
       where: { OR: [{ id }, { slug: id }], university: { isActive: true } },
       select: {
         id: true, slug: true, name: true, level: true, field: true, location: true,
-        tuitionFee: true, applicationFee: true, intakeDates: true, requiredDocuments: true,
+        tuitionFee: true, applicationFee: true, visaApplicationFee: true, otherCharges: true, intakeDates: true, requiredDocuments: true,
         minGpa: true, visaRequired: true, tags: true, whyHighlights: true,
         offerTurnaroundDays: true, collegeRank: true, eligibilityCriteria: true,
         courseDurationMonths: true, universityLogoUrl: true,

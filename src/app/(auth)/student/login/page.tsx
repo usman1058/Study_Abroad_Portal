@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { AuthShell } from "@/components/auth-shell";
 import { LoginForm } from "@/components/login-form";
+import { programSelection } from "@/lib/student-entry";
+import { ApplicationEntryContext } from "@/components/application-entry-context";
 
 export const metadata = { title: "Student Login" };
 
@@ -11,7 +13,8 @@ export default async function StudentLoginPage({ searchParams }: { searchParams:
   const next = typeof params.next === "string" ? params.next : undefined;
   let selectedProgramId: string | undefined;
   if (next?.startsWith("/apply?")) {
-    selectedProgramId = new URLSearchParams(next.slice(next.indexOf("?") + 1)).get("programId") ?? undefined;
+    const selections = new URLSearchParams(next.slice(next.indexOf("?") + 1)).getAll("programId");
+    selectedProgramId = programSelection(selections.length === 1 ? selections[0] : undefined);
   }
   const signupHref = selectedProgramId ? `/student/signup?programId=${encodeURIComponent(selectedProgramId)}` : "/student/signup";
   const notice = params.reset ? "Your password was updated. Sign in with the new one." : undefined;
@@ -29,6 +32,7 @@ export default async function StudentLoginPage({ searchParams }: { searchParams:
         </>
       }
     >
+      <ApplicationEntryContext programId={selectedProgramId} />
       <LoginForm nextPath={next ?? "/student-home"} notice={notice} />
     </AuthShell>
   );

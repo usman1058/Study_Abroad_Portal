@@ -36,7 +36,7 @@ export const PARTNER_ROLES: Role[] = ["SUPER_ADMIN", "MANAGER", "COUNSELOR", "AG
  * doctoral level and is kept lowercase in the database like every other value;
  * the label spells it the way universities do.
  */
-export const PROGRAM_LEVELS = ["undergrad", "postgrad", "phd", "diploma", "foundation", "english", "other"] as const;
+export const PROGRAM_LEVELS = ["undergrad", "postgrad", "phd", "mbbs", "diploma", "foundation", "english", "other"] as const;
 
 export type ProgramLevel = (typeof PROGRAM_LEVELS)[number];
 
@@ -44,6 +44,7 @@ const PROGRAM_LEVEL_LABELS: Record<string, string> = {
   undergrad: "Undergrad",
   postgrad: "Postgrad",
   phd: "PhD",
+  mbbs: "MBBS",
   diploma: "Diploma",
   foundation: "Foundation",
   english: "English",

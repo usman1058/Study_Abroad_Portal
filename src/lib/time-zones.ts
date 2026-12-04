@@ -88,3 +88,9 @@ export function formatInTimeZone(value: Date | string, timeZone: string): string
     return date.toLocaleString();
   }
 }
+
+export function toDatetimeLocal(value: string, timeZone: string): string {
+  const { year, month, day, hour, minute } = zonedParts(new Date(value), timeZone);
+  const pad = (part: number) => String(part).padStart(2, "0");
+  return `${year}-${pad(month)}-${pad(day)}T${pad(hour)}:${pad(minute)}`;
+}

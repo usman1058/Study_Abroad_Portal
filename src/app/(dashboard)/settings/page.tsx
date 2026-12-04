@@ -3,6 +3,7 @@ import { currentUser } from "@/lib/session";
 import { prisma } from "@/lib/db";
 import { ChangePasswordForm } from "@/components/change-password-form";
 import { CurrencySwitcher } from "@/components/currency";
+import { ThemePreferenceSelect } from "@/components/providers";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { humanize } from "@/lib/utils";
 import { PortalSettingsForm, blankPortalSettings } from "@/components/portal-settings-form";
@@ -39,7 +40,7 @@ export default async function SettingsPage() {
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-7">
-      <header className="rounded-2xl border border-line bg-gradient-to-br from-white via-white to-indigo-50/70 p-6 shadow-sm dark:border-navy-700 dark:from-navy-900 dark:via-navy-900 dark:to-blue-950/40 sm:p-8">
+      <header className="rounded-xl border border-line p-6 dark:border-navy-700 sm:p-8 bg-white dark:bg-navy-900">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-700 dark:text-blue-300">Workspace controls</p>
         <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Settings</h1>
         <p className="mt-2 text-sm text-ink-muted sm:text-base">Manage preferences, security, and the settings available to your role.</p>
@@ -52,6 +53,7 @@ export default async function SettingsPage() {
           <p className="mt-1 text-sm text-ink-muted">Choose how fees and payment amounts appear across the portal.</p>
         </CardHeader>
         <CardContent className="space-y-5 p-6 sm:p-7">
+          <ThemePreferenceSelect />
           <div>
             <p className="mb-2 text-sm font-semibold">Preferred currency</p>
             <CurrencySwitcher defaultCurrency={me?.preferredCurrency ?? "MYR"} />

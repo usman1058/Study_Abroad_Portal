@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { fail, ok, requireUser, serverError } from "@/lib/api";
 import { logAudit } from "@/lib/audit";
@@ -42,6 +43,23 @@ export async function GET(_req: Request, { params }: Params) {
     });
   } catch (error) {
     if (error instanceof StorageError) return fail(error.message, error.status);
+    return serverError(error);
+  }
+}
+
+export async function PATCH(req: Request, { params }: Params) {
+  try {
+    const { id, materialId } = await params;
+    const { error, user } = await requireUser();
+    if (error) return error;
+    if (user.role !== "SUPER_ADMIN") return fail("Only the portal owner can publish course materials", 403);
+    const parsed = z.object({ published: z.boolean() }).safeParse(await req.json().catch(() => null));
+    if (!parsed.success) return fail("Choose a material visibility.", 422);
+    const { count } = await prisma.shortCourseMaterial.updateMany({ where: { id: materialId, shortCourseId: id }, data: parsed.data });
+    if (!count) return fail("Material not found", 404);
+    await logAudit({ actorId: user.id, action: "update", entityType: "ShortCourseMaterial", entityId: materialId, after: parsed.data });
+    return ok({ id: materialId, ...parsed.data });
+  } catch (error) {
     return serverError(error);
   }
 }

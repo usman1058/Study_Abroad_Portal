@@ -2,11 +2,11 @@ import { test, expect } from "@playwright/test";
 import { expectLanding } from "./helpers";
 
 const STUDENT_PAGES: [string, string][] = [
-  ["/my-applications", "My Applications"],
+  ["/my-applications", "My applications"],
   ["/apply", "Start an application"],
   ["/programs", "Programs"],
-  ["/short-courses", "Short Courses"],
-  ["/my-shortlist", "My Shortlist"],
+  ["/short-courses", "Short courses"],
+  ["/my-shortlist", "My shortlist"],
   ["/messages", "Messages"],
   ["/payments", "Payments"],
   ["/profile", "Profile"],
@@ -30,7 +30,7 @@ test.describe("Student dashboard", () => {
     await expect(nav.getByRole("link", { name: "My Shortlist" })).toBeVisible();
     await expect(nav.getByRole("link", { name: "Programs" })).toBeVisible();
 
-    await expect(nav.getByRole("link", { name: "Home" })).toHaveCount(0);
+    await expect(nav.getByRole("link", { name: "Home", exact: true })).toHaveAttribute("href", "/student-home");
     await expect(nav.getByRole("link", { name: "Users" })).toHaveCount(0);
     await expect(nav.getByRole("link", { name: "Reports" })).toHaveCount(0);
     // Payments was removed from the student portal; the page is still reachable
@@ -42,14 +42,11 @@ test.describe("Student dashboard", () => {
     await page.goto("/my-applications");
     await expect(page.getByText("Bachelor of Computer Science").last()).toBeVisible();
     await expect(page.getByText("Total applications")).toBeVisible();
-    await expect(page.getByRole("heading", { name: "My course list" })).toBeVisible();
+    await page.goto("/student-home");
+    await expect(page.getByText("My course list", { exact: true })).toBeVisible();
     await expect(page.getByText("IELTS Preparation (6-week intensive)").first()).toBeVisible();
-    const carousel = page.getByRole("complementary", { name: "Dashboard carousel" });
-    await expect(carousel).toBeVisible();
-    const nextAnnouncement = carousel.getByRole("button", { name: "Next announcement" });
-    if (await nextAnnouncement.isVisible().catch(() => false)) await nextAnnouncement.click();
-    await expect(page.getByRole("img", { name: "Monthly application activity chart" })).toBeVisible();
-    await expect(page.getByRole("img", { name: "Application stages distribution chart" })).toBeVisible();
+    await expect(page.getByRole("img", { name: "Bar chart showing new applications by month" })).toBeVisible();
+    await expect(page.getByText("Application progress", { exact: true })).toBeVisible();
   });
 
   test("desktop sidebar can collapse and expand", async ({ page }) => {
@@ -82,11 +79,11 @@ test.describe("Student dashboard", () => {
 
   test("student cannot open partner pages", async ({ page }) => {
     // Blocked pages bounce to "/", and the landing page forwards
-    // authenticated students to their own home (/my-applications).
+    // Authenticated students return to their workspace home.
     for (const route of ["/home", "/users", "/application", "/transaction", "/reports"]) {
       await page.goto(route);
-      await expect(page).toHaveURL(/\/my-applications\/?$/);
-      await expect(page.getByRole("heading", { level: 1, name: "My applications" })).toBeVisible();
+      await expect(page).toHaveURL(/\/student-home\/?$/);
+      await expect(page.getByRole("heading", { level: 1, name: "Welcome, Sam" })).toBeVisible();
     }
   });
 
@@ -95,6 +92,7 @@ test.describe("Student dashboard", () => {
       storageState: ".auth/student.json",
       baseURL,
     });
+    await context.route("https://portal.checkmyuni.com/", (route) => route.fulfill({ status: 307, headers: { Location: new URL("/", baseURL).href } }));
     const page = await context.newPage();
     await page.goto("/my-applications");
 
@@ -102,6 +100,7 @@ test.describe("Student dashboard", () => {
     await page.getByRole("button", { name: "Sign out" }).click();
 
     await expectLanding(page);
+    expect((await page.request.get("/api/notifications/unread-count")).status()).toBe(401);
     await context.close();
   });
 });

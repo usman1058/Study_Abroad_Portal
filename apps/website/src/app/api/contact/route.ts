@@ -1,10 +1,10 @@
 import { NextRequest } from "next/server";
+import { apiBase } from "@/lib/portal";
 
 export async function POST(request: NextRequest) {
-  const portalOrigin = process.env.PORTAL_API_BASE_URL || "http://localhost:3000";
   try {
     const payload = await request.json();
-    const response = await fetch(`${portalOrigin.replace(/\/$/, "")}/api/public/contact`, {
+    const response = await fetch(`${apiBase()}/api/public/contact`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),

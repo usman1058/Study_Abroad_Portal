@@ -32,7 +32,7 @@ export async function GET(_req: NextRequest) {
 
     const [scholarships, programs, shortCourses] = await Promise.all([
       prisma.scholarship.findMany({ where: { isActive: true }, orderBy: { updatedAt: "desc" }, take: 8, select: { id: true, name: true, providerName: true, description: true, subject: true, studyLevels: true, eligibleCountries: true, deadline: true } }),
-      prisma.program.findMany({ orderBy: { createdAt: "desc" }, take: 8, select: { id: true, name: true, level: true, field: true, location: true, university: { select: { name: true, country: true } } } }),
+      prisma.program.findMany({ where: { university: { isActive: true } }, orderBy: { createdAt: "desc" }, take: 8, select: { id: true, name: true, level: true, field: true, location: true, university: { select: { name: true, country: true } } } }),
       prisma.shortCourse.findMany({ where: { status: { not: "archived" } }, orderBy: { createdAt: "desc" }, take: 8, select: { id: true, title: true, provider: true, category: true, duration: true, description: true } }),
     ]);
     const catalog = { scholarships, programs, shortCourses };

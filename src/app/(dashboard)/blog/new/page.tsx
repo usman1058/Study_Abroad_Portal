@@ -13,5 +13,5 @@ export default async function NewBlogPostPage() {
     prisma.program.findMany({ orderBy: [{ university: { name: "asc" } }, { name: "asc" }], select: { id: true, name: true, university: { select: { name: true } } }, take: 500 }),
     prisma.shortCourse.findMany({ where: { status: { not: "archived" } }, orderBy: { title: "asc" }, select: { id: true, title: true }, take: 300 }),
   ]);
-  return <BlogEditor options={{ scholarships, programs: programs.map(({ id, name, university }) => ({ id, name, universityName: university.name })), shortCourses }} />;
+  return <BlogEditor viewerId={user.id} options={{ scholarships, programs: programs.map(({ id, name, university }) => ({ id, name, universityName: university.name })), shortCourses }} />;
 }

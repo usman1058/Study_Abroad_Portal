@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
 import type { Role } from "@/generated/prisma/client";
+import { programSelection, studentEntryPath } from "@/lib/student-entry";
 
-const STUDENT_ONLY = ["/my-shortlist", "/my-applications", "/student-home", "/apply"];
+const STUDENT_ONLY = ["/my-applications", "/student-home", "/apply"];
 const PARTNER_ONLY = [
   "/home",
   "/advertisements",
@@ -81,6 +82,11 @@ export async function proxy(request: NextRequest) {
     if (authed) {
       if (role === "SUPER_ADMIN" && !token?.mfaVerified) {
         return redirectWithCsp(new URL("/two-factor/setup", request.url));
+      }
+      if (role === "STUDENT" && pathname === "/student/signup") {
+        const ids = request.nextUrl.searchParams.getAll("programId");
+        const programId = programSelection(ids.length === 1 ? ids[0] : undefined);
+        if (programId) return redirectWithCsp(new URL(studentEntryPath(programId), request.url));
       }
       return redirectWithCsp(
         new URL(role === "STUDENT" ? "/student-home" : "/home", request.url)

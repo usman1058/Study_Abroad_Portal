@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { requireUser, fail, serverError } from "@/lib/api";
+import { programPdfBrand } from "@/lib/program-pdf-brand";
 import { bulkProgramsPdfBuffer } from "@/lib/pdf";
 import { toNum, fullName } from "@/lib/utils";
 
@@ -21,10 +22,12 @@ export async function POST(req: NextRequest) {
 
     const uniqueIds = [...new Set(parsed.data.programIds)];
     const programs = await prisma.program.findMany({
-      where: { id: { in: uniqueIds } },
+      where: { id: { in: uniqueIds }, university: { isActive: true } },
       include: { university: true },
       orderBy: [{ university: { name: "asc" } }, { name: "asc" }],
     });
+
+    if (programs.length !== uniqueIds.length) return fail("One or more selected programs are unavailable", 404);
 
     const requester = await prisma.user.findUnique({
       where: { id: user.id },
@@ -32,6 +35,7 @@ export async function POST(req: NextRequest) {
     });
 
     const buffer = await bulkProgramsPdfBuffer({
+      agency: await programPdfBrand(user),
       studentName: fullName(requester),
       studentPhone: requester?.phone ?? "",
       studentEmail: requester?.email ?? user.email,
@@ -45,6 +49,9 @@ export async function POST(req: NextRequest) {
         field: p.field,
         tuitionFee: toNum(p.tuitionFee),
         tuitionCurrency: "MYR",
+        visaApplicationFee: p.visaApplicationFee == null ? null : Number(p.visaApplicationFee),
+        otherCharges: p.otherCharges == null ? null : Number(p.otherCharges),
+        applicationFee: p.applicationFee == null ? null : Number(p.applicationFee),
         courseLanguage: "English",
         durationMonths: p.courseDurationMonths,
       })),

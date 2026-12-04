@@ -5,20 +5,27 @@ import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { PASSPORT_EXPIRY_MESSAGE } from "@/lib/passport-expiry";
 import { Field, Label } from "@/components/ui/label";
+import { ShortlistedProgramSelect } from "@/components/shortlisted-program-select";
 import { ProgramPicker } from "@/components/program-picker";
 import { SearchableSelect } from "@/components/searchable-select";
+import { Dialog } from "@/components/ui/dialog";
 
 type Option = { id: string; label: string };
 
 type Feedback = { tone: "success" | "error"; text: string };
 
-export function ApplicationCreateForm({ students }: { students: Option[] }) {
+export function ApplicationCreateForm({ students, initialStudentId = "", initialProgram }: { students: Option[]; initialStudentId?: string; initialProgram?: Option }) {
   const router = useRouter();
+  const [open, setOpen] = useState(Boolean(initialStudentId && initialProgram));
   // Deliberately starts empty: pre-selecting the first student meant "Add
   // application" could silently file the wrong one.
-  const [studentId, setStudentId] = useState("");
-  const [programId, setProgramId] = useState("");
+  const [studentId, setStudentId] = useState(initialStudentId);
+  const [programId, setProgramId] = useState(initialProgram?.id ?? "");
+  const [programLabel, setProgramLabel] = useState(initialProgram?.label);
+  const [passportExpiry, setPassportExpiry] = useState("");
   const [submitNow, setSubmitNow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
@@ -36,7 +43,7 @@ export function ApplicationCreateForm({ students }: { students: Option[] }) {
       const response = await fetch("/api/applications", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ studentId, programId, submit: submitNow }),
+        body: JSON.stringify({ studentId, programId, submit: submitNow, passportExpiry: passportExpiry || undefined }),
       });
       const payload = await response.json();
       if (!response.ok) {
@@ -51,6 +58,7 @@ export function ApplicationCreateForm({ students }: { students: Option[] }) {
       setStudentId("");
       setProgramId("");
       setSubmitNow(false);
+      setPassportExpiry("");
       router.refresh();
     } catch {
       setFeedback({ tone: "error", text: "Network error. Please try again." });
@@ -60,6 +68,9 @@ export function ApplicationCreateForm({ students }: { students: Option[] }) {
   }
 
   return (
+    <>
+      <Button type="button" onClick={() => setOpen(true)}><Plus aria-hidden className="h-4 w-4" /> Create application</Button>
+      <Dialog open={open} onClose={() => setOpen(false)} title="Create an application" dismissible={!busy}>
     <form
       id="new-application"
       onSubmit={createApplication}
@@ -91,7 +102,7 @@ export function ApplicationCreateForm({ students }: { students: Option[] }) {
                 ariaLabel="Student"
                 options={students}
                 value={studentId}
-                onChange={setStudentId}
+                onChange={(id) => { setStudentId(id); setProgramId(""); setPassportExpiry(""); }}
                 placeholder="Search students…"
                 allLabel="Choose a student"
               />
@@ -100,12 +111,15 @@ export function ApplicationCreateForm({ students }: { students: Option[] }) {
               <span className="mb-1.5 block text-sm font-medium text-navy-900 dark:text-slate-300">Program</span>
               <ProgramPicker
                 value={programId}
-                onChange={setProgramId}
+                selectedLabel={programLabel}
+                onChange={(id) => { setProgramId(id); setProgramLabel(undefined); }}
                 emptyLabel="Search and select a program…"
               />
             </div>
           </div>
 
+          <ShortlistedProgramSelect studentId={studentId} value={programId} onChange={(id, label) => { setProgramId(id); setProgramLabel(label); }} />
+          {submitNow && <Field label="Passport expiry date" hint={PASSPORT_EXPIRY_MESSAGE}><Input type="date" value={passportExpiry} onChange={(e) => setPassportExpiry(e.target.value)} /></Field>}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Field label="Submit now" hint="Leave unticked to keep the application as a draft.">
               <input
@@ -137,5 +151,7 @@ export function ApplicationCreateForm({ students }: { students: Option[] }) {
         </p>
       )}
     </form>
+      </Dialog>
+    </>
   );
 }

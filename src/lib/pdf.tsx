@@ -1,5 +1,6 @@
 import {
   Document,
+  Image,
   Page,
   Text,
   View,
@@ -8,6 +9,8 @@ import {
 } from "@react-pdf/renderer";
 
 import { programLevelLabel } from "@/lib/constants";
+
+export type PdfAgencyBrand = { name: string; phone?: string; registration?: string; logo?: string };
 
 export type PdfProgramItem = {
   name: string;
@@ -18,6 +21,8 @@ export type PdfProgramItem = {
   tuitionFee: number;
   tuitionCurrency: string;
   applicationFee: number | null;
+  visaApplicationFee?: number | null;
+  otherCharges?: number | null;
   intakeDates: string[];
   visaRequired: boolean;
   courseDurationMonths: number | null;
@@ -27,12 +32,14 @@ export type PdfProgramItem = {
 };
 
 export type PdfShortlist = {
+  agency?: PdfAgencyBrand;
   studentName: string;
   generatedAt: string;
   items: PdfProgramItem[];
 };
 
 export type PdfProgramDetail = PdfProgramItem & {
+  agency?: PdfAgencyBrand;
   requiredDocuments: string[];
   whyHighlights: string[];
   minGpa: number | null;
@@ -80,6 +87,15 @@ const styles = StyleSheet.create({
   footer: { position: "absolute", bottom: 24, left: 36, right: 36, fontSize: 7, color: "#94a3b8", textAlign: "center" },
 });
 
+function ProgramBrand({ agency }: { agency?: PdfAgencyBrand }) {
+  return <View style={{ maxWidth: 330 }}>
+    {agency?.logo && <Image src={agency.logo} style={{ width: 72, height: 38, objectFit: "contain", marginBottom: 4 }} />}
+    <Text style={styles.brand}>{agency?.name || PDF_BRAND}</Text>
+    {agency?.phone && <Text style={styles.sub}>Phone: {agency.phone}</Text>}
+    {agency?.registration && <Text style={styles.sub}>Registration: {agency.registration}</Text>}
+  </View>;
+}
+
 function ProgramRow({ item }: { item: PdfProgramItem }) {
   return (
     <View style={styles.row}>
@@ -95,6 +111,8 @@ function ProgramRow({ item }: { item: PdfProgramItem }) {
       <View style={styles.rightCol}>
         <Text style={styles.fee}>{formatMoney(item.tuitionFee, item.tuitionCurrency)}</Text>
         {item.applicationFee != null && <Text style={styles.sub}>App fee {formatMoney(item.applicationFee, item.tuitionCurrency)}</Text>}
+        {item.visaApplicationFee != null && <Text style={styles.sub}>Visa application {formatMoney(item.visaApplicationFee, item.tuitionCurrency)}</Text>}
+        {item.otherCharges != null && <Text style={styles.sub}>Other charges {formatMoney(item.otherCharges, item.tuitionCurrency)}</Text>}
         {item.intakeDates.length > 0 && <Text style={styles.sub}>Intake: {item.intakeDates.map((d) => d.slice(0, 7)).join(", ")}</Text>}
       </View>
     </View>
@@ -102,7 +120,7 @@ function ProgramRow({ item }: { item: PdfProgramItem }) {
 }
 
 function formatMoney(amount: number, currency: string): string {
-  return `${currency} ${amount.toLocaleString("en-MY", { maximumFractionDigits: 0 })}`;
+  return `${currency} ${amount.toLocaleString("en-MY", { maximumFractionDigits: 2 })}`;
 }
 
 export async function shortlistPdfBuffer(data: PdfShortlist): Promise<Buffer> {
@@ -110,7 +128,7 @@ export async function shortlistPdfBuffer(data: PdfShortlist): Promise<Buffer> {
     <Document>
       <Page size="A4" style={styles.page}>
         <View style={styles.header}>
-          <Text style={styles.brand}>{PDF_BRAND}</Text>
+          <ProgramBrand agency={data.agency} />
           <Text style={styles.meta}>
             Prepared for {data.studentName}
             {"\n"}
@@ -142,7 +160,7 @@ export async function programPdfBuffer(data: PdfProgramDetail): Promise<Buffer> 
     <Document>
       <Page size="A4" style={styles.page}>
         <View style={styles.header}>
-          <Text style={styles.brand}>{PDF_BRAND}</Text>
+          <ProgramBrand agency={data.agency} />
           <Text style={styles.meta}>Course factsheet · {data.generatedAt || data.universityName}</Text>
         </View>
 
@@ -157,6 +175,8 @@ export async function programPdfBuffer(data: PdfProgramDetail): Promise<Buffer> 
             ["Location", data.location ?? "—"],
             ["Tuition fee", formatMoney(data.tuitionFee, data.tuitionCurrency)],
             ["Application fee", data.applicationFee != null ? formatMoney(data.applicationFee, data.tuitionCurrency) : "—"],
+            ["Visa application fee", data.visaApplicationFee != null ? formatMoney(data.visaApplicationFee, data.tuitionCurrency) : "Not listed"],
+            ["Other charges", data.otherCharges != null ? formatMoney(data.otherCharges, data.tuitionCurrency) : "Not listed"],
             ["Duration", data.courseDurationMonths ? `${data.courseDurationMonths} months` : "—"],
             ["College ranking", data.collegeRank ?? "—"],
             ["Offer turnaround", data.offerTurnaroundDays ? `~${data.offerTurnaroundDays} days` : "—"],
@@ -238,6 +258,9 @@ export async function shortCoursePdfBuffer(data: PdfShortCourseDetail): Promise<
 }
 
 export type PdfBulkItem = {
+  applicationFee?: number | null;
+  visaApplicationFee?: number | null;
+  otherCharges?: number | null;
   universityName: string;
   universityCountry: string;
   name: string;
@@ -250,6 +273,7 @@ export type PdfBulkItem = {
 };
 
 export type PdfBulk = {
+  agency?: PdfAgencyBrand;
   studentName: string;
   studentPhone: string;
   studentEmail: string;
@@ -287,7 +311,7 @@ export async function bulkProgramsPdfBuffer(data: PdfBulk): Promise<Buffer> {
     <Document>
       <Page size="A4" style={bulkStyles.page}>
         <View style={styles.header}>
-          <Text style={styles.brand}>{PDF_BRAND}</Text>
+          <ProgramBrand agency={data.agency} />
           <Text style={styles.meta}>
             Generated {data.generatedAt}
             {"\n"}
@@ -310,7 +334,7 @@ export async function bulkProgramsPdfBuffer(data: PdfBulk): Promise<Buffer> {
         {data.items.map((it, i) => (
           <View key={i} style={bulkStyles.row} wrap={false}>
             {cell(nameW, `${it.name}\n${it.universityName}, ${it.universityCountry}\n${programLevelLabel(it.level)} · ${it.field}`)}
-            {cell(cols.fee, formatMoney(it.tuitionFee, it.tuitionCurrency))}
+            {cell(cols.fee, [formatMoney(it.tuitionFee, it.tuitionCurrency), ...([["App", it.applicationFee], ["Visa", it.visaApplicationFee], ["Other", it.otherCharges]] as const).flatMap(([label, amount]) => amount == null ? [] : [label + ": " + formatMoney(amount, it.tuitionCurrency)])].join("\n"))}
             {cell(cols.lang, it.courseLanguage)}
             {cell(cols.dur, it.durationMonths ? `${it.durationMonths} mo` : "—")}
             {cell(cols.cons, data.consultantName)}

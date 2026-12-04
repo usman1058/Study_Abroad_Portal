@@ -40,8 +40,11 @@ export default function PrivacyPage() {
       <p className="eyebrow">Your information</p>
       <h1 className="mt-3 font-display text-4xl font-extrabold text-navy sm:text-5xl">Privacy notice</h1>
       <p className="mt-5 max-w-3xl text-lg leading-8 text-slate-600">This notice explains what information is handled when you browse the CheckMyUni website, send an enquiry, or use the CheckMyUni portal.</p>
-      <div className="surface-card mt-10 space-y-8 p-6 sm:p-10">
-        {sections.map(({ title, body }) => <section key={title}><h2 className="font-display text-xl font-bold text-navy">{title}</h2><p className="prose-copy mt-2">{body}</p></section>)}
+      <nav aria-label="On this page" className="mt-6 border-y border-line py-4">
+        <ul className="grid gap-2 sm:grid-cols-2">{sections.map(({ title }, index) => <li key={title}><a className="text-blue underline underline-offset-4" href={`#policy-${index + 1}`}>{title}</a></li>)}</ul>
+      </nav>
+      <div className="surface-card mt-8 space-y-8 p-6 sm:p-10">
+        {sections.map(({ title, body }, index) => <section key={title} id={`policy-${index + 1}`}><h2 className="font-display text-xl font-bold text-navy">{title}</h2><p className="prose-copy mt-2">{body}</p></section>)}
       </div>
       <p className="mt-6 text-sm leading-6 text-slate-600">For questions or privacy requests, <Link href="/contact" className="font-semibold text-blue underline underline-offset-4">contact the team</Link> or email <a className="font-semibold text-blue underline underline-offset-4" href="mailto:info@checkmyuni.com">info@checkmyuni.com</a>.</p>
     </div>

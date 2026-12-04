@@ -20,7 +20,6 @@ export function ShortCourseEnrollmentSubmit({ courseId, paid }: { courseId: stri
         return;
       }
       router.push(`/short-courses/${encodeURIComponent(courseId)}/enroll/confirmation`);
-      router.refresh();
     } catch {
       setError("Network error. Check your connection and try again.");
     } finally {

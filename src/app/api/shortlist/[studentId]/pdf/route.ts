@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/api";
 import { canAccessStudent } from "@/lib/permissions";
+import { programPdfBrand } from "@/lib/program-pdf-brand";
 import { shortlistPdfBuffer } from "@/lib/pdf";
 import { toNum, fullName } from "@/lib/utils";
 
@@ -43,6 +44,8 @@ export async function GET(req: NextRequest, { params }: Params) {
       universityCountry: it.program.university?.country ?? "—",
       tuitionFee: toNum(it.program.tuitionFee),
       tuitionCurrency: "MYR",
+      visaApplicationFee: it.program.visaApplicationFee == null ? null : Number(it.program.visaApplicationFee),
+      otherCharges: it.program.otherCharges == null ? null : Number(it.program.otherCharges),
       applicationFee: it.program.applicationFee != null ? toNum(it.program.applicationFee) : null,
       intakeDates: it.program.intakeDates.map((d) => d.toISOString()),
       visaRequired: it.program.visaRequired,
@@ -53,6 +56,7 @@ export async function GET(req: NextRequest, { params }: Params) {
     }));
 
     const buffer = await shortlistPdfBuffer({
+      agency: await programPdfBrand(user),
       studentName: fullName(student),
       generatedAt: new Date().toLocaleDateString("en-MY", { dateStyle: "medium" }),
       items,

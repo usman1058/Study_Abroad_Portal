@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,7 @@ const ALLOWED = [
   "phone",
   "country",
   "passportNumber",
+  "passportExpiry",
   "birthday",
   "countryOfResidence",
   "nationality",
@@ -26,6 +28,7 @@ const ALLOWED = [
   "fatherName",
   "preferredCurrency",
   "companyName",
+  "companyLogo",
   "licenseNumber",
 ] as const;
 
@@ -244,6 +247,7 @@ export function ProfileForm({ role, initial }: { role: Role; initial: Record<str
                   autoComplete="off"
                 />
               </Field>
+              <Field label="Passport expiry date"><Input type="date" value={form.passportExpiry ?? ""} onChange={(event) => set("passportExpiry", event.target.value)} /></Field>
               <Field label="Nationality">
                 <Input
                   value={form.nationality ?? ""}
@@ -311,6 +315,20 @@ export function ProfileForm({ role, initial }: { role: Role; initial: Record<str
                 maxLength={60}
               />
             </Field>
+            {(role === "AGENCY" || role === "COUNSELOR") && <div className="space-y-2 sm:col-span-2">
+              <Field label="Company logo" hint="PNG or JPG up to 256 KB. Shown on program PDFs." error={errors.companyLogo}>
+              <Input type="file" accept="image/png,image/jpeg" onChange={(event) => {
+                const file = event.currentTarget.files?.[0];
+                if (!file) return;
+                if (file.size > 256 * 1024 || !["image/png", "image/jpeg"].includes(file.type)) { setErrors((previous) => ({ ...previous, companyLogo: "Choose a PNG or JPG logo up to 256 KB." })); return; }
+                const reader = new FileReader();
+                reader.onload = () => set("companyLogo", String(reader.result));
+                reader.onerror = () => setServerError("Could not read the logo.");
+                reader.readAsDataURL(file);
+              }} />
+              </Field>
+              {form.companyLogo && <div className="flex flex-wrap items-center gap-2"><Image src={form.companyLogo} alt="Company logo preview" width={112} height={64} unoptimized className="h-16 w-28 rounded-lg border border-line bg-white object-contain p-1" /><Button type="button" variant="ghost" onClick={() => set("companyLogo", "")}>Remove logo</Button></div>}
+            </div>}
           </div>
         </fieldset>
       )}

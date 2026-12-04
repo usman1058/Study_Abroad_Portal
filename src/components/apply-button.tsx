@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { PASSPORT_EXPIRY_MESSAGE } from "@/lib/passport-expiry";
 import { Button } from "@/components/ui/button";
 
 export function ApplyButton({
@@ -78,6 +79,7 @@ export function ApplyButton({
       {msg && msg.tone === "err" && (
         <span role="alert" className="text-xs font-medium text-red-700 dark:text-red-300">
           {msg.text}
+          {msg.text === PASSPORT_EXPIRY_MESSAGE && <Link href={"/apply?" + new URLSearchParams({ programId })} className="ml-1 underline underline-offset-2">Update passport expiry in the application</Link>}
         </span>
       )}
     </span>

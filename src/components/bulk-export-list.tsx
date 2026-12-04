@@ -25,6 +25,8 @@ export type BulkProgramDetail = {
   location: string | null;
   tuitionFee: number;
   applicationFee: number | null;
+  visaApplicationFee: number | null;
+  otherCharges: number | null;
   intakeDates: string[];
   requiredDocuments: string[];
   minGpa: number | null;
@@ -47,6 +49,7 @@ export type BulkProgram = {
   field: string;
   tuitionFee: number;
   nextIntake: string | null;
+  universityLabel?: string;
   detail?: BulkProgramDetail;
 };
 
@@ -72,6 +75,8 @@ type Props = {
   profileReady?: boolean;
   canManage?: boolean;
   canViewAnalytics?: boolean;
+  students?: { id: string; label: string }[];
+  flat?: boolean;
   universities?: { id: string; name: string; country: string }[];
 };
 
@@ -82,8 +87,12 @@ export function BulkExportList({
   canManage = false,
   canViewAnalytics = false,
   universities = [],
+  students = [],
+  flat = false,
 }: Props) {
   const [selected, setSelected] = useState<Set<string>>(() => new Set(selectionStore));
+  const [studentId, setStudentId] = useState("");
+  const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -114,6 +123,17 @@ export function BulkExportList({
       }
     }
     commit(next);
+  }
+
+  async function shortlistSelection() {
+    setBusy(true); setError(null); setNotice("");
+    try {
+      const response = await fetch("/api/shortlist", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ programIds: [...selected], studentId: studentId || undefined }) });
+      const result = await response.json();
+      if (!response.ok) { setError(result.error ?? "Could not save the shortlist."); return; }
+      setNotice(result.data?.added ? result.data.added + " programs added to the shortlist." : "These programs are already on the shortlist.");
+    } catch { setError("Could not reach the shortlist. Please try again."); }
+    finally { setBusy(false); }
   }
 
   async function exportPdf() {
@@ -163,13 +183,16 @@ export function BulkExportList({
         <p className="text-xs text-ink-muted">Choose the programs you want, then download one PDF with all of them.</p>
       </div>
 
+      <Link className="portal-secondary" href={studentId ? "/my-shortlist?studentId=" + encodeURIComponent(studentId) : "/my-shortlist"}>Open shortlist</Link>
       {selected.size > 0 && (
         <div className="sticky top-16 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-200 bg-white/95 px-4 py-3 shadow-sm backdrop-blur dark:border-brand-800 dark:bg-navy-900/95">
           <p role="status" className="text-sm font-medium">
             {selected.size} program{selected.size > 1 ? "s" : ""} selected
             <span className="ml-2 text-xs text-ink-muted">up to 50 programs per PDF</span>
           </p>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {viewer === "staff" && <select aria-label="Student for shortlist" value={studentId} onChange={(event) => { setStudentId(event.target.value); setNotice(""); }} className="max-w-full rounded-lg border border-line px-2 py-2 dark:bg-navy-900"><option value="">Choose a student to shortlist</option>{students.map((student) => <option key={student.id} value={student.id}>{student.label}</option>)}</select>}
+            <Button size="sm" variant="secondary" disabled={busy || (viewer === "staff" && !studentId)} onClick={() => void shortlistSelection()}>Add to shortlist</Button>
             <Button size="sm" variant="ghost" onClick={() => commit(new Set())} disabled={busy}>
               Clear
             </Button>
@@ -180,6 +203,7 @@ export function BulkExportList({
           </div>
         </div>
       )}
+      {notice && <p role="status" className="text-sm text-ink-muted">{notice}</p>}
       {error && (
         <p role="alert" className="text-sm font-medium text-red-700 dark:text-red-300">
           {error}
@@ -189,7 +213,7 @@ export function BulkExportList({
       {groups.map(({ universityId, universityName, city, country, programs, totalPrograms }) => (
         <Card key={universityId}>
           <CardContent className="p-0">
-            <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4 dark:border-navy-700">
+            {!flat && <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4 dark:border-navy-700">
               <div className="flex min-w-0 items-center gap-3">
                 <FallbackLogo src={programs[0]?.detail?.universityLogoUrl ?? programs[0]?.detail?.university?.logoUrl} alt={`${universityName} logo`} className="h-11 w-11 shrink-0 rounded-lg border border-line bg-white object-contain p-1 dark:border-navy-700" />
                 <div className="min-w-0">
@@ -202,7 +226,7 @@ export function BulkExportList({
                   ? `${programs.length} program${programs.length === 1 ? "" : "s"}`
                   : `${programs.length} of ${totalPrograms}`}
               </Badge>
-            </div>
+            </div>}
             <div className="divide-y divide-line dark:divide-navy-700">
               {programs.map((p) => (
                 <div key={p.id} data-program-row={p.id} className="flex flex-wrap items-center gap-3 px-5 py-3 hover:bg-canvas dark:hover:bg-navy-800/40">
@@ -224,6 +248,7 @@ export function BulkExportList({
                     <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-ink-muted">
                       <Badge tone="slate">{programLevelLabel(p.level)}</Badge>
                       <span>{p.field}</span>
+                      {flat && <span>{p.universityLabel ?? (p.detail?.university ? p.detail.university.name + " · " + p.detail.university.country : "")}</span>}
                       {p.nextIntake && <span>Next intake {formatDate(p.nextIntake)}</span>}
                     </div>
                   </div>
@@ -262,6 +287,8 @@ export function BulkExportList({
                                 location: p.detail.location ?? undefined,
                                 tuitionFee: String(p.detail.tuitionFee),
                                 applicationFee: p.detail.applicationFee == null ? "" : String(p.detail.applicationFee),
+                                visaApplicationFee: p.detail.visaApplicationFee == null ? "" : String(p.detail.visaApplicationFee),
+                                otherCharges: p.detail.otherCharges == null ? "" : String(p.detail.otherCharges),
                                 intakeDates: p.detail.intakeDates,
                                 requiredDocuments: p.detail.requiredDocuments,
                                 minGpa: p.detail.minGpa,

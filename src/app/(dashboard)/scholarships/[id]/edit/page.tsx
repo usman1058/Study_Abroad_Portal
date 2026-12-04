@@ -14,7 +14,7 @@ export default async function EditScholarshipPage({ params }: { params: Promise<
   const { id } = await params;
   const [scholarship, universities, programs] = await Promise.all([
     prisma.scholarship.findUnique({ where: { id }, include: { universities: true, programs: true } }),
-    prisma.university.findMany({ orderBy: [{ country: "asc" }, { name: "asc" }], select: { id: true, name: true, country: true } }),
+    prisma.university.findMany({ where: { isActive: true }, orderBy: [{ country: "asc" }, { name: "asc" }], select: { id: true, name: true, country: true } }),
     prisma.program.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, level: true, field: true, universityId: true, university: { select: { name: true } } } }),
   ]);
   if (!scholarship) notFound();

@@ -137,6 +137,7 @@ model User {
   twoFactorSetupExpiresAt DateTime?
   twoFactorRecoveryCodeHashes String[] @default([])
   companyName        String? // agency extra field
+  companyLogo        String?
   licenseNumber      String? // agency extra field
   preferredCurrency  String  @default("MYR") // currency toggle, §6
 
@@ -148,6 +149,7 @@ model User {
 
   // Student-specific fields
   passportNumber     String?
+  passportExpiry     DateTime? @db.Date
   birthday           DateTime?
   countryOfResidence String?
   nationality        String?
@@ -258,6 +260,8 @@ model Program {
   location          String?
   tuitionFee        Decimal    @db.Decimal(12, 2)
   applicationFee    Decimal?   @db.Decimal(12, 2)
+  visaApplicationFee Decimal?  @db.Decimal(12, 2)
+  otherCharges       Decimal?  @db.Decimal(12, 2)
   intakeDates       DateTime[]
   requiredDocuments String[]
   minGpa            Float?

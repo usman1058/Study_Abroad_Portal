@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { ok, fail, requireUser, serverError } from "@/lib/api";
 import { optionalText } from "@/lib/validation";
+import { parsePassportExpiry } from "@/lib/passport-expiry";
 import { CURRENCIES } from "@/lib/constants";
 
 const birthdayField = z
@@ -28,6 +29,7 @@ const profileSchema = z.object({
   country: optionalText(80),
   passportNumber: optionalText(20),
   birthday: birthdayField,
+  passportExpiry: z.string().refine((value) => !value || !!parsePassportExpiry(value), "Enter a valid passport expiry date").nullable().optional(),
   countryOfResidence: optionalText(80),
   nationality: optionalText(80),
   cityOfResidence: optionalText(100),
@@ -36,6 +38,13 @@ const profileSchema = z.object({
   fatherName: optionalText(80),
   preferredCurrency: z.enum(CURRENCIES).optional(),
   companyName: optionalText(160),
+  companyLogo: z.string().max(349552).refine((value) => {
+    if (!value) return true;
+    const match = /^data:image\/(png|jpeg);base64,([A-Za-z0-9+/]+={0,2})$/.exec(value);
+    if (!match) return false;
+    const bytes = Buffer.from(match[2], "base64");
+    return bytes.length <= 256 * 1024 && (match[1] === "png" ? bytes.subarray(0, 8).toString("hex") === "89504e470d0a1a0a" : bytes.subarray(0, 3).toString("hex") === "ffd8ff");
+  }, "Choose a PNG or JPG logo no larger than 256 KB").optional(),
   licenseNumber: optionalText(60),
   educationHistory: z
     .array(
@@ -74,6 +83,7 @@ export async function PUT(req: NextRequest) {
         ...(data.phone !== undefined ? { phone: data.phone } : {}),
         ...(data.country !== undefined ? { country: data.country } : {}),
         ...(data.passportNumber !== undefined ? { passportNumber: data.passportNumber } : {}),
+        ...(data.passportExpiry !== undefined ? { passportExpiry: data.passportExpiry ? parsePassportExpiry(data.passportExpiry) : null } : {}),
         ...(data.birthday !== undefined ? { birthday: data.birthday ? new Date(data.birthday) : null } : {}),
         ...(data.countryOfResidence !== undefined ? { countryOfResidence: data.countryOfResidence } : {}),
         ...(data.nationality !== undefined ? { nationality: data.nationality } : {}),
@@ -83,6 +93,7 @@ export async function PUT(req: NextRequest) {
         ...(data.fatherName !== undefined ? { fatherName: data.fatherName } : {}),
         ...(data.preferredCurrency !== undefined ? { preferredCurrency: data.preferredCurrency } : {}),
         ...(data.companyName !== undefined ? { companyName: data.companyName } : {}),
+        ...(data.companyLogo !== undefined && ["AGENCY", "COUNSELOR"].includes(user.role) ? { companyLogo: data.companyLogo || null } : {}),
         ...(data.licenseNumber !== undefined ? { licenseNumber: data.licenseNumber } : {}),
         ...(data.educationHistory !== undefined
           ? { educationHistory: data.educationHistory ?? [] }

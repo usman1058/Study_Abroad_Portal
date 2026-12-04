@@ -80,6 +80,7 @@ async function main() {
       role: "STUDENT",
       email: "student@studyabroad.test",
       passwordHash,
+      passportExpiry: new Date(Date.UTC(new Date().getUTCFullYear() + 4, 0, 1)),
       firstName: "Sam",
       lastName: "Student",
       phone: "+60123456789",

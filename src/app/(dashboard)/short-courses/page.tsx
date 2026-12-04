@@ -80,7 +80,7 @@ export default async function ShortCoursesPage({ searchParams }: { searchParams:
 
   return (
     <div className="space-y-6">
-      <header className="relative isolate flex flex-wrap items-center justify-between gap-4 overflow-hidden rounded-3xl bg-gradient-to-br from-[#10254f] via-[#263c83] to-[#6546b8] p-6 text-white shadow-lg sm:p-8 lg:p-10">
+      <header className="relative isolate flex flex-wrap items-center justify-between gap-4 overflow-hidden rounded-xl p-6 text-white sm:p-8 lg:p-10 bg-navy-900">
         <div aria-hidden="true" className="absolute -right-16 -top-24 -z-10 h-72 w-72 rounded-full bg-white/10 blur-3xl" />
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-blue-100">Learning that fits your next step</p>

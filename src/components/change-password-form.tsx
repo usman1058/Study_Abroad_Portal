@@ -48,7 +48,7 @@ export function ChangePasswordForm() {
   }
 
   return (
-    <form onSubmit={submit} className="max-w-md space-y-4">
+    <form method="post" onSubmit={submit} className="max-w-md space-y-4">
       {error && <div role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}
       {ok && <div role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">Password updated. Other active sessions may remain signed in for up to 12 hours.</div>}
       <div>

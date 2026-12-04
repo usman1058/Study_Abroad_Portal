@@ -45,8 +45,9 @@ test.describe("App shell: every persistent control works", () => {
   });
 
   test("WhatsApp quick launch has a wa.me target", async ({ page }) => {
+    await page.route("**/api/public/contact-settings", (route) => route.fulfill({ json: { whatsappNumber: "+12025550123" } }));
     await page.goto("/home");
-    await expect(page.getByRole("complementary", { name: "Main navigation" }).getByRole("link", { name: /WhatsApp quick launch/ })).toHaveAttribute(
+    await expect(page.getByRole("navigation", { name: "Quick contact" }).getByRole("link", { name: /Chat with CheckMyUni on WhatsApp/ })).toHaveAttribute(
       "href",
       /^https:\/\/wa\.me\//,
     );
@@ -55,7 +56,7 @@ test.describe("App shell: every persistent control works", () => {
   test("sidebar marks the active section", async ({ page }) => {
     await page.goto("/users");
     const usersLink = page.getByRole("complementary", { name: "Main navigation" }).getByRole("link", { name: "Users" });
-    await expect(usersLink).toHaveClass(/bg-brand-600/);
+    await expect(usersLink).toHaveAttribute("aria-current", "page");
   });
 
   test("home KPI cards are real links to their sections", async ({ page }) => {

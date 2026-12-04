@@ -12,7 +12,6 @@ import type { ApplicationStage, Prisma } from "@/generated/prisma/client";
 
 export const metadata = { title: "Reports & analytics" };
 const STAGES: ApplicationStage[] = ["DRAFT", "SUBMITTED", "UNDER_REVIEW", "OFFER", "DEPOSIT_PAID", "VISA", "ENROLLED", "REJECTED", "WITHDRAWN"];
-const BAR_COLORS = ["bg-blue-600", "bg-violet-600", "bg-indigo-500", "bg-sky-500", "bg-emerald-500", "bg-amber-500", "bg-rose-500", "bg-cyan-600", "bg-slate-500"];
 
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ period?: string }> }) {
   const user = await currentUser();
@@ -76,22 +75,19 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   }
   const monthly = monthLabels.map((month) => ({ label: month.toLocaleDateString("en", { month: "short", year: "2-digit" }), value: monthlyCounts.get(`${month.getFullYear()}-${month.getMonth()}`) ?? 0 }));
   const maxMonthly = Math.max(1, ...monthly.map((entry) => entry.value));
-  const byCurrency = new Map<string, { amount: number; count: number }>();
+  const byCurrency = new Map<string, { amount: number; count: number; types: Record<string, number> }>();
   for (const row of transactions) {
-    const current = byCurrency.get(row.currency) ?? { amount: 0, count: 0 };
+    const current = byCurrency.get(row.currency) ?? { amount: 0, count: 0, types: {} };
     current.amount += (row.type === "REFUND" ? -1 : 1) * toNum(row._sum.amount);
     current.count += row._count._all;
+    current.types[row.type] = row._count._all;
     byCurrency.set(row.currency, current);
   }
   const paymentSummary = [...byCurrency.entries()].map(([currency, data]) => ({ currency, ...data }));
-  const paymentTypeTotals = transactions.reduce<Record<string, number>>((acc, row) => {
-    acc[row.type] = (acc[row.type] ?? 0) + row._count._all;
-    return acc;
-  }, {});
   const periodLabel = period === "all" ? "All time" : period === "365" ? "Last 12 months" : `Last ${period} days`;
 
   return <div className="space-y-6 pb-8 print:space-y-4">
-    <header className="flex flex-wrap items-start justify-between gap-4 rounded-2xl bg-gradient-to-br from-navy-950 via-[#263b78] to-[#5b3aab] p-6 text-white shadow-sm sm:p-8 print:bg-white print:p-0 print:text-black print:shadow-none">
+    <header className="flex flex-wrap items-start justify-between gap-4 rounded-xl p-6 text-white sm:p-8 print:bg-white print:p-0 print:text-black print:shadow-none bg-navy-900">
       <div><p className="text-sm font-semibold text-blue-100 print:text-slate-600">Operational overview · {periodLabel}</p><h1 className="mt-1 text-3xl font-bold tracking-tight">Reports &amp; analytics</h1><p className="mt-2 max-w-2xl text-base leading-7 text-blue-50 print:text-slate-600">Monitor students, application progress, catalog activity, payments and course engagement in one place.</p></div>
       <ReportActions period={period} />
     </header>
@@ -110,11 +106,11 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
     <section className="grid gap-6 xl:grid-cols-2">
       <Card><CardHeader><CardTitle>Application activity</CardTitle><p className="mt-1 text-sm text-ink-muted">Applications created per month over the last 12 months.</p></CardHeader><CardContent><div className="flex h-64 items-end gap-2 border-b border-line px-1 pt-5 dark:border-navy-700" role="img" aria-label={`Monthly application counts: ${monthly.map((item) => `${item.label}: ${item.value}`).join(", ")}`}>
-        {monthly.map((item) => <div key={item.label} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2"><span className="text-xs font-semibold text-ink-muted">{item.value}</span><div className="w-full max-w-10 rounded-t-md bg-gradient-to-t from-blue-700 to-violet-500 transition-all" style={{ height: `${item.value === 0 ? 3 : Math.max(8, item.value / maxMonthly * 100)}%` }} /><span className="pb-2 text-center text-[10px] leading-tight text-ink-muted">{item.label}</span></div>)}
+        {monthly.map((item) => <div key={item.label} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2"><span className="text-xs font-semibold text-ink-muted">{item.value}</span><svg aria-hidden="true" viewBox="0 0 20 100" preserveAspectRatio="none" className="h-full min-h-0 w-full max-w-10 fill-brand-600 dark:fill-brand-300"><rect x="0" y={100 - (item.value / maxMonthly * 100)} width="20" height={item.value / maxMonthly * 100} rx="2" /></svg><span className="pb-2 text-center text-[10px] leading-tight text-ink-muted">{item.label}</span></div>)}
       </div></CardContent></Card>
       <Card><CardHeader><CardTitle>Applications by stage</CardTitle><p className="mt-1 text-sm text-ink-muted">{applications} applications in {periodLabel.toLowerCase()}.</p></CardHeader><CardContent><BarList items={stages} /></CardContent></Card>
       <Card><CardHeader><CardTitle>Students by country</CardTitle><p className="mt-1 text-sm text-ink-muted">Top countries by students registered in the selected period.</p></CardHeader><CardContent>{countries.length ? <BarList items={countries} /> : <Empty>No student country information is available for this period.</Empty>}</CardContent></Card>
-      <Card><CardHeader><CardTitle>Payments by currency</CardTitle><p className="mt-1 text-sm text-ink-muted">Totals stay separated by currency to avoid misleading conversion.</p></CardHeader><CardContent>{paymentSummary.length ? <div className="space-y-3">{paymentSummary.map((item) => <div key={item.currency} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line p-4 dark:border-navy-700"><div><p className="text-xs font-medium uppercase tracking-wide text-ink-muted">{item.currency}</p><p className="mt-1 text-xl font-bold">{formatCurrency(item.amount, item.currency)}</p></div><div className="text-right"><p className="text-sm font-semibold">{item.count} transactions</p><p className="text-xs text-ink-muted">{Object.entries(paymentTypeTotals).map(([type, count]) => `${humanize(type)} ${count}`).join(" · ")}</p></div></div>)}</div> : <Empty>No transactions were recorded in this period.</Empty>}</CardContent></Card>
+      <Card><CardHeader><CardTitle>Payments by currency</CardTitle><p className="mt-1 text-sm text-ink-muted">Totals stay separated by currency to avoid misleading conversion.</p></CardHeader><CardContent>{paymentSummary.length ? <div className="space-y-3">{paymentSummary.map((item) => <div key={item.currency} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line p-4 dark:border-navy-700"><div><p className="text-xs font-medium uppercase tracking-wide text-ink-muted">{item.currency}</p><p className="mt-1 text-xl font-bold">{formatCurrency(item.amount, item.currency)}</p></div><div className="text-right"><p className="text-sm font-semibold">{item.count} transactions</p><p className="text-xs text-ink-muted">{Object.entries(item.types).map(([type, count]) => `${humanize(type)} ${count}`).join(" · ")}</p></div></div>)}</div> : <Empty>No transactions were recorded in this period.</Empty>}</CardContent></Card>
       <Card><CardHeader><CardTitle>Short-course enrollments</CardTitle><p className="mt-1 text-sm text-ink-muted">Enrollment pipeline by current status.</p></CardHeader><CardContent>{enrollmentStats.length ? <BarList items={enrollmentStats} /> : <Empty>No short-course enrollments were recorded in this period.</Empty>}</CardContent></Card>
       <Card><CardHeader><CardTitle>Document review status</CardTitle><p className="mt-1 text-sm text-ink-muted">Student document uploads during the selected period.</p></CardHeader><CardContent>{documentStats.length ? <BarList items={documentStats} /> : <Empty>No student documents were uploaded in this period.</Empty>}</CardContent></Card>
     </section>
@@ -134,7 +130,7 @@ function Metric({ icon: Icon, label, value, detail }: { icon: typeof Users; labe
 
 function BarList({ items }: { items: { label: string; value: number }[] }) {
   const max = Math.max(1, ...items.map((item) => item.value));
-  return <ul className="space-y-3" role="list">{items.map((item, index) => <li key={item.label} aria-label={`${item.label}: ${item.value}`}><div className="mb-1 flex justify-between gap-3 text-sm"><span className="truncate text-ink-muted">{item.label}</span><span className="font-semibold tabular-nums">{item.value.toLocaleString()}</span></div><div className="h-2.5 overflow-hidden rounded-full bg-canvas-subtle dark:bg-navy-800"><div className={`h-full rounded-full ${BAR_COLORS[index % BAR_COLORS.length]}`} style={{ width: `${item.value ? Math.max(2, item.value / max * 100) : 0}%` }} /></div></li>)}</ul>;
+  return <ul className="space-y-3" role="list">{items.map((item) => <li key={item.label} aria-label={`${item.label}: ${item.value}`}><div className="mb-1 flex justify-between gap-3 text-sm"><span className="truncate text-ink-muted">{item.label}</span><span className="font-semibold tabular-nums">{item.value.toLocaleString()}</span></div><meter aria-hidden min={0} max={max} value={item.value} className="portal-meter" /></li>)}</ul>;
 }
 
 function Empty({ children }: { children: React.ReactNode }) {

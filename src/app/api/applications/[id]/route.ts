@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
+import { hasValidPassportExpiry, PASSPORT_EXPIRY_MESSAGE } from "@/lib/passport-expiry";
 import { prisma } from "@/lib/db";
 import { ok, fail, requireUser, serverError } from "@/lib/api";
 import { canAccessStudent } from "@/lib/permissions";
@@ -66,6 +67,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
       const duplicate = await prisma.application.findFirst({ where: { studentId: user.id, programId, id: { not: id } }, select: { id: true } });
       if (duplicate) return fail("You already have an application for this program", 409);
       const programChanged = programId !== application.programId;
+      if (programChanged && before !== "DRAFT" && !hasValidPassportExpiry(application.student.passportExpiry)) return fail(PASSPORT_EXPIRY_MESSAGE, 422);
       const updated = await prisma.application.update({
         where: { id },
         data: { programId, ...(before === "DRAFT" || !programChanged ? {} : { stage: "SUBMITTED", submittedAt: new Date(), decisionAt: null }) },
@@ -93,6 +95,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
     if (stage !== before && !APPLICATION_STAGE_TRANSITIONS[before].includes(stage)) {
       return fail(`Cannot move an application from ${before.replace(/_/g, " ")} to ${stage.replace(/_/g, " ")}`, 422);
     }
+
+    if (before === "DRAFT" && stage === "SUBMITTED" && !hasValidPassportExpiry(application.student.passportExpiry)) return fail(PASSPORT_EXPIRY_MESSAGE, 422);
 
     // Document verification gate (§4): cannot progress to offer/deposit/visa/enrolled
     // while any document is pending or rejected.

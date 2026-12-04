@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
@@ -55,7 +55,7 @@ function dataUrl(file: File) {
   });
 }
 
-export function BlogEditor({ initial, options }: { initial?: Post; options: Options }) {
+export function BlogEditor({ initial, options, viewerId }: { initial?: Post; options: Options; viewerId: string }) {
   const router = useRouter();
   const [blocks, setBlocks] = useState<BlogBlock[]>(() => parseBlogBlocks(initial?.contentMarkdown ?? ""));
   const [maxImageBytes, setMaxImageBytes] = useState(5 * 1024 * 1024);
@@ -79,6 +79,43 @@ export function BlogEditor({ initial, options }: { initial?: Post; options: Opti
   const [suggestions, setSuggestions] = useState<ArticleSuggestion[]>([]);
   const [suggestionsLoading, setSuggestionsLoading] = useState(true);
   const [suggestionsError, setSuggestionsError] = useState("");
+  const [recoverable, setRecoverable] = useState<{ form: Form; blocks: BlogBlock[]; aiReviewRequired: boolean } | null>(null);
+  const [locallySaved, setLocallySaved] = useState(false);
+  const [confirmedPublication, setConfirmedPublication] = useState(false);
+  const draftKey = "checkmyuni:article:" + viewerId + ":" + (initial?.id ?? "new");
+  const snapshot = JSON.stringify({ form, blocks, aiReviewRequired });
+  const savedSnapshot = useRef(snapshot);
+  const publishes = (form.status === "SCHEDULED" || form.status === "PUBLISHED") && form.status !== initial?.status;
+
+  useEffect(() => {
+    try {
+      const cached = sessionStorage.getItem(draftKey);
+      if (cached) setRecoverable(JSON.parse(cached));
+    } catch { /* The editor still works when browser storage is unavailable. */ }
+  }, [draftKey]);
+
+  useEffect(() => {
+    if (recoverable || savedSnapshot.current === snapshot) return;
+    try {
+      sessionStorage.setItem(draftKey, snapshot);
+      setLocallySaved(true);
+    } catch { setLocallySaved(false); }
+  }, [draftKey, recoverable, snapshot]);
+
+  function discardRecovery() {
+    try { sessionStorage.removeItem(draftKey); } catch { /* Browser storage is optional. */ }
+    setRecoverable(null);
+    setLocallySaved(false);
+  }
+
+  function restoreDraft() {
+    if (!recoverable) return;
+    setForm(recoverable.form);
+    setBlocks(recoverable.blocks);
+    setAiReviewRequired(recoverable.aiReviewRequired);
+    setConfirmedPublication(false);
+    setRecoverable(null);
+  }
   useEffect(() => {
     fetch("/api/public/upload-settings", { cache: "no-store" }).then((response) => response.ok ? response.json() : null).then((result) => {
       if (typeof result?.maxUploadSizeMB === "number") setMaxImageBytes(result.maxUploadSizeMB * 1024 * 1024);
@@ -194,8 +231,9 @@ export function BlogEditor({ initial, options }: { initial?: Post; options: Opti
       document.getElementById("ai-review-confirm")?.focus({ preventScroll: true });
       return;
     }
+    if (publishes && !confirmedPublication) { setError("Confirm that you are ready for this article to go live."); return; }
     setWorking("save");
-    const scheduledAt = form.status === "SCHEDULED" && form.scheduledLocal ? new Date(form.scheduledLocal).toISOString() : null;
+    const scheduledAt = form.status !== "PUBLISHED" && form.scheduledLocal ? new Date(form.scheduledLocal).toISOString() : null;
     const articleText = blogBlocksText(blocks);
     if (articleText.length < 100) { setError("Add at least 100 characters of article text before saving."); setWorking(null); return; }
     const payload = { title: form.title, slug: form.slug, excerpt: form.excerpt, authorName: form.authorName?.trim() || null, contentMarkdown: serializeBlogBlocks(blocks), coverImageUrl: form.coverImageUrl || null, category: form.category, status: form.status, featured: form.featured, tags: form.tags, seoTitle: form.seoTitle || null, seoDescription: form.seoDescription || null, scheduledAt, adBreakAfterParagraph: form.adBreakAfterParagraph, scholarshipId: form.scholarshipId || null, programId: form.programId || null, shortCourseId: form.shortCourseId || null };
@@ -203,6 +241,8 @@ export function BlogEditor({ initial, options }: { initial?: Post; options: Opti
       const response = await fetch(initial?.id ? `/api/blog/${initial.id}` : "/api/blog", { method: initial?.id ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
       const json = await response.json();
       if (!response.ok) throw new Error(json.error ?? "Could not save the article.");
+      savedSnapshot.current = snapshot;
+      discardRecovery();
       setSuccess("Article saved.");
       if (!initial?.id && json.data?.id) router.replace(`/blog/${json.data.id}/edit`);
       router.refresh();
@@ -215,6 +255,8 @@ export function BlogEditor({ initial, options }: { initial?: Post; options: Opti
   return <div className="space-y-5 pb-8">
     <Link href="/blog" className="inline-flex min-h-9 items-center gap-2 text-sm font-semibold text-brand-700 hover:underline dark:text-brand-300"><ArrowLeft className="h-4 w-4" /> Back to blog studio</Link>
     <header className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-sm font-semibold text-brand-700 dark:text-brand-300">Editorial workspace</p><h1 className="mt-1 text-3xl font-bold">{initial ? "Edit article" : "Create an article"}</h1><p className="mt-2 text-sm text-ink-muted">Write it yourself or let AI prepare a fact-based draft from your catalog.</p></div><button type="button" onClick={() => setPreview((value) => !value)} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-line-strong px-3 text-sm font-semibold hover:bg-canvas-subtle dark:border-navy-700 dark:hover:bg-navy-800"><Eye className="h-4 w-4" />{preview ? "Hide preview" : "Preview"}</button></header>
+    {recoverable && <div className="portal-surface flex flex-wrap items-center gap-3 p-4"><p className="flex-1 text-sm">This tab has unsaved article changes.</p><button type="button" className="portal-primary" onClick={restoreDraft}>Restore edits</button><button type="button" className="portal-secondary" onClick={discardRecovery}>Discard saved edits</button></div>}
+    {locallySaved && !recoverable && <p role="status" className="text-sm text-ink-muted">Unsaved changes are backed up in this tab.</p>}
     {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-900 dark:border-rose-900/70 dark:bg-rose-950/30 dark:text-rose-200">{error}</p>}
     {success && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900 dark:border-emerald-900/70 dark:bg-emerald-950/30 dark:text-emerald-200">{success}</p>}
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(320px,0.7fr)]">
@@ -260,7 +302,7 @@ export function BlogEditor({ initial, options }: { initial?: Post; options: Opti
 
         <section className="rounded-2xl border border-line bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-900 sm:p-6"><h2 className="text-lg font-bold">Classification and search</h2><div className="mt-4 grid gap-4 sm:grid-cols-2"><div><label htmlFor="post-tags" className={labelClass}>Tags <span className="font-normal text-ink-muted">(comma separated)</span></label><input id="post-tags" className={inputClass} value={form.tags.join(", ")} onChange={(event) => update("tags", event.target.value.split(",").map((tag) => tag.trim()).filter(Boolean).slice(0, 12))} placeholder="Malaysia, student visa, funding" /></div><div className="sm:col-span-2"><label htmlFor="related-item" className={labelClass}>Related catalog listing <span className="font-normal text-ink-muted">(optional)</span></label><select id="related-item" className={inputClass} value={form.sourceType ? `${form.sourceType}:${form.sourceId}` : ""} onChange={(event) => { const [type, ...parts] = event.target.value.split(":"); changeSource(type ?? "", parts.join(":")); }}><option value="">No linked listing</option><optgroup label="Scholarships">{options.scholarships.map((item) => <option key={item.id} value={`scholarship:${item.id}`}>{item.name}</option>)}</optgroup><optgroup label="Study programs">{options.programs.map((item) => <option key={item.id} value={`program:${item.id}`}>{item.name} — {item.universityName}</option>)}</optgroup><optgroup label="Short courses">{options.shortCourses.map((item) => <option key={item.id} value={`shortCourse:${item.id}`}>{item.title}</option>)}</optgroup></select></div><label className="flex min-h-11 items-center gap-3 rounded-xl border border-line px-3 text-sm font-semibold dark:border-navy-700"><input type="checkbox" checked={form.featured} onChange={(event) => update("featured", event.target.checked)} className="h-4 w-4 accent-indigo-700" />Feature this article at the top of the blog</label><div><label htmlFor="ad-break" className={labelClass}>Article ad placement</label><input aria-describedby="ad-break-help" id="ad-break" type="number" min={2} max={12} className={inputClass} value={form.adBreakAfterParagraph} onChange={(event) => update("adBreakAfterParagraph", Number(event.target.value))} /><p id="ad-break-help" className="mt-1 text-xs text-ink-muted">Show one in-article ad after this paragraph. AI suggests a starting position.</p></div></div></section>
 
-        <section className="rounded-2xl border border-line bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-900 sm:p-6"><h2 className="text-lg font-bold">SEO and publishing</h2><div className="mt-4 grid gap-4"><div><label htmlFor="seo-title" className={labelClass}>Search title</label><input id="seo-title" className={inputClass} maxLength={70} value={form.seoTitle ?? ""} onChange={(event) => update("seoTitle", event.target.value)} placeholder="Defaults to your article headline" /></div><div><label htmlFor="seo-description" className={labelClass}>Search description</label><textarea id="seo-description" className={areaClass} maxLength={180} value={form.seoDescription ?? ""} onChange={(event) => update("seoDescription", event.target.value)} placeholder="A short description used in search results" /></div><div className="grid gap-4 sm:grid-cols-2"><div><label htmlFor="post-status" className={labelClass}>Publishing status</label><select id="post-status" className={inputClass} value={form.status} onChange={(event) => update("status", event.target.value)}><option value="DRAFT">Save as draft</option><option value="SCHEDULED">Schedule</option><option value="PUBLISHED">Publish now</option><option value="ARCHIVED">Archive</option></select></div>{form.status === "SCHEDULED" && <div><label htmlFor="post-scheduled-at" className={labelClass}>Publish date and time</label><input id="post-scheduled-at" type="datetime-local" required className={inputClass} value={form.scheduledLocal} onChange={(event) => update("scheduledLocal", event.target.value)} /></div>}</div></div><div className="mt-5 flex flex-wrap gap-2 border-t border-line pt-4 dark:border-navy-700"><button type="submit" disabled={working !== null} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-blue-700 to-violet-700 px-5 text-sm font-semibold text-white shadow-sm disabled:opacity-60">{working === "save" ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{working === "save" ? "Saving…" : form.status === "PUBLISHED" ? "Publish article" : form.status === "SCHEDULED" ? "Schedule article" : "Save article"}</button>{aiReviewRequired && !aiDraftReviewed && <span className="self-center text-xs text-amber-800 dark:text-amber-300">Confirm the review checklist above to schedule this AI draft.</span>}<Link href="/blog" className="inline-flex min-h-11 items-center rounded-lg border border-line-strong px-4 text-sm font-semibold hover:bg-canvas-subtle dark:border-navy-700 dark:hover:bg-navy-800">Cancel</Link></div></section>
+        <section className="rounded-2xl border border-line bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-900 sm:p-6"><h2 className="text-lg font-bold">SEO and publishing</h2><div className="mt-4 grid gap-4"><div><label htmlFor="seo-title" className={labelClass}>Search title</label><input id="seo-title" className={inputClass} maxLength={70} value={form.seoTitle ?? ""} onChange={(event) => update("seoTitle", event.target.value)} placeholder="Defaults to your article headline" /></div><div><label htmlFor="seo-description" className={labelClass}>Search description</label><textarea id="seo-description" className={areaClass} maxLength={180} value={form.seoDescription ?? ""} onChange={(event) => update("seoDescription", event.target.value)} placeholder="A short description used in search results" /></div><div className="grid gap-4 sm:grid-cols-2"><div><label htmlFor="post-status" className={labelClass}>Publishing status</label><select id="post-status" className={inputClass} value={form.status} onChange={(event) => { update("status", event.target.value); setConfirmedPublication(false); }}><option value="DRAFT">Save as draft</option><option value="SCHEDULED">Schedule</option><option value="PUBLISHED">Publish now</option><option value="ARCHIVED">Archive</option></select></div>{form.status === "SCHEDULED" && <div><label htmlFor="post-scheduled-at" className={labelClass}>Publish date and time</label><input id="post-scheduled-at" type="datetime-local" required className={inputClass} value={form.scheduledLocal} onChange={(event) => { update("scheduledLocal", event.target.value); setConfirmedPublication(false); }} /><p className="mt-1 text-xs text-ink-muted">Times use your browser’s time zone.</p></div>}</div>{publishes && <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={confirmedPublication} onChange={(event) => setConfirmedPublication(event.target.checked)} className="mt-1" /> I reviewed this article and confirmed its publishing status.</label>}</div><div className="mt-5 flex flex-wrap gap-2 border-t border-line pt-4 dark:border-navy-700"><button type="submit" disabled={working !== null} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-blue-700 to-violet-700 px-5 text-sm font-semibold text-white shadow-sm disabled:opacity-60">{working === "save" ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{working === "save" ? "Saving…" : form.status === "PUBLISHED" ? "Publish article" : form.status === "SCHEDULED" ? "Schedule article" : "Save article"}</button>{aiReviewRequired && !aiDraftReviewed && <span className="self-center text-xs text-amber-800 dark:text-amber-300">Confirm the review checklist above to schedule this AI draft.</span>}<Link href="/blog" className="inline-flex min-h-11 items-center rounded-lg border border-line-strong px-4 text-sm font-semibold hover:bg-canvas-subtle dark:border-navy-700 dark:hover:bg-navy-800">Cancel</Link></div></section>
       </form>
       <aside className={`${preview ? "block" : "hidden xl:block"} space-y-4`}><div className="sticky top-20 rounded-2xl border border-violet-200 bg-gradient-to-br from-white via-violet-50/70 to-blue-50 p-5 shadow-sm dark:border-violet-900/60 dark:from-navy-900 dark:via-violet-950/20 dark:to-blue-950/20"><p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-700 dark:text-brand-300">{preview ? "Live preview" : "Search preview"}</p><p className="mt-4 truncate text-sm text-emerald-800 dark:text-emerald-300">checkmyuni.com/blog/{form.slug || "article-url"}</p><h2 className="mt-1 text-xl font-semibold text-blue-900 dark:text-blue-200">{form.seoTitle || form.title || "Your article headline"}</h2><p className="mt-2 text-sm leading-6 text-ink-muted">{form.seoDescription || form.excerpt || "Your article summary will appear in search results here."}</p>{preview && <div className="mt-6 border-t border-violet-200 pt-5 dark:border-violet-900/70"><h3 className="text-2xl font-bold">{form.title || "Article title"}</h3><p className="mt-3 text-ink-muted">{form.excerpt}</p><div className="mt-5 space-y-4">{blocks.map((block) => block.type === "image" ? block.imageUrl ? <figure key={block.id}><Image src={block.imageUrl} alt={block.alt} width={960} height={480} unoptimized className="h-auto w-full rounded-xl" />{block.caption && <figcaption className="mt-1 text-xs text-ink-muted">{block.caption}</figcaption>}</figure> : null : block.type === "heading" ? <h4 key={block.id} className="text-lg font-bold">{block.text || "Section heading"}</h4> : block.type === "list" ? <ul key={block.id} className="list-disc space-y-1 pl-5">{block.text.split("\n").filter(Boolean).map((item) => <li key={item}>{item}</li>)}</ul> : block.type === "quote" ? <blockquote key={block.id} className="border-l-4 border-violet-500 pl-3 italic">{block.text}</blockquote> : <p key={block.id} className="leading-7 text-ink-muted">{fieldText(block.text).join(" ")}</p>)}</div></div>}</div><div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-950 dark:border-amber-900/60 dark:bg-amber-950/20 dark:text-amber-100"><strong>Editorial review:</strong> AI-generated content is not published automatically. Confirm facts, policy details, eligibility, and deadlines before publishing.</div></aside>
     </div>

@@ -1,9 +1,10 @@
 import { test, expect, type Page } from "@playwright/test";
 import { controlFor, rowForAction, selectByPartialLabel } from "../helpers";
 
-test.describe.configure({ mode: "serial" });
+test.describe.configure({ mode: "default" });
+test.use({ actionTimeout: 8000 });
 
-const ts = Date.now().toString(36);
+const ts = process.env.PLAYWRIGHT_FIXTURE_RUN ?? Date.now().toString(36);
 const UNI = `E2E University ${ts}`;
 const P_WIZARD = `E2E Wizard Program ${ts}`;
 const P_APPLY = `E2E ApplyBtn Program ${ts}`;
@@ -12,58 +13,34 @@ const P_DELETE = `E2E Disposable Program ${ts}`;
 const slugOf = (uni: string, name: string) =>
   `${uni}-${name}`.toLowerCase().replace(/[^a-z0-9à-ÿ]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
 
-/** Create a program via the /scholarships form, exercising the new-university toggle. */
 async function saveProgramForm(page: Page, expectedName: string) {
-  const form = page.locator("form").filter({ has: page.getByRole("button", { name: "Save program" }) });
-  const saveResponse = page.waitForResponse((response) => response.url().includes("/api/scholarships") && ["POST", "PUT"].includes(response.request().method()));
-  await form.getByRole("button", { name: "Save program" }).click();
-  const response = await saveResponse;
-  const body = await response.json().catch(() => ({}));
-  expect(response.status(), JSON.stringify(body)).toBe(response.request().method() === "POST" ? 201 : 200);
-  // The toolbar's Add button remains visible while the form is open; wait for
-  // the submitted form to close so the following navigation cannot abort it.
-  await expect(page.locator("form").filter({ has: page.getByRole("button", { name: "Save program" }) })).toBeHidden({ timeout: 20_000 });
-  // The catalogue sorts alphabetically and the dedicated audit DB accumulates
-  // fixture rows across runs; filter by the new title instead of assuming page 1.
-  await page.goto(`/programs?q=${encodeURIComponent(expectedName)}`);
+  const responsePromise = page.waitForResponse((response) => response.url().includes("/api/programs") && ["POST", "PUT"].includes(response.request().method()));
+  await page.getByRole("button", { name: "Save program" }).click();
+  const response = await responsePromise;
+  expect(response.status(), await response.text()).toBe(response.request().method() === "POST" ? 201 : 200);
+  await expect(page.getByRole("button", { name: "Save program" })).toBeHidden();
+  await page.goto("/programs?q=" + encodeURIComponent(expectedName));
   await expect(page.getByText(expectedName, { exact: true })).toBeVisible();
 }
 
-/** Enter "new university" mode regardless of which mode the fresh form opened in. */
-async function ensureNewUniversityMode(page: Page, exerciseToggle: boolean) {
-  const addNew = page.getByRole("button", { name: "+ Add new university" });
-  if (exerciseToggle) {
-    // verify BOTH directions of the mode switch
-    await addNew.click();
-    await expect(page.getByPlaceholder("New university name")).toBeVisible();
-    await page.getByRole("button", { name: "Choose existing instead" }).click();
-    await expect(addNew).toBeVisible();
-  }
-  if ((await addNew.isVisible().catch(() => false)) === false) return;
-  await addNew.click();
-  await expect(page.getByPlaceholder("New university name")).toBeVisible({ timeout: 10_000 });
-}
-
-async function createProgram(page: Page, university: string, name: string, exerciseToggle = false) {
-  await page.getByRole("button", { name: "Add a new program" }).click();
-  await expect(page.getByRole("heading", { name: "Add a new program" })).toBeVisible();
-
-  await ensureNewUniversityMode(page, exerciseToggle);
-
-  await page.getByPlaceholder("New university name").fill(university);
-  await page.getByPlaceholder("Country", { exact: true }).fill("Malaysia");
+async function createProgram(page: Page, university: string, name: string) {
+  await page.goto("/programs/new");
+  await page.getByLabel("University", { exact: true }).selectOption({ label: university + " (Malaysia)" });
   await controlFor(page, "Program name").fill(name);
-  await controlFor(page, "Tuition fee (MYR)").fill("12345");
+  await page.getByRole("spinbutton", { name: /^Tuition fee/ }).fill("12345");
   await saveProgramForm(page, name);
 }
 
 test.describe("Full interactive journey (no ghost buttons)", () => {
-  test("admin creates/edits/deletes programs via form incl. new-university path", async ({ page }) => {
-    test.setTimeout(180_000);
-    await page.goto("/scholarships");
-
-    // three creates share one page load (the hydrated list is expensive)
-    await createProgram(page, UNI, P_WIZARD, true); // first one exercises the toggle both ways
+  test("admin creates/edits/deletes programs via the university and program forms", async ({ page }) => {
+    test.setTimeout(65_000);
+    await page.goto("/universities");
+    await page.getByRole("button", { name: "+ Add university" }).click();
+    await page.getByLabel("University name").fill(UNI);
+    await page.getByRole("combobox", { name: "Country", exact: true }).selectOption({ label: "Malaysia" }, { timeout: 7000 });
+    await page.getByRole("button", { name: "Save university" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "University added." })).toBeVisible();
+    await createProgram(page, UNI, P_WIZARD);
     await createProgram(page, UNI, P_APPLY);
     await createProgram(page, UNI, P_DELETE);
     await page.getByRole("button", { name: `Edit ${P_DELETE}`, exact: true }).click();
@@ -72,7 +49,7 @@ test.describe("Full interactive journey (no ghost buttons)", () => {
     const nameInput = editForm.locator("label").filter({ hasText: "Program name" }).locator("xpath=following-sibling::input[1]");
     await expect(nameInput).toHaveValue(P_DELETE); // form hydrates initial values
     await nameInput.fill(`${P_DELETE} v2`);
-    const updateResponse = page.waitForResponse((response) => response.url().includes("/api/scholarships/") && response.request().method() === "PUT");
+    const updateResponse = page.waitForResponse((response) => response.url().includes("/api/programs/") && response.request().method() === "PUT");
     await saveProgramForm(page, `${P_DELETE} v2`);
     const updateResult = await updateResponse;
     expect(updateResult.status(), await updateResult.text()).toBe(200);
@@ -89,8 +66,8 @@ test.describe("Full interactive journey (no ghost buttons)", () => {
     }
   });
 
-  test("student completes the 4-step application wizard and submits", async ({ browser }) => {
-    const ctx = await browser.newContext({ storageState: ".auth/student.json" });
+  test("student completes the 4-step application wizard and submits", async ({ browser, baseURL }) => {
+    const ctx = await browser.newContext({ storageState: ".auth/student.json", baseURL });
     const page = await ctx.newPage();
 
     await page.goto("/apply");
@@ -112,6 +89,12 @@ test.describe("Full interactive journey (no ghost buttons)", () => {
     if (!(await page.getByLabel("Date of birth *").inputValue())) {
       await page.getByLabel("Date of birth *").fill("2000-01-01");
     }
+    const expiry = page.getByLabel(/Passport expiry date/);
+    await expiry.fill("2020-01-01");
+    await expect(saveContinue).toBeDisabled();
+    const validExpiry = new Date();
+    validExpiry.setUTCFullYear(validExpiry.getUTCFullYear() + 4);
+    await expiry.fill(validExpiry.toISOString().slice(0, 10));
     await expect(saveContinue).toBeEnabled();
     await saveContinue.click();
 
@@ -159,9 +142,9 @@ test.describe("Full interactive journey (no ghost buttons)", () => {
     await expect(page.getByText(P_WIZARD).first()).toBeVisible();
   });
 
-  test("student completes profile, applies from catalog, and uses bulk export toolbar", async ({ browser }) => {
+  test("student completes profile, applies from catalog, and uses bulk export toolbar", async ({ browser, baseURL }) => {
     test.setTimeout(150_000);
-    const ctx = await browser.newContext({ storageState: ".auth/student.json" });
+    const ctx = await browser.newContext({ storageState: ".auth/student.json", baseURL });
     const page = await ctx.newPage();
 
     // This shared seeded student starts below the 80% one-click-apply gate.
@@ -216,12 +199,11 @@ test.describe("Full interactive journey (no ghost buttons)", () => {
     await ctx.close();
   });
 
-  test("student shortlist toggle adds, persists, and removes via detail page", async ({ browser }) => {
-    const ctx = await browser.newContext({ storageState: ".auth/student.json" });
+  test("student shortlist toggle adds, persists, and removes via detail page", async ({ browser, baseURL }) => {
+    const ctx = await browser.newContext({ storageState: ".auth/student.json", baseURL });
     const page = await ctx.newPage();
-    await page.goto(`/scholarships/${slugOf(UNI, P_WIZARD)}`);
+    await page.goto(`/programs/${slugOf(UNI, P_WIZARD)}`);
     await expect(page.getByRole("heading", { level: 1, name: P_WIZARD })).toBeVisible();
-    await expect(page.getByText(P_WIZARD, { exact: true })).toBeVisible();
 
     const addButton = () => page.getByRole("button", { name: "Add to shortlist" });
     const shortlistedButton = () => page.getByRole("button", { name: "Shortlisted" });
@@ -253,13 +235,13 @@ test.describe("Full interactive journey (no ghost buttons)", () => {
     await expect(page.getByText(P_WIZARD)).toHaveCount(0);
 
     // re-add for the PDF-download test later in this file
-    await page.goto(`/scholarships/${slugOf(UNI, P_WIZARD)}`);
+    await page.goto(`/programs/${slugOf(UNI, P_WIZARD)}`);
     await setShortlisted(true);
 
     // currency switcher live-converts the client-side FeeDisplay prices
-    await page.goto(`/scholarships/${slugOf(UNI, P_APPLY)}`);
+    await page.goto(`/programs/${slugOf(UNI, P_APPLY)}`);
     await page.locator("select").first().selectOption("USD");
-    const feeSpans = page.locator("span[title]");
+    const feeSpans = page.locator('span[title^="Approximate display conversion from MYR"]');
     if ((await feeSpans.count()) > 0) {
       await expect(feeSpans.first()).not.toContainText("RM", { timeout: 10_000 }); // converted without reload
       const texts = await feeSpans.allTextContents();
@@ -270,8 +252,8 @@ test.describe("Full interactive journey (no ghost buttons)", () => {
     await ctx.close();
   });
 
-  test("student compares shortlisted courses in modal", async ({ browser }) => {
-    const ctx = await browser.newContext({ storageState: ".auth/student.json" });
+  test("student compares shortlisted courses in modal", async ({ browser, baseURL }) => {
+    const ctx = await browser.newContext({ storageState: ".auth/student.json", baseURL });
     const page = await ctx.newPage();
     await page.goto("/my-shortlist");
     await page.waitForLoadState("networkidle");
@@ -300,8 +282,8 @@ test.describe("Full interactive journey (no ghost buttons)", () => {
     await ctx.close();
   });
 
-  test("student applications tabs filter by stage", async ({ browser }) => {
-    const ctx = await browser.newContext({ storageState: ".auth/student.json" });
+  test("student applications tabs filter by stage", async ({ browser, baseURL }) => {
+    const ctx = await browser.newContext({ storageState: ".auth/student.json", baseURL });
     const page = await ctx.newPage();
     await page.goto("/my-applications");
 
@@ -324,18 +306,18 @@ test.describe("Full interactive journey (no ghost buttons)", () => {
       }
     };
 
-    await goTab(/Waiting for Approval/, /\?tab=waiting$/);
+    await goTab(/Waiting for approval/, /\?tab=waiting$/);
     await expect(page.getByText(P_WIZARD).first()).toBeVisible(); // SUBMITTED matches this tab
 
     await goTab(/^Drafts/, /\?tab=drafts$/);
-    await expect(page.getByText("No applications in this view.")).toBeVisible();
+    await expect(page.getByText(/No applications match this view/)).toBeVisible();
 
-    await goTab(/^All \(/, /\?tab=all$/);
+    await goTab(/^All/, /\?tab=all$/);
     await ctx.close();
   });
 
-  test("student profile saves and settings rejects wrong password", async ({ browser }) => {
-    const ctx = await browser.newContext({ storageState: ".auth/student.json" });
+  test("student profile saves and settings rejects wrong password", async ({ browser, baseURL }) => {
+    const ctx = await browser.newContext({ storageState: ".auth/student.json", baseURL });
     const page = await ctx.newPage();
 
     await page.goto("/profile");
@@ -360,15 +342,15 @@ test.describe("Full interactive journey (no ghost buttons)", () => {
     await ctx.close();
   });
 
-  test("student enrolls into a short course, views details, withdraws", async ({ browser }) => {
-    const ctx = await browser.newContext({ storageState: ".auth/student.json" });
+  test("student enrolls into a short course, views details, withdraws", async ({ browser, baseURL }) => {
+    const ctx = await browser.newContext({ storageState: ".auth/student.json", baseURL });
     const page = await ctx.newPage();
     await page.goto("/short-courses");
 
     const title = "Foundation English for Academic Study";
     const courseCard = page.locator("[data-short-course-id]").filter({ hasText: title });
     await expect(courseCard).toBeVisible();
-    const enrollmentAction = () => courseCard.getByRole("button", { name: /^(Enrol and pay|Enrol free|Request a place)$/ });
+    const enrollmentAction = () => courseCard.getByRole("link", { name: /^(Enrol and pay|Enrol free|Request a place)$/ });
     const withdrawAction = () => courseCard.getByRole("button", { name: /^(Withdraw|Cancel request)$/ });
 
     // Restore a known starting state if a previous interrupted run left an
@@ -381,18 +363,17 @@ test.describe("Full interactive journey (no ghost buttons)", () => {
       await expect(enrollmentAction()).toBeVisible();
     }
 
+    await courseCard.getByRole("link", { name: "More details" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+    await page.getByRole("link", { name: "Enrol and pay" }).click();
     const [enrollResponse] = await Promise.all([
-      page.waitForResponse((r) => r.url().includes("/enroll") && r.request().method() === "POST"),
-      enrollmentAction().click(),
+      page.waitForResponse((r) => r.url().endsWith("/enroll") && r.request().method() === "POST"),
+      page.getByRole("button", { name: "Confirm details and continue" }).click(),
     ]);
     expect(enrollResponse.status(), "POST /enroll should succeed").toBe(201);
-    await expect(withdrawAction()).toBeVisible({ timeout: 15_000 });
-
-    const detailsBtn = courseCard.getByRole("button", { name: "Details" });
-    await detailsBtn.click();
-    await expect(courseCard.getByText(/Your course details|What you get when you enrol/)).toBeVisible();
-    await detailsBtn.click();
-    await expect(courseCard.getByText(/Your course details|What you get when you enrol/)).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Your request was received" })).toBeVisible();
+    await page.goto("/short-courses");
+    await expect(withdrawAction()).toBeVisible();
 
     await withdrawAction().click();
     await expect(courseCard.getByRole("button", { name: "Yes, withdraw" })).toBeVisible();
@@ -408,11 +389,13 @@ test.describe("Full interactive journey (no ghost buttons)", () => {
   test("admin verifies and rejects uploaded documents", async ({ page }) => {
     await page.goto("/documents");
 
-    const pendingRows = page.locator("li").filter({ has: page.getByText("Pending", { exact: true }) });
+    const studentGroup = page.locator("details").filter({ has: page.locator("summary").getByText("Sam Student", { exact: true }) });
+    await studentGroup.locator("summary").click();
+    const pendingRows = studentGroup.getByRole("listitem").filter({ has: page.getByText("Pending", { exact: true }) });
 
     // Helper to read current pending count from the subtitle
     const getPending = async () => Number(
-      (await page.getByText(/\d+ pending\./).textContent())?.match(/(\d+) pending/)?.[1] ?? "0",
+      (await page.getByText(/\d+ pending review/).textContent())?.match(/(\d+) pending/)?.[1] ?? "0",
     );
 
     const pendingBefore = await getPending();
@@ -451,32 +434,32 @@ test.describe("Full interactive journey (no ghost buttons)", () => {
 
   test("admin creates a user, hits duplicate-email validation", async ({ page }) => {
     await page.goto("/users");
-    await page.getByRole("button", { name: "+ Create user" }).click();
+    await page.getByRole("button", { name: "Create user", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Create a new account" })).toBeVisible();
 
     const email = `e2e-counselor-${ts}@studyabroad.test`;
-    await controlFor(page, "Role").selectOption("COUNSELOR");
+    await page.getByRole("region", { name: "Create a new account" }).getByLabel("Role", { exact: true }).selectOption("COUNSELOR");
     await controlFor(page, "First name").fill("E2E");
     await controlFor(page, "Last name").fill("Counselor");
     await controlFor(page, "Email").fill(email);
     await controlFor(page, "Password").fill("Test@12345");
     await page.getByRole("button", { name: "Create account" }).click();
 
-    await expect(page.getByRole("button", { name: "+ Create user" })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("button", { name: "Create user", exact: true })).toBeVisible({ timeout: 15_000 });
     // Filter to the newly-created account so the assertion does not depend on
     // which page of the accumulated audit database the timestamp sort returns.
     await page.goto(`/users?q=${encodeURIComponent(email)}`);
     await expect(page.getByRole("cell", { name: email, exact: true })).toBeVisible();
 
     // duplicate email surfaces API error inside the form
-    await page.getByRole("button", { name: "+ Create user" }).click();
+    await page.getByRole("button", { name: "Create user", exact: true }).click();
     await controlFor(page, "Email").fill(email);
     await controlFor(page, "First name").fill("Dup");
     await controlFor(page, "Last name").fill("User");
     await controlFor(page, "Password").fill("Test@12345");
     await page.getByRole("button", { name: "Create account" }).click();
     await expect(page.getByText("An account with this email already exists")).toBeVisible();
-    await page.getByRole("button", { name: "Cancel" }).click();
+    await page.getByRole("button", { name: "Discard" }).click();
   });
 
   test("admin curates student shortlist and messages the student", async ({ page }) => {
@@ -588,55 +571,60 @@ test.describe("Full interactive journey (no ghost buttons)", () => {
     await expect(page.getByRole("cell", { name, exact: true })).toHaveCount(0, { timeout: 15_000 });
   });
 
-  test("admin generates guest invite link; anonymous visitor can open it", async ({ page, browser }) => {
+  test("admin invites an account and an anonymous visitor can open scoped legacy links", async ({ page, browser, baseURL }) => {
     await page.goto("/users");
-    await page.getByRole("button", { name: "+ Generate guest invite link" }).click();
-    await expect(page.getByRole("heading", { name: "Guest invite link", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "+ Invite a new account" }).click();
+    const form = page.locator("form").filter({ has: page.getByRole("heading", { name: "Invite someone to CheckMyUni" }) });
+    const email = "e2e-invite-" + Date.now() + "@studyabroad.test";
+    await form.getByLabel("Email address").fill(email);
+    await form.getByLabel("Account role").selectOption("COUNSELOR");
+    await form.getByLabel("First name").fill("QA");
+    await form.getByLabel("Last name").fill("Invite");
+    const invitation = page.waitForResponse((response) => response.url().endsWith("/api/invites") && response.request().method() === "POST");
+    await form.getByRole("button", { name: "Create account and send invite" }).click();
+    const invited = await invitation;
+    expect(invited.status()).toBe(201);
+    const newAccount = (await invited.json()).data;
 
-    await selectByPartialLabel(controlFor(page, "Student"), "Sam Student");
+    const applications = (await (await page.request.get("/api/applications?limit=100")).json()).data.data;
+    const studentId = applications.find(({ id }: { id: string }) => id === "sample-app-1").studentId as string;
+    const legacy = await page.request.post("/api/invites", {
+      data: { studentId, sections: ["applications"], expiresAt: new Date(Date.now() + 86400000).toISOString() },
+    });
+    expect(legacy.status()).toBe(201);
+    const guest = (await legacy.json()).data;
 
-    // Validation: no section selected. The action is enabled after choosing a student.
-    await page.getByLabel("Applications", { exact: true }).uncheck();
-    await page.getByRole("button", { name: "Generate link" }).click();
-    await expect(page.getByText("Select at least one section.")).toBeVisible();
-
-    await page.getByLabel("Applications", { exact: true }).check();
-    const [inviteResponse] = await Promise.all([
-      page.waitForResponse((response) => response.url().endsWith("/api/invites") && response.request().method() === "POST"),
-      page.getByRole("button", { name: "Generate link" }).click(),
-    ]);
-    expect(inviteResponse.status()).toBe(201);
-
-    // success panel shows the shareable link even after the form closes
-    const sharePanel = page.locator("div.bg-emerald-50");
-    const code = sharePanel.locator("code").first();
-    await expect(sharePanel).toBeVisible({ timeout: 15_000 });
-    await expect(code).toContainText("/invite/");
-    const url = (await code.textContent())!.trim();
-
-    const anon = await browser.newContext();
-    const guestPage = await anon.newPage();
-    await guestPage.goto(url);
-    await expect(guestPage.getByRole("heading", { level: 1, name: "Shared student file" })).toBeVisible();
-    await expect(guestPage.getByText("For Sam Student", { exact: false })).toBeVisible();
-    await expect(guestPage.getByRole("heading", { name: "Applications" })).toBeVisible();
-    await expect(guestPage.getByRole("heading", { name: "Contact your agency" })).toBeVisible();
-    await anon.close();
+    const anon = await browser.newContext({ baseURL });
+    try {
+      const guestPage = await anon.newPage();
+      await guestPage.goto(newAccount.url);
+      await expect(guestPage.getByRole("heading", { level: 1, name: "Your account is ready" })).toBeVisible();
+      await expect(guestPage.getByText(email, { exact: true })).toBeVisible();
+      await guestPage.goto(guest.url);
+      await expect(guestPage.getByRole("heading", { level: 1, name: "Shared student file" })).toBeVisible();
+      await expect(guestPage.getByText(/For Sam Student/)).toBeVisible();
+      await expect(guestPage.getByRole("heading", { name: "Applications", exact: true })).toBeVisible();
+      await expect(guestPage.getByRole("heading", { name: "Documents", exact: true })).toHaveCount(0);
+    } finally {
+      await anon.close();
+      await page.request.delete("/api/invites/" + newAccount.id);
+      await page.request.delete("/api/invites/" + guest.id);
+    }
   });
 
 test("admin search filters return filtered results", async ({ page }) => {
     await page.goto("/search", { waitUntil: "domcontentloaded", timeout: 60_000 });
-    await expect(page.getByPlaceholder("Program, field or university…")).toBeVisible({ timeout: 30_000 });
-    await page.getByPlaceholder("Program, field or university…").fill("Melbourne");
+    await expect(page.getByRole("searchbox", { name: "Keywords or record ID" })).toBeVisible({ timeout: 30_000 });
+    await page.getByRole("searchbox", { name: "Keywords or record ID" }).fill("Information Technology");
     await page.getByRole("button", { name: "Search" }).click();
-    await expect(page).toHaveURL(/\?q=Melbourne/, { timeout: 15_000 });
-    await expect(page.locator("table").getByText("Master of Information Technology")).toBeVisible({ timeout: 15_000 });
+    await expect(page).toHaveURL((url) => url.searchParams.get("q") === "Information Technology");
+    await expect(page.getByRole("checkbox", { name: "Select Master of Information Technology" })).toBeVisible();
 
     await page.goto("/search", { waitUntil: "domcontentloaded", timeout: 30_000 });
-    await expect(page.getByPlaceholder("Program, field or university…")).toBeVisible({ timeout: 15_000 });
-    await page.getByPlaceholder("Program, field or university…").fill("zzz-nothing-zzz");
+    await expect(page.getByRole("searchbox", { name: "Keywords or record ID" })).toBeVisible({ timeout: 15_000 });
+    await page.getByRole("searchbox", { name: "Keywords or record ID" }).fill("zzz-nothing-zzz");
     await page.getByRole("button", { name: "Search" }).click();
-    await expect(page.getByText("No results. Try a different search.")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText("No matching records", { exact: true }).filter({ visible: true }).first()).toBeVisible({ timeout: 15_000 });
   });
 
   test("admin stage filter navigates with query param", async ({ page }) => {
@@ -658,12 +646,12 @@ test("admin search filters return filtered results", async ({ page }) => {
     expect(body.trim().length).toBeGreaterThan(10);
   });
 
-  test("program PDF and shortlist PDF downloads work", async ({ browser }) => {
+  test("program PDF and shortlist PDF downloads work", async ({ browser, baseURL }) => {
     test.setTimeout(120_000);
-    const ctx = await browser.newContext({ storageState: ".auth/student.json" });
+    const ctx = await browser.newContext({ storageState: ".auth/student.json", baseURL });
     const page = await ctx.newPage();
 
-    await page.goto(`/scholarships/${slugOf(UNI, P_WIZARD)}`);
+    await page.goto(`/programs/${slugOf(UNI, P_WIZARD)}`);
     const dl = page.waitForEvent("download", { timeout: 90_000 });
     await page.getByRole("link", { name: "Download Details PDF" }).click();
     expect((await dl).suggestedFilename()).toMatch(/\.pdf$/);
