@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 const SITE_NAME = "CheckMyUni";
-const SOCIAL_IMAGE = { url: "/checkmyuni-og.jpg", width: 1200, height: 630, alt: "CheckMyUni study program search and guidance" };
+export const SOCIAL_IMAGE = { url: "/checkmyuni-og.jpg?v=green", width: 1200, height: 630, alt: "CheckMyUni · Explore study abroad programs and destinations" };
 
 type PageMetadataInput = { title: string; description: string; path: string; keywords?: string | string[]; noIndex?: boolean };
 

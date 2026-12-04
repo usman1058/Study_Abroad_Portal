@@ -1,17 +1,43 @@
 import Link from "next/link";
-import { ArrowRight, Globe2 } from "lucide-react";
+import { ArrowDown, ArrowUpRight, Compass } from "lucide-react";
 import { DestinationCard } from "@/components/destination-card";
 import { pageMetadata } from "@/lib/seo";
 import { getDestinations } from "@/lib/portal";
+import styles from "../discovery.module.css";
 
-export const metadata = pageMetadata({ title: "Study abroad destinations", description: "Explore countries with study abroad programs and browse universities, courses, and programs by destination.", path: "/destinations", keywords: "study abroad destinations, countries to study abroad, international universities" });
+export const metadata = pageMetadata({ title: "Study abroad destinations", description: "Compare countries, universities and courses in the CheckMyUni study abroad catalog.", path: "/destinations" });
 
 export default async function DestinationsPage() {
   const catalog = await getDestinations();
-  const destinations = catalog.destinations.filter((destination) => destination.programCount > 0);
-
-  return <>
-    <section className="relative overflow-hidden bg-ivory py-16 sm:py-24"><div aria-hidden="true" className="absolute -right-24 -top-28 h-80 w-80 rounded-full bg-blue/5 blur-3xl" /><div className="site-container relative"><p className="eyebrow inline-flex items-center gap-2"><Globe2 aria-hidden="true" className="h-4 w-4" />Study abroad destinations</p><h1 className="mt-4 max-w-4xl font-display text-4xl font-extrabold leading-tight text-navy sm:text-6xl">Study destinations</h1><p className="mt-5 max-w-2xl text-lg leading-8 text-slate-600">Explore available universities and programs by destination, then compare study areas, levels, and program details.</p><p className="mt-5 text-sm font-semibold text-slate-500">{destinations.length} {destinations.length === 1 ? "destination" : "destinations"} with active programs</p></div></section>
-    <section className="section-space"><div className="site-container">{destinations.length ? <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{destinations.map((destination) => <DestinationCard key={destination.slug} destination={destination} />)}</div> : <div className="surface-card p-10 text-center"><h2 className="font-display text-xl font-bold text-navy">{catalog.available ? "No destinations have programs yet" : "Destinations are temporarily unavailable"}</h2><p className="mt-2 text-slate-600">You can still browse the study program catalog or contact an advisor for help.</p><Link href="/applications" className="btn-primary mt-5">Browse study programs <ArrowRight className="h-4 w-4" /></Link></div>}</div></section>
-  </>;
+  const destinations = catalog.destinations.filter(({ programCount }) => programCount > 0);
+  return (
+    <div className={styles.page}>
+      <section className={styles.hero}>
+        <div className={`site-container ${styles.heroGrid}`}>
+          <div>
+            <p className={styles.kicker}>Study abroad destinations</p>
+            <h1 className={styles.title}>Where will <em>you study?</em></h1>
+            <p className={styles.lead}>Compare destinations by their universities and available programs, then explore the courses that fit your plans.</p>
+            <div className={styles.actions}>
+              {destinations.length > 0 && <a href="#destination-list" className={`${styles.button} ${styles.primary}`}>Explore destinations <ArrowDown aria-hidden="true" /></a>}
+              <Link href="/applications" className={styles.textLink}>View all study programs <ArrowUpRight aria-hidden="true" /></Link>
+            </div>
+          </div>
+          <div className={styles.directoryArt} aria-hidden="true"><Compass /></div>
+        </div>
+      </section>
+      <section id="destination-list" className={styles.section} aria-labelledby="destination-listing">
+        <div className="site-container">
+          {destinations.length ? <>
+            <div className={styles.sectionHead}><div><h2 id="destination-listing" className={styles.heading}>Explore by country</h2><p>{destinations.length} {destinations.length === 1 ? "destination" : "destinations"} with available programs</p></div></div>
+            <div className={styles.grid}>{destinations.map((destination) => <DestinationCard key={destination.slug} destination={destination} />)}</div>
+          </> : <div className={`${styles.panel} ${styles.balanced}`} role="status">
+            <h2 id="destination-listing">{catalog.available ? "No destinations have programs yet" : "Destinations are temporarily unavailable"}</h2>
+            <p>Browse the program catalog or contact an advisor for help planning your next step.</p>
+            <div className={`${styles.actions} justify-center`}><Link href="/applications" className={`${styles.button} ${styles.primary}`}>Browse study programs</Link><Link href="/contact" className={styles.button}>Talk to an advisor</Link></div>
+          </div>}
+        </div>
+      </section>
+    </div>
+  );
 }

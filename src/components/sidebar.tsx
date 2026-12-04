@@ -121,7 +121,7 @@ export function Sidebar({
         !mobile && (collapsed ? "lg:w-16" : "lg:w-60")
       )}>
       <div className="relative flex h-16 shrink-0 items-center border-b border-line dark:border-navy-800"><Link href={role === "STUDENT" ? "/student-home" : "/home"} onClick={onClose} aria-label="CheckMyUni workspace home" className={cn("flex h-full flex-1 items-center px-4 hover:bg-canvas-subtle dark:hover:bg-navy-800", collapsed && "lg:justify-center lg:px-0")}>
-        <Image src="/checkmyuni-full-logo.png" alt="" aria-hidden="true" width={76} height={57} priority unoptimized className={cn("h-auto w-[4.75rem] shrink-0", collapsed && "lg:w-12")} />
+        <Image src="/checkmyuni-full-logo.png" alt="" aria-hidden="true" width={76} height={57} priority unoptimized className={cn("h-auto w-[4.75rem] shrink-0 dark:rounded-md dark:bg-[#f8f6ee] dark:p-1", collapsed && "lg:w-12")} />
       </Link>{onToggleCollapsed && <button type="button" onClick={onToggleCollapsed} className="absolute -right-3 top-5 hidden h-6 w-6 items-center justify-center rounded-full border border-line-strong bg-white text-navy-700 shadow-sm hover:bg-brand-50 hover:text-brand-800 dark:border-navy-600 dark:bg-navy-800 dark:text-navy-200 dark:hover:bg-navy-700 dark:hover:text-white lg:flex" aria-label={collapsed ? "Expand navigation" : "Collapse navigation"}>{collapsed ? <PanelLeftOpen className="h-3.5 w-3.5" /> : <PanelLeftClose className="h-3.5 w-3.5" />}</button>}</div>
 
       <nav aria-label="Workspace sections" className="min-h-0 flex-1 space-y-4 overflow-y-auto p-2">

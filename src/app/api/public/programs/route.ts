@@ -20,6 +20,7 @@ export async function GET(req: NextRequest) {
     const q = (params.get("q") ?? "").trim().slice(0, 120);
     const terms = q.split(/\s+/).filter(Boolean);
     const countries = selected(params, "country", 80);
+    const university = (params.get("university") ?? "").trim().slice(0, 180);
     const levelsToMatch = selected(params, "level", 80);
     const fieldsToMatch = selected(params, "field", 100);
     const duration = params.get("duration") ?? "";
@@ -29,6 +30,7 @@ export async function GET(req: NextRequest) {
       university: {
         isActive: true,
         ...(countries.length ? { country: { in: countries, mode: "insensitive" } } : {}),
+        ...(university ? { name: { equals: university, mode: "insensitive" } } : {}),
       },
       ...(levelsToMatch.length ? { level: { in: levelsToMatch, mode: "insensitive" } } : {}),
       ...(fieldsToMatch.length ? { field: { in: fieldsToMatch, mode: "insensitive" } } : {}),

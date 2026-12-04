@@ -1,10 +1,10 @@
 import Form from "next/form";
 import Link from "next/link";
 import { Fragment } from "react";
-import { ArrowLeft, ArrowRight, ArrowUpRight, Compass, Search, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, Compass, Search, X } from "lucide-react";
 import { AdPlacementUnit } from "@/components/ad-placement-unit";
 import { ProgramCard } from "@/components/program-card";
-import { getPrograms, getPublicAdPlacements, programLevelLabel } from "@/lib/portal";
+import { catalogHref, getPrograms, getPublicAdPlacements, programLevelLabel } from "@/lib/portal";
 import { singleParam } from "@/lib/search-params";
 import { pageMetadata } from "@/lib/seo";
 import { FilterOptions, FilterPanel } from "./catalog-controls";
@@ -25,6 +25,7 @@ const durations = [
   { value: "over-24", label: "More than 24 months" },
 ];
 const number = new Intl.NumberFormat("en");
+const subjects = ["Business", "Computer Science", "Engineering"];
 
 function selected(raw: string | string[] | undefined, length: number) {
   const values = Array.isArray(raw) ? raw : raw ? [raw] : [];
@@ -55,6 +56,7 @@ function pageNumbers(current: number, last: number) {
 export default async function ApplicationsPage({ searchParams }: { searchParams: SearchParams }) {
   const raw = await searchParams;
   const q = singleParam(raw.q, 120);
+  const university = singleParam(raw.university, 180);
   const country = selected(raw.country, 80);
   const level = selected(raw.level, 80);
   const field = selected(raw.field, 100);
@@ -62,7 +64,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
   const duration = selectedDuration?.value ?? "";
   const sort = raw.sort === "name-desc" ? "name-desc" : "";
   const [catalog, ads] = await Promise.all([
-    getPrograms({ q, country, level, field, duration, sort, page: singleParam(raw.page) || "1" }),
+    getPrograms({ q, country, level, field, university, duration, sort, page: singleParam(raw.page) || "1" }),
     getPublicAdPlacements(),
   ]);
   const placement = ads.placements.find((item) => item.key === "program.list.inline");
@@ -71,13 +73,14 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
   const fieldOptions = options(catalog.filters.fields, field);
   const applied = [
     ...(q ? [{ key: "q", value: q, label: `“${q}”` }] : []),
+    ...(university ? [{ key: "university", value: university, label: university }] : []),
     ...([ ["country", country, countryOptions], ["level", level, levelOptions], ["field", field, fieldOptions] ] as const)
       .flatMap(([key, values, choices]) => choices.filter((choice) => values.includes(choice.value)).map((choice) => ({ key, ...choice }))),
     ...(selectedDuration ? [{ key: "duration", ...selectedDuration }] : []),
   ];
   const params = new URLSearchParams(applied.map(({ key, value }) => [key, value]));
   if (sort) params.set("sort", sort);
-  const filterCount = country.length + level.length + field.length + Number(Boolean(duration));
+  const filterCount = country.length + level.length + field.length + Number(Boolean(duration)) + Number(Boolean(university));
   const { page, pageSize, total, pageCount } = catalog.pagination;
   const pages = pageNumbers(page, pageCount);
 
@@ -89,12 +92,18 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
             <p className={styles.eyebrow}>Study abroad with CheckMyUni</p>
             <h1 id="catalog-heading" className={styles.title}>Find your <em>study program.</em></h1>
             <p className={styles.lead}>Search by subject, compare tuition and course length, and find a program that fits your plans.</p>
+            <Link href="/destinations" className={`${styles.destinationLink} mt-2`}><Compass aria-hidden="true" /> Browse by destination <ArrowUpRight aria-hidden="true" /></Link>
           </div>
-          <Link href="/destinations" className={styles.destinationLink}><Compass aria-hidden="true" /> Browse by destination <ArrowUpRight aria-hidden="true" /></Link>
+          <aside className={styles.subjectPanel} aria-labelledby="catalog-subject-shortcuts">
+            <BookOpen className={styles.subjectIcon} aria-hidden="true" />
+            <h2 id="catalog-subject-shortcuts">Explore by subject</h2>
+            <ul>{subjects.map((subject) => <li key={subject}><Link href={`${catalogHref({ q: subject })}#program-results`}>{subject} <ArrowUpRight aria-hidden="true" /></Link></li>)}</ul>
+          </aside>
         </div>
       </section>
 
       <Form key={params.toString()} action="/applications#program-results" className={`site-container ${styles.workspace}`}>
+        {university && <input type="hidden" name="university" value={university} />}
         <div role="search" aria-label="Find a study program" className={styles.search}>
           <div className={styles.query}>
             <label htmlFor="program-keyword">Program name or subject</label>

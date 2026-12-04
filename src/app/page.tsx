@@ -42,7 +42,7 @@ export default async function LandingPage() {
           </Link>
         </div>
         <header className="portal-enter mx-auto max-w-3xl text-center">
-          <Image src="/checkmyuni-full-logo.png" alt="CheckMyUni" width={160} height={119} priority unoptimized className="mx-auto block h-auto w-40" />
+          <Image src="/checkmyuni-full-logo.png" alt="CheckMyUni" width={160} height={119} priority unoptimized className="mx-auto block h-auto w-40 dark:rounded-lg dark:bg-[#f8f6ee] dark:p-2" />
           <p className="mt-5 text-xs font-extrabold uppercase tracking-[.18em] text-brand-700">CheckMyUni Portal</p>
           <h1 className="mt-2 font-display text-3xl font-extrabold tracking-tight text-navy-950 sm:text-5xl">Welcome. Let’s get you to the right place.</h1>
           <p className="mx-auto mt-4 max-w-2xl text-base leading-7 text-ink-muted sm:text-lg">Choose how you’ll use the portal. New users can create an account from the matching option.</p>

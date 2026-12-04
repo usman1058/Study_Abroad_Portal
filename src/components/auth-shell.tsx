@@ -22,7 +22,7 @@ export function AuthShell({
           ← Back to sign-in options
         </Link>
         <div className={`rounded-xl border border-line bg-white dark:border-navy-700 dark:bg-navy-900 ${wide ? "p-6 sm:p-10" : "p-5 sm:p-8"}`}>
-          <Image src="/checkmyuni-full-logo.png" alt="CheckMyUni" width={132} height={99} priority unoptimized className="mx-auto block h-auto w-[8.25rem]" />
+          <Image src="/checkmyuni-full-logo.png" alt="CheckMyUni" width={132} height={99} priority unoptimized className="mx-auto block h-auto w-[8.25rem] dark:rounded-lg dark:bg-[#f8f6ee] dark:p-2" />
           <h1 className="mt-4 font-display text-2xl font-bold tracking-tight text-navy-900 dark:text-white">{title}</h1>
           <p className="mt-1 mb-6 text-sm text-ink-muted dark:text-slate-400">{subtitle}</p>
           {children}

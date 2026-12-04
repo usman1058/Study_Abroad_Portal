@@ -1,35 +1,26 @@
 import Link from "next/link";
-import { ArrowRight, BookOpenCheck, Building2, MapPin } from "lucide-react";
-import type { PublicDestination } from "@/lib/portal";
+import { ArrowUpRight } from "lucide-react";
+import { catalogHref, destinationHref, type PublicDestination } from "@/lib/portal";
+import styles from "../app/discovery.module.css";
 
 export function DestinationCard({ destination }: { destination: PublicDestination }) {
+  const { slug, country, image, programCount, universityCount, topFields } = destination;
   return (
-    <article className="destination-card surface-card flex h-full min-h-[25rem] flex-col overflow-hidden">
-      <Link
-        href={`/destinations/${encodeURIComponent(destination.slug)}`}
-        className="group flex flex-1 flex-col focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-blue/30"
-        aria-label={`Explore ${destination.country}: ${destination.programCount} programs at ${destination.universityCount} universities`}
-      >
-        <div className="destination-card-image relative h-52 shrink-0 overflow-hidden bg-gradient-to-br from-blue to-violet sm:h-60">
-          <img src={destination.image.imageUrl} alt="" aria-hidden="true" loading="lazy" decoding="async" className="h-full w-full object-cover transition duration-500 ease-out group-hover:scale-[1.04]" />
-          <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-[#101329]/85 via-[#101329]/10 to-transparent" />
-          <div className="absolute inset-x-5 bottom-5 flex items-end justify-between gap-3 text-white sm:inset-x-6">
-            <div><p className="text-xs font-bold uppercase tracking-[.14em] text-white/80">Study destination</p><h3 className="mt-1 font-display text-3xl font-extrabold leading-tight drop-shadow sm:text-4xl">{destination.country}</h3></div>
-            <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/30 bg-white/15 text-sm font-extrabold shadow-lg backdrop-blur-md transition group-hover:-translate-y-1 group-hover:bg-white/25">{destination.country.slice(0, 2).toUpperCase()}</span>
-          </div>
-        </div>
-        <div className="destination-card-content flex flex-1 flex-col p-5 sm:p-6">
-          <div className="grid grid-cols-2 gap-3">
-            <div className="rounded-xl bg-blue-soft/70 p-3"><span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-slate-500"><BookOpenCheck aria-hidden="true" className="h-4 w-4 text-blue" />Programs</span><p className="mt-1 font-display text-xl font-extrabold text-navy">{destination.programCount}</p></div>
-            <div className="rounded-xl bg-violet-soft/70 p-3"><span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-slate-500"><Building2 aria-hidden="true" className="h-4 w-4 text-violet" />Universities</span><p className="mt-1 font-display text-xl font-extrabold text-navy">{destination.universityCount}</p></div>
-          </div>
-          <div className="mt-4 flex min-h-12 items-start gap-2 text-sm leading-6 text-slate-600">
-            <MapPin aria-hidden="true" className="mt-1 h-4 w-4 shrink-0 text-blue" />
-            <p className="line-clamp-2">{destination.topFields.length > 0 ? `Popular areas: ${destination.topFields.slice(0, 3).map((item) => item.field).join(", ")}` : destination.cityCount > 0 ? `${destination.cityCount} cities to explore` : "Explore universities and study programs"}</p>
-          </div>
-          <span className="mt-auto inline-flex items-center justify-between border-t border-slate-100 pt-4 text-sm font-extrabold text-blue-dark">Explore programs <span aria-hidden="true" className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-soft transition group-hover:translate-x-1 group-hover:bg-blue group-hover:text-white"><ArrowRight className="h-4 w-4" /></span></span>
-        </div>
+    <article className={styles.destinationCard}>
+      <Link href={destinationHref(slug)} className={styles.destinationImage} aria-label={`Explore ${country}`}>
+        {/* Country photography is managed in the portal and may use external hosts. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {image.imageUrl && <img src={image.imageUrl} alt="" loading="lazy" decoding="async" />}
+        <h3>{country}</h3>
       </Link>
+      <div className={styles.destinationCopy}>
+        <p><strong>{programCount.toLocaleString("en")} {programCount === 1 ? "program" : "programs"}</strong> · {universityCount.toLocaleString("en")} {universityCount === 1 ? "university" : "universities"}</p>
+        {topFields.length > 0 && <p className="text-sm">{topFields.slice(0, 2).map(({ field }) => field).join(" · ")}</p>}
+        <div className={styles.destinationLinks}>
+          <Link href={destinationHref(slug)} className={styles.textLink} aria-label={`Study guide for ${country}`}>Country guide <ArrowUpRight aria-hidden="true" /></Link>
+          <Link href={catalogHref({ country })} className={`${styles.button} ${styles.primary}`} aria-label={`Browse programs in ${country}`}>Browse programs <ArrowUpRight aria-hidden="true" /></Link>
+        </div>
+      </div>
     </article>
   );
 }

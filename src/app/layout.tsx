@@ -17,17 +17,20 @@ export const metadata: Metadata = {
   },
   description: "Manage study programs, applications, documents, payments, and student support with CheckMyUni.",
   robots: { index: false, follow: false },
+  icons: { icon: "/icon.png?v=green", shortcut: "/icon.png?v=green", apple: "/icon.png?v=green" },
   openGraph: {
     type: "website",
     siteName: "CheckMyUni",
     title: "CheckMyUni Portal",
     description: "Your study programs, applications, documents, and support in one place.",
     url: "https://portal.checkmyuni.com",
+    images: [{ url: "https://checkmyuni.com/checkmyuni-og.jpg?v=green", width: 1200, height: 630, alt: "CheckMyUni study abroad programs and destinations" }],
   },
   twitter: {
-    card: "summary",
+    card: "summary_large_image",
     title: "CheckMyUni Portal",
     description: "Your study programs, applications, documents, and support in one place.",
+    images: ["https://checkmyuni.com/checkmyuni-og.jpg?v=green"],
   },
 };
 

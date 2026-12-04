@@ -28,6 +28,7 @@ export type ProgramFilters = {
   country?: string | string[];
   level?: string | string[];
   field?: string | string[];
+  university?: string;
   duration?: string;
   sort?: string;
   page?: string | number;
@@ -231,4 +232,13 @@ export function formatDuration(months?: number | null) {
 
 export function programHref(program: PublicProgram) {
   return `/applications/${encodeURIComponent(program.slug || program.id)}`;
+}
+
+export function destinationHref(slug: string) {
+  return `/destinations/${encodeURIComponent(slug)}`;
+}
+
+export function catalogHref(filters: Record<string, string> = {}) {
+  const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value));
+  return query.size ? `/applications?${query}` : "/applications";
 }
