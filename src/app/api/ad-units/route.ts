@@ -36,8 +36,17 @@ export async function POST(request: NextRequest) {
     if (input.format === "BANNER" && !adsterraBannerSizes.some((size) => size.value === input.size)) return fail("Choose one of Adsterra’s supported banner sizes.", 422);
     if (input.format !== "BANNER" && input.size !== "") return fail("Only banner units use a fixed size.", 422);
 
+    if (input.format === "SMARTLINK") {
+      try { const url = new URL(input.code); if (url.protocol !== "https:") return fail("Paste an HTTPS Smartlink URL from Adsterra.", 422); }
+      catch { return fail("Paste the Smartlink URL, rather than HTML or script code.", 422); }
+    }
     const current = await getAllAdUnits();
     const id = input.id ?? randomUUID();
+    const previous = current.find((unit) => unit.id === id);
+    if (previous && (previous.format !== input.format || previous.size !== input.size)) {
+      const placements = await getAllAdPlacements();
+      if (placements.some((placement) => placement.unitId === id || placement.mobileUnitId === id)) return fail("This unit is assigned to a page. Add a new unit for a different format or size, then select it on Page placements.", 409);
+    }
     if (!current.some((unit) => unit.id === id) && current.length >= 100) return fail("The ad library is full. Remove an unused unit first.", 422);
     const next = current.filter((unit) => unit.id !== id).map(({ legacy: _legacy, ...unit }) => unit);
     next.push({ id, ...input });

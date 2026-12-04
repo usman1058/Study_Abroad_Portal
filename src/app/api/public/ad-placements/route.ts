@@ -28,7 +28,7 @@ export async function GET() {
       if (!item.enabled) return false;
       const hasCode = item.provider === "ADSENSE"
         ? Boolean(item.adsenseSlot)
-        : Boolean(item.desktopCode && (item.format === "POPUNDER" || item.mobileCode || item.useSameCodeOnMobile));
+        : Boolean(item.desktopCode);
       if (!hasCode) return false;
       if (item.provider === "ADSTERRA" && (item.format === "POPUNDER" || item.format === "SOCIAL_BAR")) {
         const scope = item.key.split(".").slice(0, 2).join(".");

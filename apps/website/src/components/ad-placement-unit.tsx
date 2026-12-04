@@ -74,6 +74,11 @@ export function AdPlacementUnit({ placement, fallbackAdsenseSlot, label = "Adver
   if (mobile === null) return null;
   const code = mobile ? (placement.mobileCode || (placement.useSameCodeOnMobile ? placement.desktopCode : "")) : placement.desktopCode;
   if (!code) return null;
+  if (placement.format === "SMARTLINK") {
+    let href: string;
+    try { const url = new URL(code.trim()); if (url.protocol !== "https:") return null; href = url.href; } catch { return null; }
+    return <aside aria-label={label} className="my-6 rounded-xl border border-slate-200 p-4 text-center"><p className="mb-2 text-xs text-slate-500">Advertisement</p><a href={href} target="_blank" rel="sponsored noopener noreferrer" className="font-semibold text-blue-700 underline">View sponsored offer</a></aside>;
+  }
   const [width, height] = dimensions(mobile ? placement.mobileSize : placement.desktopSize, mobile ? [320, 50] : [728, 90]);
   return <aside aria-label={label} className="my-8 min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-slate-50/70 px-3 py-4 dark:border-slate-700 dark:bg-slate-900/40"><p className="mb-2 text-center text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">{label}</p><div className="mx-auto max-w-full overflow-hidden" style={{ width: `min(100%, ${width}px)`, minHeight: height }}><iframe title={label} sandbox="allow-scripts allow-popups" referrerPolicy="strict-origin-when-cross-origin" loading="lazy" srcDoc={`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;overflow:hidden">${code}</body></html>`} style={{ display: "block", border: 0, width, height, maxWidth: "100%" }} /></div></aside>;
 }

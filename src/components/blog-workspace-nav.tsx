@@ -3,7 +3,7 @@ import { CalendarClock, Newspaper, Settings2 } from "lucide-react";
 
 const links = [
   { href: "/blog", label: "Articles", icon: Newspaper },
-  { href: "/blog/schedule", label: "Publishing planner", icon: CalendarClock },
+  { href: "/blog/schedule", label: "Schedule posts", icon: CalendarClock },
   { href: "/blog/settings", label: "AI settings", icon: Settings2 },
 ];
 
