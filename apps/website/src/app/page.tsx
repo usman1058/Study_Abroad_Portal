@@ -1,86 +1,182 @@
+import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Search } from "lucide-react";
-import { DestinationCard } from "@/components/destination-card";
-import { ProgramCard } from "@/components/program-card";
-import { getDestinations, getPrograms } from "@/lib/portal";
+import { ArrowDown, ArrowRight, ArrowUpRight, BookOpen, Compass, FileCheck, GraduationCap, MapPin, MessageCircle, Plus, Search, Wallet } from "lucide-react";
+import { formatDuration, formatMoney, getDestinations, getPrograms, programHref, programLevelLabel } from "@/lib/portal";
 import { pageMetadata } from "@/lib/seo";
+import styles from "./home.module.css";
 
 export const metadata = pageMetadata({
-  title: "Find study abroad programs",
-  description: "Explore study programs, universities and scholarships by destination.",
+  title: "Find your place to study abroad",
+  description: "Explore international study programs and destinations, compare tuition and requirements, and plan your next step with CheckMyUni.",
   path: "/",
 });
 
 const steps = [
-  { title: "Find a program", detail: "Compare destinations, tuition and upcoming intakes.", href: "/applications" },
-  { title: "Check the requirements", detail: "Review entry criteria, documents and any application fees.", href: "/how-it-works" },
-  { title: "Apply and track your progress", detail: "Use your student account to manage your application and documents.", href: "/get-started" },
+  { icon: Compass, title: "Explore your options", detail: "Search by subject or country and compare programs that fit your goals.", href: "/applications", action: "Find a program" },
+  { icon: FileCheck, title: "Get your documents ready", detail: "Open a program to check its entry criteria, fees, intakes and required documents.", href: "/how-it-works", action: "See how it works" },
+  { icon: GraduationCap, title: "Apply and track your progress", detail: "Use your student account to manage applications, documents and updates in one place.", href: "/get-started", action: "Start an application" },
+];
+
+const subjects = ["Business", "Computer Science", "Engineering"];
+const number = new Intl.NumberFormat("en");
+
+const questions = [
+  { question: "How do I find a program that fits me?", answer: "Start with a subject or country, then narrow the results by study level. Open a program to review its tuition, entry requirements and upcoming intakes." },
+  { question: "Where can I find scholarships?", answer: "Browse the scholarship listings by destination, study level and deadline. Each listing includes its eligibility criteria and links to the provider when available." },
+  { question: "Can I get help before opening an account?", answer: "Yes. You can browse the public catalog, guides and scholarships, or contact an advisor. Create a student account when you’re ready to start an application." },
 ];
 
 export default async function HomePage() {
   const [catalog, destinationCatalog] = await Promise.all([getPrograms({ page: 1 }), getDestinations()]);
   const destinations = destinationCatalog.destinations.filter(({ programCount }) => programCount > 0);
+  const featuredDestinations = [...destinations].sort((a, b) => b.programCount - a.programCount).slice(0, 3);
+  const destinationOptions = destinations.length ? destinations.map(({ country }) => country) : catalog.filters.countries;
 
   return (
-    <>
-      <section className="border-b border-line bg-ivory">
-        <div className="site-container py-14 sm:py-20">
-          <h1 className="hero-title max-w-3xl">Find a study program abroad</h1>
-          <p className="mt-4 max-w-xl text-lg text-muted">Compare universities, entry requirements and tuition before you apply.</p>
-          <form action="/applications" method="get" role="search" aria-label="Find a study program" className="surface-card mt-8 grid max-w-4xl gap-4 p-4 sm:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)_auto] sm:items-end sm:p-5">
-            <div>
-              <label className="field-label" htmlFor="home-keyword">Program or university</label>
-              <input className="field-control" type="search" id="home-keyword" name="q" placeholder="e.g. Computer science" />
-            </div>
-            <div>
-              <label className="field-label" htmlFor="home-country">Destination</label>
-              <select className="field-control" id="home-country" name="country">
-                <option value="">All destinations</option>
-                {destinations.map(({ slug, country }) => <option key={slug} value={country}>{country}</option>)}
-              </select>
-            </div>
-            <button className="btn-primary" type="submit"><Search aria-hidden className="h-4 w-4" /> Find programs</button>
-          </form>
-          {catalog.available && <p className="mt-4 text-sm text-muted">{catalog.pagination.total} study programs in the catalog</p>}
-        </div>
-      </section>
-
-      <section className="section-space">
+    <div className={styles.home}>
+      <section className={styles.hero} aria-labelledby="home-heading">
         <div className="site-container">
-          <div className="section-heading"><h2>Explore by destination</h2></div>
-          {destinations.length > 0 ? (
-            <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {destinations.slice(0, 3).map((destination) => <DestinationCard key={destination.slug} destination={destination} />)}
+          <div className={styles.heroGrid}>
+            <div className={styles.heroCopy}>
+              <p className={styles.eyebrow}><span aria-hidden="true" /> Study abroad with CheckMyUni</p>
+              <h1 id="home-heading" className={styles.heroTitle}>Find your place <em>in the world.</em></h1>
+              <p className={styles.heroLead}>Explore study programs abroad, compare what they cost and see what it takes to apply.</p>
+              <div className={styles.heroActions}>
+                <a href="#program-search" className={styles.primary}>Find a program <ArrowDown aria-hidden="true" /></a>
+                <Link href="/contact" className={styles.textLink}>Talk to an advisor <ArrowUpRight aria-hidden="true" /></Link>
+              </div>
+              {catalog.available && catalog.pagination.total > 0 && (
+                <p className={styles.catalogNote}>
+                  <BookOpen aria-hidden="true" /> {number.format(catalog.pagination.total)} {catalog.pagination.total === 1 ? "program" : "programs"} to explore
+                </p>
+              )}
             </div>
-          ) : <p className="mt-4 text-muted">{destinationCatalog.available ? "New destinations will appear here as programs are listed." : "Destination listings are temporarily unavailable."}</p>}
-          <Link href="/destinations" className="btn-secondary mt-6">All destinations <ArrowRight aria-hidden className="h-4 w-4" /></Link>
-        </div>
-      </section>
+            <div className={styles.heroVisual}>
+              <Image src="/home/campus-walk.webp" alt="" fill loading="eager" fetchPriority="high" sizes="(max-width: 760px) 95vw, (max-width: 1240px) 47vw, 570px" className={styles.heroImage} />
+            </div>
+          </div>
 
-      {catalog.programs.length > 0 && <section className="section-space border-y border-line bg-ivory">
-        <div className="site-container">
-          <div className="section-heading"><h2>Study programs</h2></div>
-          <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{catalog.programs.slice(0, 3).map((program) => <ProgramCard key={program.id} program={program} />)}</div>
-          <Link href="/applications" className="btn-secondary mt-6">Browse all programs <ArrowRight aria-hidden className="h-4 w-4" /></Link>
-        </div>
-      </section>}
-
-      <section className="section-space">
-        <div className="site-container">
-          <div className="section-heading"><h2>How to apply</h2></div>
-          <ol className="mt-6 grid list-decimal gap-6 pl-5 marker:font-semibold marker:text-blue sm:grid-cols-3">
-            {steps.map(({ title, detail, href }) => <li key={title} className="pl-2">
-              <h3 className="text-lg font-bold"><Link className="text-blue underline-offset-4 hover:underline" href={href}>{title}</Link></h3>
-              <p className="mt-2 text-muted">{detail}</p>
-            </li>)}
-          </ol>
-          <div className="mt-10 flex flex-wrap gap-3">
-            <Link href="/scholarships" className="btn-secondary">Find scholarships</Link>
-            <Link href="/blog" className="btn-secondary">Read study guides</Link>
-            <Link href="/contact" className="btn-primary">Talk to an advisor</Link>
+          <div id="program-search" className={styles.searchPanel}>
+            <h2>Find a study program</h2>
+            <form action="/applications" method="get" role="search" aria-label="Find a study program" className={styles.searchForm}>
+              <div className={styles.searchField}>
+                <label htmlFor="home-keyword">Program name or subject</label>
+                <div className={styles.inputWrap}><Search aria-hidden="true" /><input type="search" id="home-keyword" name="q" placeholder="e.g. Computer science" /></div>
+              </div>
+              <div className={styles.searchField}>
+                <label htmlFor="home-country">Destination</label>
+                <div className={styles.inputWrap}><MapPin aria-hidden="true" /><select id="home-country" name="country">
+                  <option value="">All destinations</option>
+                  {destinationOptions.map((country) => <option key={country} value={country}>{country}</option>)}
+                </select></div>
+              </div>
+              <button type="submit" className={styles.primary}>Search programs <ArrowRight aria-hidden="true" /></button>
+            </form>
+            <div className={styles.subjects}>
+              <span>Search by subject</span>
+              {subjects.map((subject) => <Link key={subject} href={"/applications?" + new URLSearchParams({ q: subject })}>{subject}</Link>)}
+            </div>
           </div>
         </div>
       </section>
-    </>
+
+      <section className={styles.section} aria-labelledby="home-destinations">
+        <div className="site-container">
+          <div className={styles.sectionHead} data-home-reveal>
+            <div><p className={styles.eyebrow}><span aria-hidden="true" /> Destinations</p><h2 id="home-destinations">Where would you study?</h2><p>Compare programs and universities by country.</p></div>
+            <Link href="/destinations" className={styles.textLink}>All destinations <ArrowUpRight aria-hidden="true" /></Link>
+          </div>
+          {featuredDestinations.length ? <div className={styles.destinationGrid} data-home-reveal>
+            {featuredDestinations.map(({ slug, country, image, programCount, universityCount }) => (
+              <Link key={slug} className={styles.destination} href={"/destinations/" + encodeURIComponent(slug)}>
+                {/* Destination photos are managed by the portal and may use external image hosts. */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={image.imageUrl} alt="" loading="lazy" decoding="async" />
+                <div className={styles.destinationCaption}>
+                  <div><h3>{country}</h3><p>{number.format(programCount)} {programCount === 1 ? "program" : "programs"} · {number.format(universityCount)} {universityCount === 1 ? "university" : "universities"}</p></div>
+                  <span className={styles.circle}><ArrowUpRight aria-hidden="true" /></span>
+                </div>
+              </Link>
+            ))}
+          </div> : <p className={styles.empty}>{destinationCatalog.available ? "Destinations will appear here as programs are added." : "Destination listings are temporarily unavailable. You can still use the program search."}</p>}
+        </div>
+      </section>
+
+      <section className={styles.programSection} aria-labelledby="home-programs">
+        <div className={`site-container ${styles.programLayout}`} data-home-reveal>
+          <div className={styles.programIntro}>
+            <p className={styles.eyebrow}><span aria-hidden="true" /> The catalog</p>
+            <h2 id="home-programs">Study programs to explore.</h2>
+            <p>Compare tuition, study levels and course length before opening a full listing.</p>
+            <Link href="/applications" className={styles.primary}>Browse all programs <ArrowRight aria-hidden="true" /></Link>
+          </div>
+          {catalog.programs.length ? <ul className={styles.programList}>
+            {catalog.programs.slice(0, 3).map((program) => (
+              <li key={program.id}>
+                <Link href={programHref(program)} className={styles.programRow}>
+                  <div className={styles.programIdentity}>
+                    <span className={styles.iconTile}><GraduationCap aria-hidden="true" /></span>
+                    <div><p className={styles.programLevel}>{programLevelLabel(program.level)} · {program.university.country}</p><h3>{program.name}</h3><p className={styles.programUniversity}>{program.university.name}</p></div>
+                  </div>
+                  <div className={styles.programFee}><span>Listed tuition</span><strong>{formatMoney(program.tuitionFee)}</strong>{program.courseDurationMonths ? <small>{formatDuration(program.courseDurationMonths)}</small> : null}</div>
+                  <ArrowUpRight className={styles.programArrow} aria-hidden="true" />
+                </Link>
+              </li>
+            ))}
+          </ul> : <p className={styles.empty}>{catalog.available ? "Programs will appear here as listings are added." : "Program listings are temporarily unavailable. Try the catalog again shortly."}</p>}
+        </div>
+      </section>
+
+      <section className={styles.section} aria-labelledby="home-steps">
+        <div className="site-container">
+          <div className={styles.sectionHead} data-home-reveal>
+            <div><p className={styles.eyebrow}><span aria-hidden="true" /> The application process</p><h2 id="home-steps">From first search to application.</h2></div>
+          </div>
+          <ol className={styles.steps} data-home-reveal>
+            {steps.map(({ icon: Icon, title, detail, href, action }, index) => (
+              <li key={title}>
+                <div className={styles.stepTop}><span className={styles.iconTile}><Icon aria-hidden="true" /></span><span>Step {index + 1}</span></div>
+                <h3>{title}</h3><p>{detail}</p>
+                <Link href={href} className={styles.textLink}>{action} <ArrowUpRight aria-hidden="true" /></Link>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      <section className={styles.resources} aria-labelledby="home-resources">
+        <div className="site-container" data-home-reveal>
+          <div className={styles.sectionHead}><div><p className={styles.eyebrow}><span aria-hidden="true" /> Plan ahead</p><h2 id="home-resources">Prepare for studying abroad.</h2></div></div>
+          <div className={styles.resourceGrid}>
+            <Link href="/scholarships" className={styles.resource}>
+              <span className={styles.iconTile}><Wallet aria-hidden="true" /></span>
+              <div><h3>Find funding for your studies</h3><p>Explore scholarships, eligibility and application deadlines.</p></div>
+              <span className={styles.circle}><ArrowUpRight aria-hidden="true" /></span>
+            </Link>
+            <Link href="/blog" className={styles.resource}>
+              <span className={styles.iconTile}><BookOpen aria-hidden="true" /></span>
+              <div><h3>Read the study abroad guides</h3><p>Get practical help with planning, applications and student life.</p></div>
+              <span className={styles.circle}><ArrowUpRight aria-hidden="true" /></span>
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      <section className={styles.section} aria-labelledby="home-faq">
+        <div className={`site-container ${styles.faqLayout}`} data-home-reveal>
+          <div><p className={styles.eyebrow}><span aria-hidden="true" /> Frequently asked questions</p><h2 id="home-faq">Before you get started.</h2><Link href="/faq" className={styles.textLink}>See all FAQs <ArrowUpRight aria-hidden="true" /></Link></div>
+          <div className={styles.questions}>
+            {questions.map(({ question, answer }) => <details key={question} name="home-questions"><summary>{question}<Plus aria-hidden="true" /></summary><p>{answer}</p></details>)}
+          </div>
+        </div>
+      </section>
+
+      <section className={styles.closing} aria-labelledby="home-contact">
+        <div className={`site-container ${styles.closingInner}`} data-home-reveal>
+          <div><h2 id="home-contact">Ready to take the next step?</h2><p>Start with the catalog or talk through your options with an advisor.</p></div>
+          <div className={styles.closingActions}><Link href="/applications" className={styles.primary}>Explore programs <ArrowRight aria-hidden="true" /></Link><Link href="/contact" className={styles.textLink}><MessageCircle aria-hidden="true" /> Talk to an advisor</Link></div>
+        </div>
+      </section>
+    </div>
   );
 }
