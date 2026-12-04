@@ -1,13 +1,13 @@
 .home {
-  --ink: #152b25;
-  --muted: #455a51;
-  --green: #164e3e;
-  --green-deep: #103a30;
-  --paper: #f8f6ee;
-  --line: #d6ded5;
-  --leaf: #e7efd9;
-  --lime: #d5ed96;
-  --editorial: Georgia, "Times New Roman", serif;
+  --ink: var(--public-ink);
+  --muted: var(--public-muted);
+  --green: var(--public-green);
+  --green-deep: var(--public-green-deep);
+  --paper: var(--public-paper);
+  --line: var(--public-line);
+  --leaf: var(--public-leaf);
+  --lime: var(--public-lime);
+  --editorial: var(--public-editorial);
   background: #fff;
   color: var(--ink);
 }
@@ -152,7 +152,7 @@
   box-shadow: 0 24px 64px -44px #102e23;
 }
 
-.heroImage { object-fit: cover; object-position: center 43%; }
+.heroImage { object-fit: cover; object-position: center 32%; }
 
 .searchPanel {
   position: relative;
@@ -223,6 +223,9 @@
   grid-template-columns: 1.2fr 1fr 1fr;
   gap: .85rem;
 }
+
+.destinationGrid:has(> :last-child:nth-child(2)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.destinationGrid:has(> :only-child) { grid-template-columns: minmax(0, 38rem); }
 
 .destination {
   position: relative;
@@ -368,27 +371,38 @@
   from { opacity: .35; transform: translateY(18px); }
   to { opacity: 1; transform: translateY(0); }
 }
+@keyframes home-reveal {
+  from { opacity: .48; transform: translateY(24px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes home-photo {
+  from { scale: 1.05; }
+  to { scale: 1; }
+}
 @keyframes home-answer {
   from { opacity: .35; transform: translateY(-4px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .heroCopy, .heroVisual, .searchPanel { animation: home-enter .64s cubic-bezier(.2,.75,.25,1) both; }
+  .heroCopy > *, .heroVisual, .searchPanel { animation: home-enter .66s cubic-bezier(.2,.75,.25,1) both; }
+  .heroCopy > :nth-child(2) { animation-delay: .07s; }
+  .heroCopy > :nth-child(3) { animation-delay: .14s; }
+  .heroCopy > :nth-child(n + 4) { animation-delay: .2s; }
   .heroVisual { animation-delay: .09s; }
-  .searchPanel { animation-delay: .16s; }
+  .heroImage { animation: home-photo 1.15s cubic-bezier(.2,.75,.25,1) both; }
+  .searchPanel { animation-delay: .2s; }
+  .home [data-home-reveal][data-home-entered]:not(:focus-within) { animation: home-reveal .62s cubic-bezier(.2,.75,.25,1) both; }
+  .heroCopy > :focus-within, .searchPanel:focus-within { animation: none; }
   .questions details[open] > p { animation: home-answer .23s ease-out both; }
-  @supports (animation-timeline: view()) {
-    .home [data-home-reveal] {
-      animation: home-enter .7s linear both;
-      animation-timeline: view();
-      animation-range: entry 0% cover 25%;
-    }
+  @media (min-width: 761px) {
+    .home :is(.destinationGrid, .steps, .resourceGrid) > [data-home-entered]:nth-child(2) { animation-delay: .09s; }
+    .home :is(.destinationGrid, .steps) > [data-home-entered]:nth-child(3) { animation-delay: .18s; }
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .home :is(.primary, .destination img, .circle, .resource, .programArrow) { transition: none; }
+  .home :is(.primary, .destination img, .circle, .resource, .programArrow, .questions summary svg) { transition: none; }
   .home :is(.primary, .destination img, .circle, .resource, .programArrow):hover,
   .destination:hover img, .destination:focus-visible img,
   :is(.destination, .resource):hover .circle, .programRow:hover .programArrow {
@@ -407,7 +421,7 @@
   .heroGrid { grid-template-columns: 1fr; gap: 0; }
   .heroCopy { padding-block: 0; }
   .heroVisual { margin-top: 1.6rem; aspect-ratio: 1.65; border-radius: 1rem; }
-  .heroImage { object-position: center 37%; }
+  .heroImage { object-position: center 20%; }
   .programLayout, .faqLayout { grid-template-columns: 1fr; }
   :global(#main-content) .home h1.heroTitle { font-size: clamp(3.1rem, 11vw, 5.45rem); }
   .searchForm { grid-template-columns: 1fr 1fr; }
@@ -419,8 +433,7 @@
 @media (max-width: 460px) {
   .hero { padding-top: 2rem; }
   .heroVisual { aspect-ratio: 2.05; }
-  .heroImage { object-position: center 34%; }
-  .searchForm, .destinationGrid { grid-template-columns: 1fr; }
+  .searchForm, .destinationGrid, .destinationGrid:has(> :last-child:nth-child(2)) { grid-template-columns: 1fr; }
   .destination { min-height: 13.5rem; }
   .programRow { grid-template-columns: minmax(0, 1fr) auto; gap: .45rem .65rem; }
   .programFee { grid-column: 1; grid-row: 2; }

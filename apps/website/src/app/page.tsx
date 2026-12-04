@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowDown, ArrowRight, ArrowUpRight, BookOpen, Compass, FileCheck, GraduationCap, MapPin, MessageCircle, Plus, Search, Wallet } from "lucide-react";
+import { HomeMotion } from "@/components/home-motion";
 import { formatDuration, formatMoney, getDestinations, getPrograms, programHref, programLevelLabel } from "@/lib/portal";
 import { pageMetadata } from "@/lib/seo";
 import styles from "./home.module.css";
@@ -34,6 +35,7 @@ export default async function HomePage() {
 
   return (
     <div className={styles.home}>
+      <HomeMotion />
       <section className={styles.hero} aria-labelledby="home-heading">
         <div className="site-container">
           <div className={styles.heroGrid}>
@@ -52,7 +54,7 @@ export default async function HomePage() {
               )}
             </div>
             <div className={styles.heroVisual}>
-              <Image src="/home/campus-walk.webp" alt="" fill loading="eager" fetchPriority="high" sizes="(max-width: 760px) 95vw, (max-width: 1240px) 47vw, 570px" className={styles.heroImage} />
+              <Image src="/home/campus-conversation.webp" alt="" fill loading="eager" fetchPriority="high" sizes="(max-width: 760px) 95vw, (max-width: 1240px) 47vw, 570px" className={styles.heroImage} />
             </div>
           </div>
 
@@ -86,9 +88,9 @@ export default async function HomePage() {
             <div><p className={styles.eyebrow}><span aria-hidden="true" /> Destinations</p><h2 id="home-destinations">Where would you study?</h2><p>Compare programs and universities by country.</p></div>
             <Link href="/destinations" className={styles.textLink}>All destinations <ArrowUpRight aria-hidden="true" /></Link>
           </div>
-          {featuredDestinations.length ? <div className={styles.destinationGrid} data-home-reveal>
+          {featuredDestinations.length ? <div className={styles.destinationGrid}>
             {featuredDestinations.map(({ slug, country, image, programCount, universityCount }) => (
-              <Link key={slug} className={styles.destination} href={"/destinations/" + encodeURIComponent(slug)}>
+              <Link key={slug} className={styles.destination} href={"/destinations/" + encodeURIComponent(slug)} data-home-reveal>
                 {/* Destination photos are managed by the portal and may use external image hosts. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={image.imageUrl} alt="" loading="lazy" decoding="async" />
@@ -132,9 +134,9 @@ export default async function HomePage() {
           <div className={styles.sectionHead} data-home-reveal>
             <div><p className={styles.eyebrow}><span aria-hidden="true" /> The application process</p><h2 id="home-steps">From first search to application.</h2></div>
           </div>
-          <ol className={styles.steps} data-home-reveal>
+          <ol className={styles.steps}>
             {steps.map(({ icon: Icon, title, detail, href, action }, index) => (
-              <li key={title}>
+              <li key={title} data-home-reveal>
                 <div className={styles.stepTop}><span className={styles.iconTile}><Icon aria-hidden="true" /></span><span>Step {index + 1}</span></div>
                 <h3>{title}</h3><p>{detail}</p>
                 <Link href={href} className={styles.textLink}>{action} <ArrowUpRight aria-hidden="true" /></Link>
@@ -145,15 +147,15 @@ export default async function HomePage() {
       </section>
 
       <section className={styles.resources} aria-labelledby="home-resources">
-        <div className="site-container" data-home-reveal>
-          <div className={styles.sectionHead}><div><p className={styles.eyebrow}><span aria-hidden="true" /> Plan ahead</p><h2 id="home-resources">Prepare for studying abroad.</h2></div></div>
+        <div className="site-container">
+          <div className={styles.sectionHead} data-home-reveal><div><p className={styles.eyebrow}><span aria-hidden="true" /> Plan ahead</p><h2 id="home-resources">Prepare for studying abroad.</h2></div></div>
           <div className={styles.resourceGrid}>
-            <Link href="/scholarships" className={styles.resource}>
+            <Link href="/scholarships" className={styles.resource} data-home-reveal>
               <span className={styles.iconTile}><Wallet aria-hidden="true" /></span>
               <div><h3>Find funding for your studies</h3><p>Explore scholarships, eligibility and application deadlines.</p></div>
               <span className={styles.circle}><ArrowUpRight aria-hidden="true" /></span>
             </Link>
-            <Link href="/blog" className={styles.resource}>
+            <Link href="/blog" className={styles.resource} data-home-reveal>
               <span className={styles.iconTile}><BookOpen aria-hidden="true" /></span>
               <div><h3>Read the study abroad guides</h3><p>Get practical help with planning, applications and student life.</p></div>
               <span className={styles.circle}><ArrowUpRight aria-hidden="true" /></span>
