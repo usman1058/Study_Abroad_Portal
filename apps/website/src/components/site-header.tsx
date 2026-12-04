@@ -54,7 +54,7 @@ export function SiteHeader({ destinations, signInHref }: { destinations: Destina
     <header ref={header} className="site-header sticky top-0 z-40">
       <div className="site-container site-header-row">
         <Link href="/" aria-label="CheckMyUni home" className="site-header-logo">
-          <Image src="/checkmyuni-full-logo.png" alt="" width={128} height={95} priority unoptimized className="h-full w-full object-contain" />
+          <Image src="/checkmyuni-logo-green.svg" alt="" width={476} height={354} priority unoptimized className="h-full w-full object-contain" />
         </Link>
         <nav aria-label="Main navigation" className="site-nav-bar">
           {link(primaryLinks[0])}

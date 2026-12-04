@@ -48,7 +48,7 @@ export default async function WebsiteLayout({ children }: Readonly<{ children: R
       "@id": "https://checkmyuni.com/#organization",
       name: "CheckMyUni",
       url: "https://checkmyuni.com",
-      logo: "https://checkmyuni.com/checkmyuni-full-logo.png",
+      logo: "https://checkmyuni.com/checkmyuni-logo-green.svg",
       description: "CheckMyUni helps students and education consultants explore study-abroad programs and get support with student visa applications.",
       email: "info@checkmyuni.com",
       contactPoint: { "@type": "ContactPoint", contactType: "customer support", email: "info@checkmyuni.com" },

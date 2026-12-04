@@ -49,7 +49,7 @@ export function SiteFooter() {
         <div className="site-container flex flex-wrap items-center justify-between gap-x-8 gap-y-3 py-4 text-xs">
           <div className="flex items-center gap-3">
             <Link href="/" aria-label="CheckMyUni home" className="site-footer-logo">
-              <Image src="/checkmyuni-full-logo.png" alt="" width={144} height={107} unoptimized className="block h-auto w-full" />
+              <Image src="/checkmyuni-logo-green.svg" alt="" width={476} height={354} unoptimized className="block h-auto w-full" />
             </Link>
             <p>© {new Date().getFullYear()} CheckMyUni</p>
           </div>
