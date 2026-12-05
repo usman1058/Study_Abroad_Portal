@@ -80,11 +80,29 @@ function DesktopDisclosure({ label, active, children }: { label: string; active:
   </details>;
 }
 
-export function SiteHeader({ destinations, signInHref }: { destinations: Destination[]; signInHref: string }) {
+export function DestinationLinks({ destinations }: { destinations: Destination[] }) {
+  const pathname = usePathname();
+  if (!destinations.length) return null;
+
+  return <ul aria-label="Destinations by country" className="grid max-h-64 gap-0.5 overflow-y-auto pt-1">
+    {destinations.map(({ slug, country, programCount }) => {
+      const href = `/destinations/${encodeURIComponent(slug)}`;
+      return <li key={slug}><Link href={href} aria-current={pathname === href ? "page" : undefined} className="site-nav-link flex justify-between">
+        <span className="flex items-center gap-2"><MapPin aria-hidden="true" className="h-4 w-4" />{country}</span>
+        <span className="site-nav-count">{programCount} {programCount === 1 ? "program" : "programs"}</span>
+      </Link></li>;
+    })}
+  </ul>;
+}
+
+export function SiteHeader({ destinationLinks, signInHref }: { destinationLinks: ReactNode; signInHref: string }) {
   const pathname = usePathname();
   const header = useRef<HTMLElement>(null);
+  const lastPathname = useRef(pathname);
 
   useEffect(() => {
+    if (lastPathname.current === pathname) return;
+    lastPathname.current = pathname;
     header.current?.querySelectorAll("details[open]").forEach((details) => details.removeAttribute("open"));
   }, [pathname]);
 
@@ -127,16 +145,7 @@ export function SiteHeader({ destinations, signInHref }: { destinations: Destina
                 <span><strong>All destinations</strong><small>Compare countries and study options</small></span>
                 <ArrowUpRight aria-hidden="true" className="h-4 w-4" />
               </Link>
-              {destinations.length > 0 && (
-                <ul aria-label="Destinations by country" className="grid max-h-64 gap-0.5 overflow-y-auto pt-1">
-                  {destinations.map(({ slug, country, programCount }) => (
-                    <li key={slug}><Link href={`/destinations/${encodeURIComponent(slug)}`} aria-current={pathname === `/destinations/${encodeURIComponent(slug)}` ? "page" : undefined} className="site-nav-link flex justify-between">
-                      <span className="flex items-center gap-2"><MapPin aria-hidden="true" className="h-4 w-4" />{country}</span>
-                      <span className="site-nav-count">{programCount} {programCount === 1 ? "program" : "programs"}</span>
-                    </Link></li>
-                  ))}
-                </ul>
-              )}
+              {destinationLinks}
             </div>
           </DesktopDisclosure>
           {primaryLinks.slice(1).map(link)}

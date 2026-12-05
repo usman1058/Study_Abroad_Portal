@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Inter, Plus_Jakarta_Sans } from "next/font/google";
-import { SiteHeader } from "@/components/site-header";
+import { DestinationLinks, SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { WhatsAppContactButton } from "@/components/whatsapp-contact-button";
 import { getDestinations, portalUrl } from "@/lib/portal";
@@ -40,10 +40,10 @@ export const metadata: Metadata = {
   },
 };
 
-async function Navigation() {
+async function NavigationDestinations() {
   const destinationCatalog = await getDestinations();
   const destinations = destinationCatalog.destinations.filter(({ programCount }) => programCount > 0).map(({ country, slug, programCount }) => ({ country, slug, programCount }));
-  return <SiteHeader destinations={destinations} signInHref={portalUrl("/")} />;
+  return <DestinationLinks destinations={destinations} />;
 }
 
 export default function WebsiteLayout({ children }: Readonly<{ children: React.ReactNode }>) {
@@ -70,7 +70,7 @@ export default function WebsiteLayout({ children }: Readonly<{ children: React.R
   return <html lang="en" className={`${inter.variable} ${jakarta.variable}`}><body>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }} />
     <a className="skip-link" href="#main-content">Skip to content</a>
-    <Suspense fallback={<SiteHeader destinations={[]} signInHref={portalUrl("/")} />}><Navigation /></Suspense>
+    <SiteHeader signInHref={portalUrl("/")} destinationLinks={<Suspense><NavigationDestinations /></Suspense>} />
     <main id="main-content">{children}</main>
     <SiteFooter />
     <Suspense><WhatsAppContactButton /></Suspense>
