@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowRight, ArrowUpRight, BriefcaseBusiness, Compass, GraduationCap, MessageCircle, ShieldCheck } from "lucide-react";
-import { PortalBrand } from "@/components/portal-auth-frame";
+import { PortalBrand, PortalGuide } from "@/components/portal-auth-frame";
 import { currentUser } from "@/lib/session";
 import styles from "@/components/portal-entry.module.css";
 
@@ -32,40 +32,43 @@ export default async function LandingPage() {
     <main className={styles.page} data-portal-entry>
       <div className={styles.container}>
         <PortalBrand backHref="https://checkmyuni.com" backLabel="Back to CheckMyUni home" />
-        <div className={styles.launcher}>
-          <header className={styles.entryIntro}>
-            <p className={styles.kicker}>CheckMyUni portal</p>
-            <h1 className={styles.title}>Choose your <em>workspace.</em></h1>
-            <p>Choose your role to sign in or get started.</p>
-          </header>
+        <div className={styles.split}>
+          <section className={styles.launcher} aria-labelledby="workspace-title">
+            <header className={styles.entryIntro}>
+              <p className={styles.kicker}>CheckMyUni portal</p>
+              <h1 id="workspace-title" className={styles.title}>Choose your <em>workspace.</em></h1>
+              <p>Choose your role to sign in or get started.</p>
+            </header>
 
-          <fieldset className={styles.workspace}>
-            <legend className="sr-only">Workspace type</legend>
-            <div className={styles.roleOptions}>
-              {pathways.map(({ id, title, icon: Icon }, index) => (
-                <label key={id} className={styles.roleOption}>
-                  <input className="sr-only" type="radio" name="workspace" value={id} defaultChecked={index === 0} />
-                  <span><Icon aria-hidden="true" />{title}</span>
-                </label>
+            <fieldset className={styles.workspace}>
+              <legend className="sr-only">Workspace type</legend>
+              <div className={styles.roleOptions}>
+                {pathways.map(({ id, title, icon: Icon }, index) => (
+                  <label key={id} className={styles.roleOption}>
+                    <input className="sr-only" type="radio" name="workspace" value={id} defaultChecked={index === 0} />
+                    <span><Icon aria-hidden="true" />{title}</span>
+                  </label>
+                ))}
+              </div>
+              {pathways.map(({ id, heading, description, signup }) => (
+                <section key={id} data-workspace={id} className={styles.workspacePanel} aria-labelledby={`${id}-workspace`}>
+                  <h2 id={`${id}-workspace`}>{heading}</h2>
+                  <p>{description}</p>
+                  <div className={styles.actions}>
+                    <Link href={`/${id}/login`} prefetch={false} className={styles.primary}>Sign in <ArrowRight aria-hidden="true" /></Link>
+                    <Link href={`/${id}/signup`} prefetch={false} className={styles.secondary}>{signup} <ArrowUpRight aria-hidden="true" /></Link>
+                  </div>
+                  {id === "partner" && <p className={styles.approvalNote}><ShieldCheck aria-hidden="true" /> Portal access follows approval.</p>}
+                </section>
               ))}
-            </div>
-            {pathways.map(({ id, heading, description, signup }) => (
-              <section key={id} data-workspace={id} className={styles.workspacePanel} aria-labelledby={`${id}-workspace`}>
-                <h2 id={`${id}-workspace`}>{heading}</h2>
-                <p>{description}</p>
-                <div className={styles.actions}>
-                  <Link href={`/${id}/login`} prefetch={false} className={styles.primary}>Sign in <ArrowRight aria-hidden="true" /></Link>
-                  <Link href={`/${id}/signup`} prefetch={false} className={styles.secondary}>{signup} <ArrowUpRight aria-hidden="true" /></Link>
-                </div>
-                {id === "partner" && <p className={styles.approvalNote}><ShieldCheck aria-hidden="true" /> Portal access follows approval.</p>}
-              </section>
-            ))}
-          </fieldset>
+            </fieldset>
 
-          <nav className={styles.entrySupport} aria-label="Portal help">
-            <Link href="https://checkmyuni.com/applications"><Compass aria-hidden="true" /> Browse programs</Link>
-            <Link href="https://checkmyuni.com/contact"><MessageCircle aria-hidden="true" /> Get help</Link>
-          </nav>
+            <nav className={styles.entrySupport} aria-label="Portal help">
+              <Link href="https://checkmyuni.com/applications"><Compass aria-hidden="true" /> Browse programs</Link>
+              <Link href="https://checkmyuni.com/contact"><MessageCircle aria-hidden="true" /> Get help</Link>
+            </nav>
+          </section>
+          <PortalGuide image="/portal/campus.webp" title="Your application, from shortlist to decision." text="The portal keeps program choices, application documents, and advisor messages in one place." />
         </div>
       </div>
     </main>

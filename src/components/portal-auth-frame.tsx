@@ -1,21 +1,21 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, BriefcaseBusiness, Compass, FileCheck2, GraduationCap, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Check } from "lucide-react";
 import type { ReactNode } from "react";
 import styles from "./portal-entry.module.css";
 
 const accountDetails = {
   student: {
+    image: "/portal/campus.webp",
     label: "Student workspace",
-    heading: "Your next step starts here.",
-    description: "Return to your shortlist, organize application documents, and keep track of what comes next.",
-    icon: GraduationCap,
+    login: { title: "Pick up where you left off.", text: "Open your shortlist, check application updates, or reply to your advisor." },
+    signup: { title: "Get ready to apply.", text: "Create an account to save programs, organize documents, and track your applications in one place." },
   },
   partner: {
+    image: "/portal/advising.webp",
     label: "Partner workspace",
-    heading: "Support students as a team.",
-    description: "Use your organization’s workspace to manage student records and application work.",
-    icon: BriefcaseBusiness,
+    login: { title: "Support students as a team.", text: "Use your approved organization account to manage student records and application work." },
+    signup: { title: "Have these details ready.", text: "CheckMyUni reviews your organization’s application before enabling access.", checklist: ["Organization and authorized contact details", "Business registration or agency licence", "Supporting documents, if available"] },
   },
 };
 
@@ -30,6 +30,30 @@ export function PortalBrand({ backHref, backLabel }: { backHref: string; backLab
   </header>;
 }
 
+export function PortalGuide({ image, title, text, checklist, links }: {
+  image: string;
+  title: string;
+  text: string;
+  checklist?: readonly string[];
+  links?: readonly { href: string; label: string }[];
+}) {
+  return <aside className={styles.guide} aria-labelledby="portal-guide-heading">
+    <div className={styles.guideInner}>
+      <div className={styles.guidePhoto}>
+        <Image src={image} alt="" fill sizes="(max-width: 820px) 94vw, (max-width: 1300px) 44vw, 560px" />
+      </div>
+      <div className={styles.guideCopy}>
+        <h2 id="portal-guide-heading">{title}</h2>
+        <p>{text}</p>
+        {checklist && <ul>{checklist.map((item) => <li key={item}><Check aria-hidden="true" /> {item}</li>)}</ul>}
+        {links && <div className={styles.guideLinks}>{links.map(({ href, label }) => (
+          <Link key={href} href={href} className={styles.sideLink}>{label} <ArrowUpRight aria-hidden="true" /></Link>
+        ))}</div>}
+      </div>
+    </div>
+  </aside>;
+}
+
 export function PortalAuthFrame({ audience, mode, title, subtitle, children, footer }: {
   audience: keyof typeof accountDetails;
   mode: "login" | "signup";
@@ -38,15 +62,19 @@ export function PortalAuthFrame({ audience, mode, title, subtitle, children, foo
   children: ReactNode;
   footer: ReactNode;
 }) {
-  const { label, heading, description, icon: Icon } = accountDetails[audience];
+  const { label, image, [mode]: guide } = accountDetails[audience];
   const partner = audience === "partner";
   const partnerSignup = partner && mode === "signup";
+  const guideLinks = partner
+    ? [{ href: "https://checkmyuni.com/contact", label: "Get help with partner access" }]
+    : [{ href: "https://checkmyuni.com/applications", label: "Browse the program catalog" }];
+  if (!partner && mode === "login") guideLinks.push({ href: "https://checkmyuni.com/contact", label: "Get help" });
 
   return (
     <main className={styles.page} data-portal-entry>
       <div className={styles.container}>
         <PortalBrand backHref="/" backLabel="All sign-in options" />
-        <div className={styles.authGrid} data-wide={partnerSignup} data-mode={mode}>
+        <div className={styles.split} data-wide={partnerSignup}>
           <section className={styles.formCard} aria-labelledby="auth-title">
             <div className={styles.formIntro}>
               <p className={styles.kicker}>{label}</p>
@@ -57,22 +85,7 @@ export function PortalAuthFrame({ audience, mode, title, subtitle, children, foo
             <div className={styles.formFooter}>{footer}</div>
           </section>
 
-          {mode === "login" ? (
-            <aside className={styles.loginHelp} aria-label="Sign-in help">
-              {partner ? <p><ShieldCheck aria-hidden="true" /> Portal access follows approval.</p> :
-                <Link href="https://checkmyuni.com/applications" className={styles.sideLink}><Compass aria-hidden="true" /> Browse the program catalog</Link>}
-              <Link href="https://checkmyuni.com/contact" className={styles.sideLink}>Get help</Link>
-            </aside>
-          ) : <aside className={styles.side}>
-            <span className={styles.sideIcon}><Icon aria-hidden="true" /></span>
-            <h2>{heading}</h2>
-            <p>{description}</p>
-            {partnerSignup ? (
-              <div className={styles.sideNote}><FileCheck2 aria-hidden="true" /><p>Have your business registration and any supporting documents ready. We review your application before enabling access.</p></div>
-            ) : (
-              <Link href="https://checkmyuni.com/applications" className={styles.sideLink}><Compass aria-hidden="true" /> Browse the program catalog</Link>
-            )}
-          </aside>}
+          <PortalGuide image={image} {...guide} links={guideLinks} />
         </div>
       </div>
     </main>

@@ -116,6 +116,32 @@ test.describe("Public pages (no auth)", () => {
     }
   });
 
+  test("portal entry pairs guidance with desktop forms and shows the controls first on mobile", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    for (const [path, heading] of [
+      ["/", "Choose your workspace."],
+      ["/student/login", "Student Login"],
+      ["/student/signup", "Student Signup"],
+      ["/partner/login", "Partner Login"],
+      ["/partner/signup", "Partner Signup"],
+    ] as const) {
+      const controls = page.getByRole("region", { name: heading, exact: true });
+      const guide = page.locator("aside[aria-labelledby='portal-guide-heading']");
+      await page.setViewportSize({ width: 1366, height: 850 });
+      await page.goto(path);
+      const desktopControls = (await controls.boundingBox())!;
+      const desktopGuide = (await guide.boundingBox())!;
+      expect(desktopControls.x + desktopControls.width).toBeLessThanOrEqual(desktopGuide.x + 1);
+      expect(desktopControls.width + desktopGuide.width).toBeGreaterThan(1100);
+
+      await page.setViewportSize({ width: 390, height: 844 });
+      const mobileControls = (await controls.boundingBox())!;
+      const mobileGuide = (await guide.boundingBox())!;
+      expect(mobileControls.y + mobileControls.height).toBeLessThanOrEqual(mobileGuide.y + 1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    }
+  });
+
   for (const path of [
     "/student/login",
     "/partner/login",
