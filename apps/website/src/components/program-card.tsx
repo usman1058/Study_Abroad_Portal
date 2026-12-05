@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowUpRight, Clock3, GraduationCap, MapPin, Wallet } from "lucide-react";
+import { PublicShortlistControl } from "@/components/public-shortlist-control";
 import { catalogHref, formatDuration, formatMoney, programHref, programLevelLabel, type PublicProgram } from "@/lib/portal";
 import styles from "./program-card.module.css";
 
@@ -21,7 +22,7 @@ export function ProgramCard({ program, countryFilter = "" }: { program: PublicPr
         <div><dt><Wallet aria-hidden="true" /> Listed tuition</dt><dd>{formatMoney(program.tuitionFee)}</dd></div>
         <div><dt><Clock3 aria-hidden="true" /> Typical length</dt><dd>{formatDuration(program.courseDurationMonths)}</dd></div>
       </dl>
-      <span aria-hidden="true" className={styles.action}>View program <ArrowUpRight aria-hidden="true" /></span>
+      <div className={styles.actions}><span aria-hidden="true" className={styles.action}>View program <ArrowUpRight aria-hidden="true" /></span><PublicShortlistControl programId={program.id} programName={program.name} /></div>
     </article>
   );
 }

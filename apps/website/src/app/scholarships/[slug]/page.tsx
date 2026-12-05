@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowUpRight, CalendarDays, Check, ExternalLink } from "lucide-react";
 import { AdPlacementUnit } from "@/components/ad-placement-unit";
+import { PublicShortlistControl } from "@/components/public-shortlist-control";
 import { RevealMotion } from "@/components/reveal-motion";
 import { scholarshipAward } from "@/components/scholarship-card";
 import { categoryLabel, formatEditorialDate, listingHref, pastDeadline, publicWebUrl, validDate } from "@/lib/editorial";
@@ -103,7 +104,7 @@ export default async function ScholarshipDetailPage({ params }: { params: Params
           <ul className={`${layout.uniList} mt-4`}>{scholarship.programs.map(({ program }) => {
             const key = program.slug || program.id;
             const href = key ? `/applications/${encodeURIComponent(key)}` : catalogHref({ q: program.name, university: program.university?.name ?? "" });
-            return <li key={key || `${program.university?.name}-${program.name}`}><Link href={href}><span><strong>{program.name}</strong><small>{[program.university?.name, program.level && programLevelLabel(program.level)].filter(Boolean).join(" · ")}</small></span><ArrowUpRight aria-hidden="true" /></Link></li>;
+            return <li key={key || `${program.university?.name}-${program.name}`}><Link href={href}><span><strong>{program.name}</strong><small>{[program.university?.name, program.level && programLevelLabel(program.level)].filter(Boolean).join(" · ")}</small></span><ArrowUpRight aria-hidden="true" /></Link>{program.id && <PublicShortlistControl programId={program.id} programName={program.name} />}</li>;
           })}</ul>
         </section>}
         {scholarship.blogPosts?.length ? <section className={layout.panel} aria-labelledby="scholarship-guidance" data-editorial-reveal>

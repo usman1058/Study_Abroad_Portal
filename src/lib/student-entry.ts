@@ -10,3 +10,7 @@ export function studentLoginPath(programId?: string) {
   const params = new URLSearchParams({ next: studentEntryPath(programId) });
   return `/student/login?${params}`;
 }
+
+export function studentShortlistPath(programId: string) {
+  return `/shortlist-add?programId=${encodeURIComponent(programId)}`;
+}

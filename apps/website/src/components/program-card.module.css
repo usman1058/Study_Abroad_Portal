@@ -28,7 +28,8 @@
 .facts { display: grid; grid-template-columns: 1fr 1fr; gap: .65rem; margin-top: auto; border-radius: .55rem; padding: .65rem; background: #f2f5ec; line-height: 1.35; }
 .facts dt { display: flex; align-items: center; gap: .28rem; color: var(--public-muted); font-size: .72rem; }
 .facts dd { margin-top: .2rem; font-size: .82rem; font-weight: 750; overflow-wrap: anywhere; }
-.action { display: flex; justify-content: space-between; align-items: center; gap: .6rem; min-height: 2.75rem; margin-top: .8rem; border-radius: .55rem; padding-inline: .75rem; background: var(--public-green); color: white; font-size: .83rem; font-weight: 750; transition: background-color .2s; }
+.actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .5rem; margin-top: .8rem; }
+.action { display: flex; justify-content: space-between; align-items: center; gap: .6rem; min-height: 2.75rem; border-radius: .55rem; padding-inline: .75rem; background: var(--public-green); color: white; font-size: .83rem; font-weight: 750; transition: background-color .2s; }
 .card:hover .action, .card:focus-within .action { background: var(--public-green-deep); }
 .action svg { width: 1rem; height: 1rem; transition: translate .2s; }
 @media (hover: hover) {

@@ -11,7 +11,7 @@ import { PasswordChecklist, PasswordMatch, isStrongPassword } from "@/components
 import { Spinner } from "@/components/ui/spinner";
 import { studentEntryPath, studentLoginPath } from "@/lib/student-entry";
 
-export function SignupForm({ initialProgramId }: { initialProgramId?: string }) {
+export function SignupForm({ initialProgramId, initialShortlistProgramId }: { initialProgramId?: string; initialShortlistProgramId?: string }) {
   const router = useRouter();
   const [form, setForm] = useState({
     firstName: "",
@@ -75,7 +75,7 @@ export function SignupForm({ initialProgramId }: { initialProgramId?: string }) 
       }).catch(() => null);
       const session = login?.ok ? await getSession().catch(() => null) : null;
       const role = session?.user?.role;
-      router.push(role === "STUDENT" ? studentEntryPath(initialProgramId) : role ? "/home" : studentLoginPath(initialProgramId));
+      router.push(role === "STUDENT" ? initialShortlistProgramId ? `/shortlist-add?programId=${encodeURIComponent(initialShortlistProgramId)}` : studentEntryPath(initialProgramId) : role ? "/home" : studentLoginPath(initialProgramId));
       router.refresh();
     } catch {
       setError("Network error. Please try again.");

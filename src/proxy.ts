@@ -3,7 +3,7 @@ import { getToken } from "next-auth/jwt";
 import type { Role } from "@/generated/prisma/client";
 import { programSelection, studentEntryPath } from "@/lib/student-entry";
 
-const STUDENT_ONLY = ["/my-applications", "/student-home", "/apply"];
+const STUDENT_ONLY = ["/my-applications", "/student-home", "/apply", "/shortlist-add"];
 const PARTNER_ONLY = [
   "/home",
   "/advertisements",
@@ -84,6 +84,9 @@ export async function proxy(request: NextRequest) {
         return redirectWithCsp(new URL("/two-factor/setup", request.url));
       }
       if (role === "STUDENT" && pathname === "/student/signup") {
+        const shortlistIds = request.nextUrl.searchParams.getAll("shortlist");
+        const shortlistId = programSelection(shortlistIds.length === 1 ? shortlistIds[0] : undefined);
+        if (shortlistId) return redirectWithCsp(new URL(`/shortlist-add?programId=${encodeURIComponent(shortlistId)}`, request.url));
         const ids = request.nextUrl.searchParams.getAll("programId");
         const programId = programSelection(ids.length === 1 ? ids[0] : undefined);
         if (programId) return redirectWithCsp(new URL(studentEntryPath(programId), request.url));

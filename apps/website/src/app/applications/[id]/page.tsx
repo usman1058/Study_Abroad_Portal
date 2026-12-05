@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { ArrowLeft, ArrowUpRight, Check, MapPin } from "lucide-react";
 import { AdPlacementUnit } from "@/components/ad-placement-unit";
+import { PublicShortlistControl } from "@/components/public-shortlist-control";
 import { catalogHref, destinationHref, formatDuration, formatMoney, getDestinations, getProgram, getPublicAdPlacements, portalUrl, programHref, programLevelLabel } from "@/lib/portal";
 import { pageMetadata } from "@/lib/seo";
 import { RevealMotion } from "@/components/reveal-motion";
@@ -88,6 +89,7 @@ export default async function ApplicationDetailPage({ params }: { params: Params
               {location && <Link href={countryHref} className={styles.textLink}><MapPin aria-hidden="true" /> {location}</Link>}
               <div className={styles.actions}>
                 <Link href={applyHref} className={`${styles.button} ${styles.primary}`}>Start your application <ArrowUpRight aria-hidden="true" /></Link>
+                <PublicShortlistControl programId={program.id} programName={program.name} />
                 <Link href="/contact" className={styles.button}>Talk to an advisor</Link>
               </div>
             </div>

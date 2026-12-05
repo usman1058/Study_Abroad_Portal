@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowDown, ArrowRight, ArrowUpRight, BookOpen, Compass, FileCheck, GraduationCap, MapPin, MessageCircle, Plus, Search, Wallet } from "lucide-react";
 import { RevealMotion } from "@/components/reveal-motion";
+import { PublicShortlistControl } from "@/components/public-shortlist-control";
 import { catalogHref, formatDuration, formatMoney, getDestinations, getPrograms, programHref, programLevelLabel } from "@/lib/portal";
 import { pageMetadata } from "@/lib/seo";
 import styles from "./home.module.css";
@@ -121,6 +122,7 @@ export default async function HomePage() {
                     <div><p className={styles.programLevel}><Link className="card-secondary-link" href={catalogHref({ level: program.level })}>{programLevelLabel(program.level)}</Link> · <Link className="card-secondary-link" href={catalogHref({ country: program.university.country })}>{program.university.country}</Link></p><h3><Link className="card-primary-link" href={programHref(program)}>{program.name}</Link></h3><p className={styles.programUniversity}><Link className="card-secondary-link" href={catalogHref({ country: program.university.country, university: program.university.name })}>{program.university.name}</Link></p></div>
                   </div>
                   <div className={styles.programFee}><span>Listed tuition</span><strong>{formatMoney(program.tuitionFee)}</strong>{program.courseDurationMonths ? <small>{formatDuration(program.courseDurationMonths)}</small> : null}</div>
+                  <PublicShortlistControl className={styles.programShortlist} programId={program.id} programName={program.name} />
                   <ArrowUpRight className={styles.programArrow} aria-hidden="true" />
                 </div>
               </li>
