@@ -8,6 +8,7 @@ import layout from "../app/discovery.module.css";
 import styles from "../app/support.module.css";
 
 export function ContactForm() {
+  const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<ContactErrors>({});
@@ -18,6 +19,8 @@ export function ContactForm() {
   const focusOnReset = useRef(false);
   const success = useRef<HTMLHeadingElement>(null);
   const summary = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => setReady(true), []);
 
   useEffect(() => {
     if (submitted) success.current?.focus();
@@ -107,7 +110,7 @@ export function ContactForm() {
   </div>;
 
   const required = <span aria-hidden="true" className={styles.required}> *</span>;
-  return <form className={styles.contactForm} noValidate onSubmit={submit} aria-busy={busy} aria-labelledby="contact-form-heading">
+  return <form className={styles.contactForm} action="/api/contact" method="post" noValidate onSubmit={submit} aria-busy={busy} aria-labelledby="contact-form-heading">
     <div className={styles.honeypot} aria-hidden="true"><label htmlFor="contact-website">Leave this field empty</label><input id="contact-website" name="website" type="text" tabIndex={-1} autoComplete="off" maxLength={200} /></div>
     {error && <p role="alert" tabIndex={-1} ref={summary} className={styles.error}>{error}</p>}
     <div className={styles.fields}>
@@ -129,7 +132,7 @@ export function ContactForm() {
       </div>
     </details>
     <p className={styles.formNote}>We use your contact details to respond to this enquiry. Read our <Link href="/privacy">privacy notice</Link>.</p>
-    <button className={`${layout.button} ${layout.primary} ${styles.formSubmit}`} type="submit" disabled={busy}>
+    <button className={`${layout.button} ${layout.primary} ${styles.formSubmit}`} type="submit" disabled={!ready || busy}>
       {busy ? <>Sending… <LoaderCircle aria-hidden="true" className="motion-safe:animate-spin" /></> : <>Send enquiry <ArrowRight aria-hidden="true" /></>}
     </button>
   </form>;

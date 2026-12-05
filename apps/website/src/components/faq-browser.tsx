@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Plus, Search } from "lucide-react";
 import { RevealMotion } from "@/components/reveal-motion";
 import layout from "../app/discovery.module.css";
@@ -11,6 +11,9 @@ export type FaqGroup = { id: string; title: string; questions: [question: string
 export function FAQBrowser({ groups }: { groups: FaqGroup[] }) {
   const [query, setQuery] = useState("");
   const search = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    setQuery(search.current?.value ?? "");
+  }, []);
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const matched = groups.map((group) => ({ ...group, questions: group.questions.filter(([question, answer]) => {
     const text = `${group.title} ${question} ${answer}`.toLowerCase();
@@ -20,7 +23,10 @@ export function FAQBrowser({ groups }: { groups: FaqGroup[] }) {
 
   function clearSearch() {
     setQuery("");
-    search.current?.focus();
+    if (search.current) {
+      search.current.value = "";
+      search.current.focus();
+    }
   }
 
   return <div className={styles.faqLayout}>
@@ -31,7 +37,7 @@ export function FAQBrowser({ groups }: { groups: FaqGroup[] }) {
     <div className={styles.faqMain}>
       <div className={`${styles.faqSearch} ${styles.field}`} role="search" aria-label="Search frequently asked questions">
         <label htmlFor="faq-search">Search the FAQs</label>
-        <div className={styles.searchBox}><Search aria-hidden="true" /><input ref={search} id="faq-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Try tuition, documents, or the portal" /></div>
+        <div className={styles.searchBox}><Search aria-hidden="true" /><input ref={search} id="faq-search" type="search" onInput={(event) => setQuery(event.currentTarget.value)} placeholder="Try tuition, documents, or the portal" /></div>
         {words.length > 0 && <p className={styles.searchStatus} role="status">{total} {total === 1 ? "answer" : "answers"} found</p>}
       </div>
       <div className={styles.faqGroups}>
