@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, ArrowUpRight, BookOpen, Check, CircleCheck, Compass, Files, UsersRound } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Bookmark, Check, Compass, FileCheck2, Globe2, GraduationCap, Paperclip, Route, Sparkles } from "lucide-react";
 import type { ReactNode } from "react";
 import styles from "./portal-entry.module.css";
 
@@ -17,7 +17,13 @@ const accountDetails = {
   },
 } as const;
 
-const artwork = { journey: Compass, progress: CircleCheck, study: BookOpen, network: UsersRound, documents: Files };
+const artwork = {
+  journey: [Compass, Route],
+  progress: [Sparkles, FileCheck2],
+  study: [GraduationCap, Bookmark],
+  network: [Globe2, Sparkles],
+  documents: [Paperclip, Sparkles],
+} as const;
 
 export function PortalBrand({ backHref, backLabel, showLogo = true }: { backHref: string; backLabel: string; showLogo?: boolean }) {
   return <header className={styles.top}>
@@ -38,17 +44,14 @@ export function PortalGuide({ art, title, text, checklist, links, branded = fals
   links?: readonly { href: string; label: string }[];
   branded?: boolean;
 }) {
-  const Mark = artwork[art];
+  const [FirstDoodle, SecondDoodle] = artwork[art];
   return <aside className={styles.guide} aria-labelledby="portal-guide-heading" data-guide-kind={checklist && !branded ? "checklist" : undefined}>
     <div className={styles.guideInner}>
       {branded && <Image src="/checkmyuni-full-logo.png" width={108} height={80} alt="CheckMyUni" unoptimized className={styles.guideLogo} />}
       <div className={styles.guideArt} data-portal-art={art} aria-hidden="true">
-        <span className={styles.artShape} />
-        <span className={styles.artShape} />
-        <span className={styles.artShape} />
-        <span className={styles.artSpark} />
-        <span className={styles.artSpark} />
-        <span className={styles.artMark}><Mark /></span>
+        <Image src={`/portal-illustrations/${art}.webp`} alt="" fill unoptimized className={styles.illustration} />
+        <FirstDoodle className={styles.doodle} />
+        <SecondDoodle className={styles.doodle} />
       </div>
       <div className={styles.guideCopy}>
         <h2 id="portal-guide-heading">{title}</h2>

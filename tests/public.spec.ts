@@ -130,9 +130,15 @@ test.describe("Public pages (no auth)", () => {
       await page.setViewportSize({ width: 1366, height: 850 });
       await page.goto(path);
       const artwork = guide.locator(`[data-portal-art="${art}"]`);
+      const illustration = artwork.locator("img");
       await expect(artwork).toBeVisible();
-      await expect(artwork.locator("span").first()).toHaveCSS("animation-name", "none");
-      await expect(guide.locator("img")).toHaveCount(path === "/" ? 1 : 0);
+      await expect(illustration).toHaveAttribute("src", `/portal-illustrations/${art}.webp`);
+      await expect.poll(() => illustration.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+      await expect(illustration).toHaveCSS("animation-name", "none");
+      const doodles = artwork.locator("svg");
+      await expect(doodles).toHaveCount(2);
+      await expect(doodles.first()).toHaveCSS("animation-name", "none");
+      await expect(guide.getByRole("img", { name: "CheckMyUni" })).toHaveCount(path === "/" ? 1 : 0);
       const desktopControls = (await controls.boundingBox())!;
       const desktopGuide = (await guide.boundingBox())!;
       if (path.endsWith("/signup")) {
@@ -163,6 +169,9 @@ test.describe("Public pages (no auth)", () => {
       };
     });
     await page.goto("/student/login");
+    const artwork = page.locator('[data-portal-art="progress"]');
+    await expect(artwork.locator("img")).toHaveCSS("animation-name", /portal-illustration-enter/);
+    await expect(artwork.locator("svg").first()).toHaveCSS("animation-name", /portal-doodle-drift/);
     test.skip(!await page.evaluate(() => Boolean(document.startViewTransition)), "Browser does not support view transitions");
     await page.getByRole("link", { name: "Create a free account" }).click();
     await expect(page.getByRole("heading", { name: "Student Signup" })).toBeVisible();
