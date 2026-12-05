@@ -15,6 +15,9 @@ import { ProgramPicker } from "@/components/program-picker";
 import { hasValidPassportExpiry, PASSPORT_EXPIRY_MESSAGE } from "@/lib/passport-expiry";
 import { DOCUMENT_STATUS_LABELS } from "@/lib/constants";
 import { UploadDocument } from "@/components/upload-document";
+import { Dialog } from "@/components/ui/dialog";
+import { DocumentThumbnail } from "@/components/document-thumbnail";
+import { citiesForCountry, COUNTRY_OPTIONS } from "@/lib/country-options";
 
 export type WizardPersonal = {
   userTitle?: string | null;
@@ -44,11 +47,14 @@ export type WizardEducation = {
 const STEPS = ["Personal details", "Academic history", "Documents", "University & submit"] as const;
 
 const EMPTY_EDU: WizardEducation = { level: "", institution: "", fieldOfStudy: "", startYear: "", endYear: "", grade: "" };
+const OPTIONAL = (label: string) => <>{label} <span className="font-normal text-ink-muted">(Optional)</span></>;
+const uploadedDate = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
 
 export function ApplicationWizard({
   personal,
   education,
   documents,
+  residenceCities = [],
   draftId,
   draftProgramId,
   initialProgramId,
@@ -58,7 +64,8 @@ export function ApplicationWizard({
 }: {
   personal: WizardPersonal;
   education: WizardEducation[];
-  documents: { type: string; status: string }[];
+  documents: { id?: string; type: string; status: string; uploadedAt?: string | Date; rejectionReason?: string | null; applicationId?: string | null }[];
+  residenceCities?: { country: string; city: string }[];
   draftId?: string;
   draftProgramId?: string;
   initialProgramId?: string;
@@ -71,6 +78,8 @@ export function ApplicationWizard({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [touched, setTouched] = useState(false);
+  const [customCity, setCustomCity] = useState(false);
+  const [submittedApplicationId, setSubmittedApplicationId] = useState<string | null>(null);
 
   // The wizard cannot autosave whole steps, so warn before a reload or tab close
   // once the student has typed something.
@@ -106,6 +115,8 @@ export function ApplicationWizard({
   const [programId, setProgramId] = useState(draftProgramId ?? initialProgramId ?? "");
 
   const verifiedDocs = documents.filter((d) => d.status === "VERIFIED").length;
+  const cityOptions = citiesForCountry(pForm.countryOfResidence ?? "", residenceCities);
+  const cityChoice = customCity || (pForm.cityOfResidence && !cityOptions.includes(pForm.cityOfResidence)) ? "__other" : pForm.cityOfResidence ?? "";
 
   const canNext = useMemo(() => {
     if (step === 0) {
@@ -137,6 +148,11 @@ export function ApplicationWizard({
         if (!okSaved) return;
       }
       if (step === 1) {
+        const incomplete = eduRows.some((row) => (row.level.trim() || row.institution.trim()) && (!row.level.trim() || !row.institution.trim()));
+        if (incomplete) {
+          setError("For each education entry, choose a study level and enter its institution, or remove the unfinished entry.");
+          return;
+        }
         const rows = eduRows.filter((r) => r.level.trim() && r.institution.trim());
         const okSaved = await saveProfile({ educationHistory: rows });
         if (!okSaved) return;
@@ -178,7 +194,11 @@ export function ApplicationWizard({
         setError(json.error ?? "Submission failed.");
         return;
       }
-      router.push(editExisting ? "/my-applications?updated=1" : "/my-applications?submitted=1");
+      if (editExisting) {
+        router.push("/my-applications?updated=1");
+      } else {
+        setSubmittedApplicationId(json.data?.id ?? draftId ?? null);
+      }
     } catch {
       setError("Network error. Please try again.");
     } finally {
@@ -196,8 +216,10 @@ export function ApplicationWizard({
   }
 
   return (
-    <div className="rounded-xl border border-line bg-white p-5 dark:border-navy-700 dark:bg-navy-900">
-      <ol className="mb-5 flex flex-wrap gap-2">
+    <div className="rounded-2xl border border-line bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-900 sm:p-6">
+      <div className="mb-5 rounded-2xl bg-gradient-to-r from-emerald-50 via-white to-lime-50 p-4 dark:from-emerald-950/30 dark:via-navy-900 dark:to-lime-950/20 sm:p-5">
+      <div className="mb-3 flex items-center justify-between gap-3"><p className="text-xs font-bold uppercase tracking-[.12em] text-brand-700 dark:text-brand-300">Step {step + 1} of {STEPS.length}</p><p className="text-xs text-ink-muted">Fields marked <strong>*</strong> are required</p></div>
+      <ol className="flex flex-wrap gap-2">
         {STEPS.map((label, i) => (
           <li key={label} aria-current={i === step ? "step" : undefined} className="flex items-center gap-1.5">
             <span
@@ -217,6 +239,8 @@ export function ApplicationWizard({
           </li>
         ))}
       </ol>
+      <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/80 dark:bg-navy-800"><div className="h-full rounded-full bg-brand-600 transition-[width] duration-300" style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} /></div>
+      </div>
 
       <p className="mb-4 rounded-lg bg-canvas-subtle px-3 py-2 text-xs text-ink-muted dark:bg-navy-800 dark:text-slate-300">
         Each step is saved when you press <strong>Save &amp; continue</strong>. Anything typed but not saved is lost if you leave this page.
@@ -249,22 +273,35 @@ export function ApplicationWizard({
           <Field label="Passport expiry date *" hint={PASSPORT_EXPIRY_MESSAGE}>
             <Input type="date" required value={pForm.passportExpiry ?? ""} onChange={(e) => setP("passportExpiry", e.target.value)} aria-invalid={Boolean(pForm.passportExpiry) && !hasValidPassportExpiry(pForm.passportExpiry)} />
           </Field>
-          <Field label="Nationality">
-            <Input maxLength={80} value={pForm.nationality ?? ""} onChange={(e) => setP("nationality", e.target.value)} />
+          <Field label={OPTIONAL("Nationality")} hint="Choose the country that issued your nationality.">
+            <Select value={pForm.nationality ?? ""} onChange={(e) => setP("nationality", e.target.value)}>
+              <option value="">Choose a country</option>
+              {COUNTRY_OPTIONS.map(({ code, name }) => <option key={code} value={name}>{name}</option>)}
+              {pForm.nationality && !COUNTRY_OPTIONS.some(({ name }) => name.toLocaleLowerCase() === pForm.nationality?.toLocaleLowerCase()) && <option value={pForm.nationality}>{pForm.nationality}</option>}
+            </Select>
           </Field>
-          <Field label="Country of residence">
-            <Input maxLength={80} value={pForm.countryOfResidence ?? ""} onChange={(e) => setP("countryOfResidence", e.target.value)} />
+          <Field label={OPTIONAL("Country of residence")}>
+            <Select value={pForm.countryOfResidence ?? ""} onChange={(e) => { setP("countryOfResidence", e.target.value); setP("cityOfResidence", ""); setCustomCity(false); }}>
+              <option value="">Choose a country</option>
+              {COUNTRY_OPTIONS.map(({ code, name }) => <option key={code} value={name}>{name}</option>)}
+              {pForm.countryOfResidence && !COUNTRY_OPTIONS.some(({ name }) => name.toLocaleLowerCase() === pForm.countryOfResidence?.toLocaleLowerCase()) && <option value={pForm.countryOfResidence}>{pForm.countryOfResidence}</option>}
+            </Select>
           </Field>
-          <Field label="City of residence">
-            <Input maxLength={100} value={pForm.cityOfResidence ?? ""} onChange={(e) => setP("cityOfResidence", e.target.value)} />
+          <Field label={OPTIONAL("City of residence")} hint="Choose a city for your selected country, or enter another city.">
+            <Select value={cityChoice} disabled={!pForm.countryOfResidence} onChange={(e) => { const value = e.target.value; setCustomCity(value === "__other"); setP("cityOfResidence", value === "__other" ? "" : value); }}>
+              <option value="">{pForm.countryOfResidence ? "Choose a city" : "Choose a country first"}</option>
+              {cityOptions.map((city) => <option key={city} value={city}>{city}</option>)}
+              <option value="__other">My city isn’t listed</option>
+            </Select>
+            {cityChoice === "__other" && <Input className="mt-2" maxLength={100} value={pForm.cityOfResidence ?? ""} onChange={(e) => setP("cityOfResidence", e.target.value)} placeholder="Enter your city" aria-label="Enter your city of residence" />}
           </Field>
-          <Field label="Address" className="sm:col-span-2">
+          <Field label={OPTIONAL("Home address")} className="sm:col-span-2">
             <Textarea rows={2} maxLength={300} value={pForm.address ?? ""} onChange={(e) => setP("address", e.target.value)} />
           </Field>
-          <Field label="Mother&apos;s name">
+          <Field label={OPTIONAL("Mother’s name")}>
             <Input maxLength={80} value={pForm.motherName ?? ""} onChange={(e) => setP("motherName", e.target.value)} />
           </Field>
-          <Field label="Father&apos;s name">
+          <Field label={OPTIONAL("Father’s name")}>
             <Input maxLength={80} value={pForm.fatherName ?? ""} onChange={(e) => setP("fatherName", e.target.value)} />
           </Field>
         </div>
@@ -272,9 +309,11 @@ export function ApplicationWizard({
 
       {step === 1 && (
         <div className="space-y-4">
+          <div className="rounded-xl border border-line bg-gradient-to-r from-emerald-50 to-white p-4 dark:from-emerald-950/30 dark:to-navy-900"><p className="font-semibold">Your education journey</p><p className="mt-1 text-sm text-ink-muted">Education history is optional for now. Add your latest qualification to help the admissions team review your fit, or continue and provide it later.</p></div>
           {eduRows.map((row, i) => (
-            <div key={i} className="grid gap-3 rounded-lg border border-line p-3 sm:grid-cols-3 dark:border-navy-700">
-              <Field label="Level">
+            <fieldset key={i} className="grid gap-3 rounded-2xl border border-line bg-white p-4 sm:grid-cols-3 dark:border-navy-700 dark:bg-navy-900/60">
+              <legend className="px-2 text-sm font-semibold">Qualification {i + 1}</legend>
+              <Field label={i === 0 ? "Study level *" : "Study level (required for this entry)"}>
                 <Select value={row.level} onChange={(e) => setEdu(i, "level", e.target.value)}>
                   <option value="">Select…</option>
                   {["High School", "Diploma", "Foundation", "Bachelor", "Master", "Other"].map((l) => (
@@ -282,29 +321,29 @@ export function ApplicationWizard({
                   ))}
                 </Select>
               </Field>
-              <Field label="Institution *" className="sm:col-span-2">
+              <Field label={i === 0 ? "School or institution *" : "School or institution (required for this entry)"} className="sm:col-span-2">
                 <Input maxLength={160} value={row.institution} onChange={(e) => setEdu(i, "institution", e.target.value)} placeholder="School / college / university" />
               </Field>
-              <Field label="Field of study">
+              <Field label={OPTIONAL("Field of study")}>
                 <Input maxLength={160} value={row.fieldOfStudy ?? ""} onChange={(e) => setEdu(i, "fieldOfStudy", e.target.value)} placeholder="e.g. Computer Science" />
               </Field>
-              <Field label="From year">
+              <Field label={OPTIONAL("From year")}>
                 <Input maxLength={9} value={row.startYear ?? ""} onChange={(e) => setEdu(i, "startYear", e.target.value)} placeholder="2019" />
               </Field>
-              <Field label="To year">
+              <Field label={OPTIONAL("To year")}>
                 <Input maxLength={9} value={row.endYear ?? ""} onChange={(e) => setEdu(i, "endYear", e.target.value)} placeholder="2023" />
               </Field>
-              <Field label="Grade / CGPA">
+              <Field label={OPTIONAL("Grade / CGPA")}>
                 <Input maxLength={60} value={row.grade ?? ""} onChange={(e) => setEdu(i, "grade", e.target.value)} placeholder="e.g. CGPA 3.4" />
               </Field>
               <div className="sm:col-span-3">
-                <Button type="button" size="sm" variant="ghost" className="text-red-600" disabled={eduRows.length === 1} onClick={() => setEduRows((prev) => prev.filter((_, idx) => idx !== i))}>
+                <Button type="button" size="sm" variant="ghost" className="text-red-600" disabled={eduRows.length === 1} onClick={() => { setTouched(true); setEduRows((prev) => prev.filter((_, idx) => idx !== i)); }}>
                   Remove this entry
                 </Button>
               </div>
-            </div>
+            </fieldset>
           ))}
-          <Button type="button" size="sm" variant="outline" onClick={() => setEduRows((prev) => [...prev, { ...EMPTY_EDU }])}>
+          <Button type="button" size="sm" variant="outline" onClick={() => { setTouched(true); setEduRows((prev) => [...prev, { ...EMPTY_EDU }]); }}>
             + Add education entry
           </Button>
         </div>
@@ -312,8 +351,10 @@ export function ApplicationWizard({
 
       {step === 2 && (
         <div className="space-y-4">
-          <p className="text-sm text-ink-muted">
-            Upload your academic documents now — passport, transcripts and English test results speed up the review. Staff will verify them after you submit.
+          <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-line bg-gradient-to-r from-emerald-50 to-white p-4 dark:from-emerald-950/30 dark:to-navy-900"><div><p className="font-semibold">Documents for a stronger application</p><p className="mt-1 text-sm text-ink-muted">Add a clear passport, transcripts, and English test results if you have them. Staff will review each file after submission.</p></div><Badge tone={verifiedDocs === documents.length && documents.length ? "green" : "amber"}>{verifiedDocs}/{documents.length} verified</Badge></div>
+          <div className="rounded-2xl border border-dashed border-brand-300 bg-canvas-subtle/50 p-4 dark:border-brand-700 dark:bg-navy-800/30 sm:p-5">
+          <p className="mb-4 text-sm text-ink-muted">
+            You can submit without every file and add or replace documents later from your application details.
             {draftId
               ? " Uploads here are attached to the draft you are completing."
               : " They are attached to this application as soon as you submit it."}
@@ -322,11 +363,13 @@ export function ApplicationWizard({
             applications={applications}
             defaultApplicationId={draftId ?? ""}
           />
+          </div>
           {documents.length > 0 && (
-            <ul className="divide-y divide-line rounded-lg border border-line dark:divide-navy-700 dark:border-navy-700">
+            <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-white dark:divide-navy-700 dark:border-navy-700 dark:bg-navy-900">
               {documents.map((d, i) => (
-                <li key={i} className="flex items-center justify-between px-3 py-2 text-sm">
-                  <span>{d.type.replace(/_/g, " ").toLowerCase()}</span>
+                <li key={d.id ?? i} className="flex flex-wrap items-center gap-3 p-3 sm:p-4">
+                  {d.id && <DocumentThumbnail href={`/api/documents/${d.id}`} label={d.type.replace(/_/g, " ").toLowerCase()} />}
+                  <div className="min-w-0 flex-1"><p className="font-semibold">{d.type.replace(/_/g, " ").toLowerCase()}</p>{d.uploadedAt && <p className="text-xs text-ink-muted">Added {uploadedDate.format(new Date(d.uploadedAt))}</p>}{d.rejectionReason && <p className="mt-1 text-sm text-red-700 dark:text-red-300">Update needed: {d.rejectionReason}</p>}</div>
                   <Badge tone={d.status === "VERIFIED" ? "green" : d.status === "REJECTED" ? "red" : "amber"}>
                     {DOCUMENT_STATUS_LABELS[d.status as keyof typeof DOCUMENT_STATUS_LABELS] ?? d.status}
                   </Badge>
@@ -335,7 +378,7 @@ export function ApplicationWizard({
             </ul>
           )}
           <p className="text-xs text-ink-muted">
-            {verifiedDocs}/{documents.length} verified so far — you can continue without verification and upload more later from{" "}
+            Files stay private to your account and application. You can review or replace them later from{" "}
             <Link href="/documents" className="font-medium text-brand-600 hover:underline">Documents</Link>.
           </p>
         </div>
@@ -348,11 +391,15 @@ export function ApplicationWizard({
               This submission completes your saved draft application.
             </div>
           ) : (
-           <div>
-               <p className="mb-1.5 block text-sm font-medium text-navy-900 dark:text-slate-300">Choose university &amp; program *</p>
+           <div className="space-y-4">
+               <div className="rounded-xl border border-line bg-gradient-to-r from-emerald-50 to-white p-4 dark:from-emerald-950/30 dark:to-navy-900"><p className="font-semibold">Choose where you want to study</p><p className="mt-1 text-sm text-ink-muted">Pick a course from your shortlist or search the full program catalog. You can only submit one application per program.</p></div>
+               <div className="rounded-2xl border border-line p-4 dark:border-navy-700"><p className="mb-1.5 block text-sm font-semibold text-navy-900 dark:text-slate-300">Choose from your shortlist <span className="font-normal text-ink-muted">(Optional)</span></p>
                <ShortlistedProgramSelect own value={programId} onChange={(id, label) => { setTouched(true); setProgramId(id); setShortlistLabel(label); }} />
+               </div>
+               <div className="rounded-2xl border border-line p-4 dark:border-navy-700"><p className="mb-1.5 block text-sm font-semibold text-navy-900 dark:text-slate-300">Search all university programs *</p>
                <ProgramPicker value={programId} onChange={(id) => { setTouched(true); setProgramId(id); setShortlistLabel(undefined); }} emptyLabel="Search and select a program…" selectedLabel={shortlistLabel ?? (programId === initialProgramId ? initialProgramLabel : undefined)} />
-               <p className="mt-1 text-xs text-ink-muted">Browse the full catalogs under Programs or Scholarships before deciding.</p>
+               </div>
+               {programId && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm font-medium text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-200">Program selected. Review your details, then submit when you’re ready.</p>}
              </div>
           )}
         </div>
@@ -377,6 +424,14 @@ export function ApplicationWizard({
            )}
         </div>
       </div>
+      <Dialog open={Boolean(submittedApplicationId)} onClose={() => setSubmittedApplicationId(null)} title="Application submitted">
+        <div className="mx-auto max-w-lg py-2 text-center">
+          <span className="mx-auto grid size-16 place-items-center rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200"><span className="text-3xl" aria-hidden="true">✓</span></span>
+          <h2 className="mt-4 text-2xl font-bold text-navy-900 dark:text-white">Your application is on its way</h2>
+          <p className="mt-2 text-sm leading-6 text-ink-muted">We’ve received your application. You’ll receive a confirmation email at your account address, and the CheckMyUni team will review it and get back to you shortly.</p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3"><Button onClick={() => submittedApplicationId && router.push(`/my-applications/${encodeURIComponent(submittedApplicationId)}`)}>View application</Button><Button variant="outline" onClick={() => router.push("/my-applications")}>My applications</Button></div>
+        </div>
+      </Dialog>
     </div>
   );
 }

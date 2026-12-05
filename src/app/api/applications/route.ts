@@ -7,7 +7,7 @@ import { logAudit, createNotification } from "@/lib/audit";
 import { parsePaginationParams, buildPaginatedQuery, paginateResults } from "@/lib/pagination";
 import { hasValidPassportExpiry, parsePassportExpiry, PASSPORT_EXPIRY_MESSAGE } from "@/lib/passport-expiry";
 import { idField } from "@/lib/validation";
-import { sendStaffApplicationSubmittedEmail } from "@/lib/mail";
+import { sendStaffApplicationSubmittedEmail, sendStudentApplicationReceivedEmail } from "@/lib/mail";
 import { getStudentSupportRecipients } from "@/lib/student-notifications";
 
 const createSchema = z.object({
@@ -75,7 +75,7 @@ export async function POST(req: NextRequest) {
     await logAudit({ actorId: user.id, action: "create", entityType: "Application", entityId: application.id, after: { studentId, programId, submit: Boolean(parsed.data.submit) } });
     const studentContacts = await prisma.user.findUnique({
       where: { id: studentId },
-      select: { firstName: true, lastName: true, assignedCounselorId: true, createdById: true },
+      select: { firstName: true, lastName: true, email: true, assignedCounselorId: true, createdById: true },
     });
     const recipients = new Set<string>();
     for (const recipientId of [studentContacts?.assignedCounselorId, studentContacts?.createdById]) {
@@ -92,6 +92,12 @@ export async function POST(req: NextRequest) {
     })));
 
     if (user.role === "STUDENT" && parsed.data.submit && program) {
+      if (studentContacts?.email) await sendStudentApplicationReceivedEmail(studentContacts.email, {
+        studentName: `${studentContacts.firstName} ${studentContacts.lastName}`,
+        applicationId: application.id,
+        programName: program.name,
+        universityName: program.university.name,
+      });
       const support = await getStudentSupportRecipients(studentId);
       if (support) {
         await Promise.all(support.recipients.map((recipient) => sendStaffApplicationSubmittedEmail(recipient.email, {

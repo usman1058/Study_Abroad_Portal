@@ -22,7 +22,7 @@ export default async function ApplyPage({ searchParams }: { searchParams: Search
   const programParam = programSelection(raw.programId);
   const applicationParam = editParam || draftParam;
 
-  const [me, documents, drafts, selectedProgram] = await Promise.all([
+  const [me, documents, drafts, selectedProgram, residenceCities] = await Promise.all([
     prisma.user.findUnique({
       where: { id: user.id },
       select: {
@@ -34,7 +34,7 @@ export default async function ApplyPage({ searchParams }: { searchParams: Search
     prisma.document.findMany({
       where: { ownerId: user.id },
       orderBy: { uploadedAt: "desc" },
-      select: { type: true, status: true },
+      select: { id: true, type: true, status: true, uploadedAt: true, rejectionReason: true, applicationId: true },
     }),
     prisma.application.findMany({
       where: { studentId: user.id, stage: "DRAFT" },
@@ -42,6 +42,7 @@ export default async function ApplyPage({ searchParams }: { searchParams: Search
       select: { id: true, program: { select: { name: true, university: { select: { name: true } } } } },
     }),
     programParam ? prisma.program.findFirst({ where: { id: programParam, university: { isActive: true } }, select: { id: true, name: true, university: { select: { name: true } } } }) : Promise.resolve(null),
+    prisma.university.findMany({ where: { city: { not: null } }, select: { country: true, city: true }, distinct: ["country", "city"] }),
   ]);
 
   // Draft editing: only the owner's own DRAFT applications can be completed here.
@@ -99,7 +100,8 @@ export default async function ApplyPage({ searchParams }: { searchParams: Search
           <ApplicationWizard
             personal={personal}
             education={education}
-            documents={documents.map((d) => ({ type: d.type, status: d.status }))}
+            documents={documents.map((d) => ({ id: d.id, type: d.type, status: d.status, uploadedAt: d.uploadedAt, rejectionReason: d.rejectionReason, applicationId: d.applicationId }))}
+            residenceCities={residenceCities.flatMap((item) => item.city ? [{ country: item.country, city: item.city }] : [])}
             draftId={draftId}
             draftProgramId={draftProgramId}
             initialProgramId={selectedProgram?.id}

@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db";
 import { ok, fail, requireUser, serverError } from "@/lib/api";
 import { logAudit, createNotification } from "@/lib/audit";
 import { getStudentSupportRecipients } from "@/lib/student-notifications";
-import { sendStaffApplicationSubmittedEmail } from "@/lib/mail";
+import { sendStaffApplicationSubmittedEmail, sendStudentApplicationReceivedEmail } from "@/lib/mail";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -22,7 +22,7 @@ export async function POST(_req: NextRequest, { params }: Params) {
 
     const student = await prisma.user.findUnique({
       where: { id: user.id },
-      select: { assignedCounselorId: true, createdById: true, passportExpiry: true },
+      select: { firstName: true, lastName: true, email: true, assignedCounselorId: true, createdById: true, passportExpiry: true },
     });
 
     if (!hasValidPassportExpiry(student?.passportExpiry)) return fail(PASSPORT_EXPIRY_MESSAGE, 422);
@@ -52,6 +52,12 @@ export async function POST(_req: NextRequest, { params }: Params) {
       const program = await prisma.program.findUnique({
         where: { id: application.programId },
         select: { name: true, university: { select: { name: true } } },
+      });
+      if (student?.email && program) await sendStudentApplicationReceivedEmail(student.email, {
+        studentName: `${student.firstName} ${student.lastName}`,
+        applicationId: id,
+        programName: program.name,
+        universityName: program.university.name,
       });
       const staffIds = new Set<string>();
       for (const sid of [student?.assignedCounselorId, student?.createdById]) {
