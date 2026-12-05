@@ -3,8 +3,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, type KeyboardEvent } from "react";
-import { ArrowUpRight, ChevronDown, CircleHelp, Compass, MapPin, Menu, MessageCircle, Route, X } from "lucide-react";
+import { useEffect, useRef, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { ArrowUpRight, ChevronDown, CircleHelp, Compass, LogIn, MapPin, Menu, MessageCircle, Route, X } from "lucide-react";
 
 type Destination = { country: string; slug: string; programCount: number };
 
@@ -27,6 +27,54 @@ function closeWithEscape(event: KeyboardEvent<HTMLElement>) {
   event.currentTarget.querySelector("summary")?.focus();
 }
 
+function DesktopDisclosure({ label, active, children }: { label: string; active: boolean; children: ReactNode }) {
+  const hoveredOpen = useRef<HTMLDetailsElement | null>(null);
+  const dismiss = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  useEffect(() => () => clearTimeout(dismiss.current), []);
+
+  function openOnHover(event: ReactPointerEvent<HTMLDetailsElement>) {
+    if (event.pointerType !== "mouse" || !window.matchMedia("(any-hover: hover)").matches) return;
+    clearTimeout(dismiss.current);
+    const details = event.currentTarget;
+    if (!details.open) {
+      details.open = true;
+      hoveredOpen.current = details;
+    }
+  }
+
+  function closeAfterLeaving(event: ReactPointerEvent<HTMLDetailsElement>) {
+    const details = event.currentTarget;
+    if (event.pointerType !== "mouse" || hoveredOpen.current !== details) return;
+    clearTimeout(dismiss.current);
+    dismiss.current = setTimeout(() => {
+      if (hoveredOpen.current === details && !details.contains(document.activeElement)) {
+        details.open = false;
+        hoveredOpen.current = null;
+      }
+    }, 150);
+  }
+
+  function pinOnClick(event: MouseEvent<HTMLElement>) {
+    const details = hoveredOpen.current;
+    clearTimeout(dismiss.current);
+    hoveredOpen.current = null;
+    if (event.detail > 0 && details?.open) event.preventDefault();
+  }
+
+  function closeAfterFocus(event: FocusEvent<HTMLDetailsElement>) {
+    const details = event.currentTarget;
+    if (!details.contains(event.relatedTarget) && !details.matches(":hover")) details.open = false;
+  }
+
+  return <details name="desktop-navigation" className="site-nav-menu site-nav-hover group relative" onPointerEnter={openOnHover} onPointerLeave={closeAfterLeaving} onBlur={closeAfterFocus} onKeyDown={closeWithEscape}>
+    <summary className="site-nav-link cursor-pointer" data-active={active || undefined} onClick={pinOnClick}>
+      {label} <ChevronDown aria-hidden="true" className="h-4 w-4 transition-transform group-open:rotate-180" />
+    </summary>
+    {children}
+  </details>;
+}
+
 export function SiteHeader({ destinations, signInHref }: { destinations: Destination[]; signInHref: string }) {
   const pathname = usePathname();
   const header = useRef<HTMLElement>(null);
@@ -41,8 +89,17 @@ export function SiteHeader({ destinations, signInHref }: { destinations: Destina
         if (!details.contains(event.target as Node)) details.removeAttribute("open");
       });
     };
+    const closeHoverWithEscape = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented) {
+        header.current?.querySelectorAll(".site-nav-hover[open]").forEach((details) => details.removeAttribute("open"));
+      }
+    };
     document.addEventListener("pointerdown", closeOutside);
-    return () => document.removeEventListener("pointerdown", closeOutside);
+    document.addEventListener("keydown", closeHoverWithEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("keydown", closeHoverWithEscape);
+    };
   }, []);
 
   const current = (href: string) => pathname === href || pathname.startsWith(href + "/");
@@ -58,10 +115,7 @@ export function SiteHeader({ destinations, signInHref }: { destinations: Destina
         </Link>
         <nav aria-label="Main navigation" className="site-nav-bar">
           {link(primaryLinks[0])}
-          <details name="desktop-navigation" className="site-nav-menu group relative" onKeyDown={closeWithEscape}>
-            <summary className="site-nav-link cursor-pointer" data-active={current("/destinations") || undefined}>
-              Destinations <ChevronDown aria-hidden className="h-4 w-4 transition-transform group-open:rotate-180" />
-            </summary>
+          <DesktopDisclosure label="Destinations" active={current("/destinations")}>
             <div className="site-nav-menu-panel site-nav-destinations">
               <Link href="/destinations" aria-current={pathname === "/destinations" ? "page" : undefined} className="site-nav-panel-feature">
                 <Compass aria-hidden="true" className="h-6 w-6" />
@@ -79,12 +133,9 @@ export function SiteHeader({ destinations, signInHref }: { destinations: Destina
                 </ul>
               )}
             </div>
-          </details>
+          </DesktopDisclosure>
           {primaryLinks.slice(1).map(link)}
-          <details name="desktop-navigation" className="site-nav-menu group relative" onKeyDown={closeWithEscape}>
-            <summary className="site-nav-link cursor-pointer" data-active={helpLinks.some(({ href }) => current(href)) || undefined}>
-              Help <ChevronDown aria-hidden className="h-4 w-4 transition-transform group-open:rotate-180" />
-            </summary>
+          <DesktopDisclosure label="Help" active={helpLinks.some(({ href }) => current(href))}>
             <div className="site-nav-menu-panel site-nav-help">
               {helpLinks.map(({ href, label, description, icon: Icon }) => (
                 <Link key={href} href={href} aria-current={current(href) ? "page" : undefined} className="site-nav-link site-nav-help-link">
@@ -93,10 +144,10 @@ export function SiteHeader({ destinations, signInHref }: { destinations: Destina
                 </Link>
               ))}
             </div>
-          </details>
+          </DesktopDisclosure>
         </nav>
         <div className="flex items-center gap-2 justify-self-end">
-          <Link href={signInHref} className="site-nav-signin">Sign in <span><ArrowUpRight aria-hidden="true" className="h-4 w-4" /></span></Link>
+          <Link href={signInHref} className="site-nav-portal"><LogIn aria-hidden="true" className="site-nav-portal-mark" />Access portal<span><ArrowUpRight aria-hidden="true" /></span></Link>
           <details className="site-nav-menu relative lg:hidden" onKeyDown={closeWithEscape}>
             <summary className="site-nav-link site-nav-toggle cursor-pointer">
               <Menu aria-hidden="true" className="site-nav-open-icon h-5 w-5" />

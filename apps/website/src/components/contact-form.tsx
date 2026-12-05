@@ -1,51 +1,136 @@
 "use client";
 
-import { useState } from "react";
-import { ArrowRight, CheckCircle2, LoaderCircle } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { ArrowRight, CheckCircle2, ChevronDown, LoaderCircle } from "lucide-react";
+import { enquiryFieldErrors, enquirySchema, messageLimit, type ContactErrors, type ContactField } from "@/lib/contact";
+import layout from "../app/discovery.module.css";
+import styles from "../app/support.module.css";
 
 export function ContactForm() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<ContactErrors>({});
+  const [length, setLength] = useState(0);
   const [submitted, setSubmitted] = useState(false);
+  const pending = useRef(false);
+  const lastAttempt = useRef<{ serialized: string; id: string } | null>(null);
+  const focusOnReset = useRef(false);
+  const success = useRef<HTMLHeadingElement>(null);
+  const summary = useRef<HTMLParagraphElement>(null);
 
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
+  useEffect(() => {
+    if (submitted) success.current?.focus();
+    else if (focusOnReset.current) {
+      focusOnReset.current = false;
+      document.getElementById("contact-name")?.focus();
+    }
+  }, [submitted]);
+
+  function focusIssue(errors: ContactErrors) {
+    const first = Object.entries(errors).find(([, message]) => Boolean(message));
+    window.requestAnimationFrame(() => {
+      const field = first && document.getElementById(`contact-${first[0]}`);
+      const details = field && field.closest("details");
+      if (details) details.open = true;
+      if (field) field.focus();
+      else summary.current?.focus();
+    });
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
-    setBusy(true);
-    setError("");
+    if (pending.current) return;
     const form = event.currentTarget;
-    const data = new FormData(form);
-    const payload = Object.fromEntries(data.entries());
+    setError("");
+    setFieldErrors({});
+    const validation = enquirySchema.safeParse(Object.fromEntries(new FormData(form)));
+    if (!validation.success) {
+      const errors = enquiryFieldErrors(validation.error);
+      setFieldErrors(errors);
+      setError("Check the highlighted fields and try again.");
+      focusIssue(errors);
+      return;
+    }
+
+    const serialized = JSON.stringify(validation.data);
+    if (lastAttempt.current?.serialized !== serialized) lastAttempt.current = { serialized, id: crypto.randomUUID() };
+    pending.current = true;
+    setBusy(true);
     try {
-      const response = await fetch("/api/contact", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        setError(result.error || "Please check your details and try again.");
+      const response = await fetch("/api/contact", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...validation.data, submissionId: lastAttempt.current.id }),
+        signal: AbortSignal.timeout(15_000),
+      });
+      const result = await response.json().catch(() => null) as { success?: boolean; error?: string; fields?: ContactErrors } | null;
+      if (!response.ok || result?.success !== true) {
+        setError(result?.error || "We couldn’t confirm your enquiry was sent. Your details are still here if you’d like to try again.");
+        const errors = result?.fields ?? {};
+        setFieldErrors(errors);
+        focusIssue(errors);
         return;
       }
+      lastAttempt.current = null;
+      setLength(0);
       setSubmitted(true);
-      form.reset();
     } catch {
-      setError("We couldn't send your enquiry. Please check your connection and try again.");
+      setError("We couldn’t confirm your enquiry was sent. Your details are still here if you’d like to try again.");
+      focusIssue({});
     } finally {
+      pending.current = false;
       setBusy(false);
     }
   }
 
-  if (submitted) return <div role="status" className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 sm:p-8"><span className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-emerald-700"><CheckCircle2 aria-hidden="true" className="h-6 w-6" /></span><h2 className="mt-4 font-display text-2xl font-bold text-navy">Your enquiry is with our team.</h2><p className="mt-2 leading-7 text-slate-700">Thank you for getting in touch. Your message has been added to our enquiry queue so the team can follow up using the contact details you provided.</p><button className="mt-5 text-sm font-bold text-blue underline" onClick={() => setSubmitted(false)}>Send another enquiry</button></div>;
+  function fieldProps(name: ContactField, hint?: string) {
+    const hasError = Boolean(fieldErrors[name]);
+    return {
+      id: `contact-${name}`, name,
+      "aria-invalid": hasError || undefined,
+      "aria-describedby": [hint, hasError && `contact-${name}-error`].filter(Boolean).join(" ") || undefined,
+      onChange: () => {
+        if (hasError) setFieldErrors((previous) => ({ ...previous, [name]: undefined }));
+      },
+    };
+  }
 
-  return <form className="space-y-5" onSubmit={submit}>
-    <div className="absolute left-[-10000px] top-auto h-px w-px overflow-hidden" aria-hidden="true"><label htmlFor="contact-website">Leave this field empty</label><input id="contact-website" name="website" type="text" tabIndex={-1} autoComplete="off" /></div>
-    {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
-    <div className="grid gap-5 sm:grid-cols-2">
-      <div><label className="field-label" htmlFor="contact-name">Your name <span aria-hidden="true" className="text-red-600">*</span></label><input className="field-control" id="contact-name" name="name" autoComplete="name" maxLength={120} required /></div>
-      <div><label className="field-label" htmlFor="contact-email">Email address <span aria-hidden="true" className="text-red-600">*</span></label><input className="field-control" id="contact-email" name="email" type="email" autoComplete="email" maxLength={254} required /></div>
-      <div><label className="field-label" htmlFor="contact-phone">Phone number <span aria-hidden="true" className="text-red-600">*</span></label><input className="field-control" id="contact-phone" name="phone" type="tel" autoComplete="tel" maxLength={30} required aria-describedby="contact-phone-help" /><p id="contact-phone-help" className="mt-1 text-xs text-slate-500">Include your country code if you’re outside your local area.</p></div>
-      <div><label className="field-label" htmlFor="contact-country">Where would you like to study?</label><input className="field-control" id="contact-country" name="countryOfInterest" autoComplete="country-name" maxLength={120} placeholder="Country or destination" /></div>
-      <div className="sm:col-span-2"><label className="field-label" htmlFor="contact-course">What are you interested in?</label><input className="field-control" id="contact-course" name="courseOfInterest" maxLength={120} placeholder="Subject, program, or study level" /></div>
-      <div className="sm:col-span-2"><label className="field-label" htmlFor="contact-notes">Your message <span aria-hidden="true" className="text-red-600">*</span></label><textarea className="field-control min-h-32 resize-y" id="contact-notes" name="notes" maxLength={1000} required placeholder="Tell us a little about your plans or questions…" /></div>
+  function fieldError(name: ContactField) {
+    return fieldErrors[name] && <p className={styles.fieldError} id={`contact-${name}-error`}>{fieldErrors[name]}</p>;
+  }
+
+  if (submitted) return <div role="status" className={styles.success}>
+    <span className={styles.iconTile}><CheckCircle2 aria-hidden="true" /></span>
+    <h3 tabIndex={-1} ref={success}>Your enquiry is with our team.</h3>
+    <p>An advisor will follow up using the contact details you provided.</p>
+    <button type="button" className={layout.textLink} onClick={() => { focusOnReset.current = true; setSubmitted(false); }}>Send another enquiry</button>
+  </div>;
+
+  const required = <span aria-hidden="true" className={styles.required}> *</span>;
+  return <form className={styles.contactForm} noValidate onSubmit={submit} aria-busy={busy} aria-labelledby="contact-form-heading">
+    <div className={styles.honeypot} aria-hidden="true"><label htmlFor="contact-website">Leave this field empty</label><input id="contact-website" name="website" type="text" tabIndex={-1} autoComplete="off" maxLength={200} /></div>
+    {error && <p role="alert" tabIndex={-1} ref={summary} className={styles.error}>{error}</p>}
+    <div className={styles.fields}>
+      <div className={styles.field}><label htmlFor="contact-name">Your name{required}</label><input {...fieldProps("name")} autoComplete="name" maxLength={120} required />{fieldError("name")}</div>
+      <div className={styles.field}><label htmlFor="contact-email">Email address{required}</label><input {...fieldProps("email")} type="email" autoComplete="email" maxLength={254} required />{fieldError("email")}</div>
+      <div className={`${styles.field} ${styles.fullField}`}><label htmlFor="contact-phone">Phone number{required}</label><input {...fieldProps("phone", "contact-phone-help")} type="tel" autoComplete="tel" maxLength={30} required /><p className={styles.fieldHelp} id="contact-phone-help">Include the country code so we can reach you.</p>{fieldError("phone")}</div>
+      <div className={`${styles.field} ${styles.fullField}`}>
+        <label htmlFor="contact-notes">How can we help?{required}</label>
+        <textarea {...fieldProps("notes", "contact-message-help")} maxLength={messageLimit} required placeholder="Tell us about your plans or questions." onInput={(event) => setLength(event.currentTarget.value.length)} />
+        <div className={`${styles.fieldHelp} ${styles.messageInfo}`}><p id="contact-message-help">Leave passport and identity numbers out of this message.</p><span className={styles.counter} aria-label={`${length} of ${messageLimit} characters`}>{length} / {messageLimit.toLocaleString("en")}</span></div>
+        {fieldError("notes")}
+      </div>
     </div>
-    <p className="text-xs leading-5 text-slate-500">By sending this form, you agree that we may use these details to respond to your enquiry. Read our <a className="font-semibold text-blue underline" href="/privacy">privacy notice</a>.</p>
-    <button className="btn-primary min-w-44" type="submit" disabled={busy}>{busy ? <><LoaderCircle className="h-4 w-4 animate-spin" />Sending…</> : <>Send enquiry <ArrowRight aria-hidden="true" className="h-4 w-4" /></>}</button>
+    <details className={styles.optionalDetails}>
+      <summary>Study preferences (optional) <ChevronDown aria-hidden="true" /></summary>
+      <div className={styles.fields}>
+        <div className={styles.field}><label htmlFor="contact-countryOfInterest">Where would you like to study?</label><input {...fieldProps("countryOfInterest")} maxLength={120} placeholder="Country or destination" />{fieldError("countryOfInterest")}</div>
+        <div className={styles.field}><label htmlFor="contact-courseOfInterest">What would you like to study?</label><input {...fieldProps("courseOfInterest")} maxLength={120} placeholder="Subject, program, or study level" />{fieldError("courseOfInterest")}</div>
+      </div>
+    </details>
+    <p className={styles.formNote}>We use your contact details to respond to this enquiry. Read our <Link href="/privacy">privacy notice</Link>.</p>
+    <button className={`${layout.button} ${layout.primary} ${styles.formSubmit}`} type="submit" disabled={busy}>
+      {busy ? <>Sending… <LoaderCircle aria-hidden="true" className="motion-safe:animate-spin" /></> : <>Send enquiry <ArrowRight aria-hidden="true" /></>}
+    </button>
   </form>;
 }

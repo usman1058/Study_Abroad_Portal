@@ -14,6 +14,7 @@ const contactSchema = z.object({
   countryOfInterest: optionalText(120),
   notes: optionalText(1000),
   website: z.string().max(200).optional(),
+  submissionId: z.uuid().optional(),
 });
 
 export async function POST(req: NextRequest) {
@@ -26,16 +27,23 @@ export async function POST(req: NextRequest) {
     // Quietly accept, but do not store, bot submissions caught by the hidden honeypot.
     if (data.website?.trim()) return NextResponse.json({ success: true }, { status: 201 });
 
+    const enquiry = {
+      name: data.name,
+      email: data.email,
+      phone: data.phone,
+      courseOfInterest: data.courseOfInterest ?? null,
+      countryOfInterest: data.countryOfInterest ?? null,
+      notes: data.notes ?? null,
+      source: "public_website",
+    };
+    if (data.submissionId) {
+      const id = `public-${data.submissionId}`;
+      await prisma.visitorLead.createMany({ data: [{ ...enquiry, id }], skipDuplicates: true });
+      return NextResponse.json({ success: true, id }, { status: 201 });
+    }
+
     const lead = await prisma.visitorLead.create({
-      data: {
-        name: data.name,
-        email: data.email,
-        phone: data.phone,
-        courseOfInterest: data.courseOfInterest ?? null,
-        countryOfInterest: data.countryOfInterest ?? null,
-        notes: data.notes ?? null,
-        source: "public_website",
-      },
+      data: enquiry,
       select: { id: true },
     });
     return NextResponse.json({ success: true, id: lead.id }, { status: 201 });

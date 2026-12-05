@@ -1,17 +1,39 @@
-import { pageMetadata } from "@/lib/seo";
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, ClipboardCheck, FileText, MessageSquareText, Search, UserRoundPlus } from "lucide-react";
+import { ArrowDown, ArrowUpRight, ClipboardCheck, Compass, FolderCheck, MessageSquareText, Route } from "lucide-react";
+import { RevealMotion } from "@/components/reveal-motion";
 import { portalUrl } from "@/lib/portal";
+import { pageMetadata } from "@/lib/seo";
+import layout from "../discovery.module.css";
+import editorial from "../editorial.module.css";
+import styles from "../support.module.css";
 
-export const metadata = pageMetadata({ title: 'How CheckMyUni works', description: 'See how to explore university programs, discuss your goals with an advisor, and manage your application with CheckMyUni.', path: '/how-it-works', keywords: 'how to study abroad, university application process' });
+export const metadata = pageMetadata({ title: "How CheckMyUni works", description: "Explore study abroad programs, talk to an advisor, and manage your application through the CheckMyUni student portal.", path: "/how-it-works" });
 
-const stages = [
-  { number: "01", icon: Search, title: "Explore programs", text: "Search the public catalog by subject, study level, or destination. Open a program to review its listed costs, intakes, and requirements." },
-  { number: "02", icon: MessageSquareText, title: "Ask questions", text: "Send an enquiry if you want to discuss a program, your plans, or what to consider before applying." },
-  { number: "03", icon: ClipboardCheck, title: "Create your portal account", text: "When you decide to start, create a student account in the portal and begin your application there." },
-  { number: "04", icon: FileText, title: "Manage your next steps", text: "Use your portal to complete details, organize documents, message your support team, and follow application updates." },
+const steps = [
+  { icon: Compass, title: "Find a program", text: "Search by subject, level, or country. Open a program to compare fees, course length, and entry requirements.", label: "Browse study programs", href: "/applications" },
+  { icon: MessageSquareText, title: "Ask what you need to know", text: "Talk with an advisor about a program, the documents to prepare, or the costs you should check before applying.", label: "Contact an advisor", href: "/contact" },
+  { icon: ClipboardCheck, title: "Start your application", text: "Open your chosen program and use its application link to carry that program into the student sign-up flow. You can also start by creating a student account.", label: "Create a student account", href: portalUrl("/student/signup") },
+  { icon: FolderCheck, title: "Track your next steps", text: "Use the student portal to organize documents, message the support team, and follow your application status.", label: "Access the portal", href: portalUrl("/") },
 ];
 
 export default function HowItWorksPage() {
-  return <><section className="bg-ivory py-16 sm:py-20"><div className="site-container"><p className="eyebrow">A step-by-step guide</p><h1 className="mt-3 max-w-3xl font-display text-4xl font-extrabold leading-tight text-navy sm:text-5xl">How to apply</h1><p className="mt-5 max-w-2xl text-lg leading-8 text-slate-600">Take the process at your pace. Start with public information; use the student portal when you’re ready to manage an application.</p></div></section><section className="section-space"><div className="site-container"><ol className="mx-auto max-w-4xl space-y-4">{stages.map(({ number, icon: Icon, title, text }) => <li key={number} className="surface-card grid gap-5 p-6 sm:grid-cols-[3rem_3rem_1fr] sm:items-start sm:p-8"><span aria-hidden="true" className="font-display text-2xl font-extrabold text-blue">{number}</span><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-soft text-blue"><Icon aria-hidden="true" className="h-5 w-5" /></span><div><h2 className="font-display text-xl font-bold text-navy">{title}</h2><p className="mt-2 leading-7 text-slate-600">{text}</p></div></li>)}</ol><div className="mt-10 flex flex-wrap justify-center gap-3"><Link href="/applications" className="btn-primary">Explore programs <ArrowRight aria-hidden="true" className="h-4 w-4" /></Link><Link href={portalUrl("/student/signup")} className="btn-secondary"><UserRoundPlus aria-hidden="true" className="h-4 w-4" />Create a student account</Link><Link href={portalUrl("/")} className="btn-secondary">Access the portal <ArrowUpRight aria-hidden="true" className="h-4 w-4" /></Link></div></div></section></>;
+  return <div className={`${layout.page} ${editorial.motion}`}>
+    <RevealMotion type="editorial" />
+    <section className={layout.hero}>
+      <div className={`site-container ${layout.heroGrid} ${editorial.entrance}`}>
+        <div><p className={layout.kicker}>The application process</p><h1 className={layout.title}>How it <em>works.</em></h1><p className={layout.lead}>Explore at your own pace, ask questions when you need help, and use the student portal when you’re ready to apply.</p><div className={layout.actions}><a href="#application-steps" className={`${layout.button} ${layout.primary}`}>See the steps <ArrowDown aria-hidden="true" /></a></div></div>
+        <aside className={styles.heroNote}><Route aria-hidden="true" /><h2>Already started?</h2><p>Pick up where you left off, upload a document, or check for an application update.</p><Link href={portalUrl("/")} className={layout.textLink}>Access the portal <ArrowUpRight aria-hidden="true" /></Link></aside>
+      </div>
+    </section>
+    <section className={layout.section} id="application-steps" aria-labelledby="application-steps-heading">
+      <div className="site-container">
+        <div className={layout.sectionHead} data-editorial-reveal><div><h2 id="application-steps-heading" className={layout.heading}>From search to application</h2><p>Four steps from exploring your options to tracking your application.</p></div></div>
+        <ol className={styles.steps}>{steps.map(({ icon: Icon, title, text, label, href }, index) => <li className={`${layout.panel} ${styles.step}`} key={title} data-editorial-reveal>
+          <div className={styles.stepHead}><span className={styles.iconTile}><Icon aria-hidden="true" /></span><span className={styles.stepNumber}>Step {index + 1}</span></div>
+          <h3>{title}</h3><p>{text}</p><Link href={href} className={layout.textLink}>{label} <ArrowUpRight aria-hidden="true" /></Link>
+        </li>)}</ol>
+        <div className={`${styles.closing} ${styles.supportClosing}`} data-editorial-reveal><div><h2>Questions before you apply?</h2><p>Find answers about the catalog, application costs, and the student portal.</p></div><Link href="/faq" className={layout.textLink}>Read the FAQs <ArrowUpRight aria-hidden="true" /></Link></div>
+      </div>
+    </section>
+  </div>;
 }

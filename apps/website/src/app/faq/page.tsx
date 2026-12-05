@@ -1,10 +1,14 @@
 import { pageMetadata } from "@/lib/seo";
 import Link from "next/link";
-import { ArrowRight, CircleHelp } from "lucide-react";
+import { ArrowDown, ArrowUpRight, CircleHelp } from "lucide-react";
+import { FAQBrowser, type FaqGroup } from "@/components/faq-browser";
+import layout from "../discovery.module.css";
+import editorial from "../editorial.module.css";
+import styles from "../support.module.css";
 
 export const metadata = pageMetadata({ title: 'Study abroad FAQs', description: 'Learn how CheckMyUni supports students and education consultants with study programs, applications, documents, and student visa steps.', path: '/faq', keywords: 'CheckMyUni FAQs, student visa application help, study abroad questions' });
 
-const groups = [
+const groups: Omit<FaqGroup, "id">[] = [
   { title: "About CheckMyUni", questions: [
     ["What is CheckMyUni?", "CheckMyUni is a platform that helps students and education consultants explore study-abroad programs and get support as they prepare student visa applications."],
     ["Who can use CheckMyUni?", "Students can browse public program listings and manage applications in the student portal. Education consultants and institutions can apply to work with CheckMyUni through the partner portal."],
@@ -17,7 +21,7 @@ const groups = [
   ] },
   { title: "Applications and the portal", questions: [
     ["Can I read program details without an account?", "Yes. The public catalog and program detail pages can be browsed without signing in. You need a student portal account to create and manage an application."],
-    ["How do I start an application?", "Open a program detail page and choose the application link. It takes you to the student portal, where you can create an account or sign in."],
+    ["How do I start an application?", "Open a program’s detail page and use its application link to carry the program into student sign-up. If you already have an account, open the portal to sign in and manage your applications."],
     ["Where can I track my application?", "After signing in to the student portal, open My Applications to see your application records and their current status."],
     ["Who can see my application and documents?", "Your application and documents are handled inside the portal and are scoped to your account and the staff assigned to support you. They are not displayed on the public website."],
   ] },
@@ -27,8 +31,16 @@ const groups = [
   ] },
 ];
 
-const topicId = (title: string) => "faq-" + title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+const topics = groups.map((group) => ({ ...group, id: `faq-${group.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}` }));
 
 export default function FAQPage() {
-  return <><section className="bg-ivory py-16 sm:py-20"><div className="site-container"><p className="eyebrow inline-flex items-center gap-2"><CircleHelp className="h-4 w-4" />Helpful answers</p><h1 className="mt-3 max-w-3xl font-display text-4xl font-extrabold leading-tight text-navy sm:text-5xl">Frequently asked questions</h1><p className="mt-5 max-w-2xl text-lg leading-8 text-slate-600">Find out how to explore programs, contact the team, and continue in the student portal.</p></div></section><section className="section-space pt-10"><div className="site-container mx-auto max-w-4xl space-y-10"><nav aria-label="FAQ topics"><ul className="flex flex-wrap gap-2">{groups.map(({ title }) => <li key={title}><a className="btn-secondary" href={"#" + topicId(title)}>{title}</a></li>)}</ul></nav>{groups.map((group) => { const groupId = topicId(group.title); return <section key={group.title} aria-labelledby={groupId}><h2 id={groupId} className="font-display text-2xl font-bold text-navy">{group.title}</h2><div className="mt-4 divide-y divide-slate-200 border-y border-slate-200">{group.questions.map(([question, answer]) => <details key={question} className="group py-5"><summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 font-display text-base font-bold text-navy marker:hidden [&::-webkit-details-marker]:hidden"><span>{question}</span><span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-soft text-blue transition group-open:rotate-45">+</span></summary><p className="max-w-3xl pt-3 pr-10 text-sm leading-7 text-slate-600">{answer}</p></details>)}</div></section>; })}<div className="surface-card flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between"><div><h2 className="font-display text-xl font-bold text-navy">Still have a question?</h2><p className="mt-1 text-sm text-slate-600">Send the team an enquiry and tell us what you need help with.</p></div><Link href="/contact" className="btn-primary shrink-0">Contact us <ArrowRight className="h-4 w-4" /></Link></div></div></section></>;
+  return <div className={`${layout.page} ${editorial.motion}`}>
+    <section className={layout.hero}>
+      <div className={`site-container ${layout.heroGrid} ${editorial.entrance}`}>
+        <div><p className={layout.kicker}>CheckMyUni support</p><h1 className={layout.title}>Frequently asked <em>questions.</em></h1><p className={layout.lead}>Find answers about programs, fees, documents, and what happens after you start an application.</p><div className={layout.actions}><a href="#faq-search" className={`${layout.button} ${layout.primary}`}>Find an answer <ArrowDown aria-hidden="true" /></a></div></div>
+        <aside className={styles.heroNote}><CircleHelp aria-hidden="true" /><h2>Need help with your plans?</h2><p>Ask an advisor about a destination, a specific program, or what to prepare before applying.</p><Link href="/contact" className={layout.textLink}>Contact an advisor <ArrowUpRight aria-hidden="true" /></Link></aside>
+      </div>
+    </section>
+    <div className={layout.section}><div className="site-container"><FAQBrowser groups={topics} /></div></div>
+  </div>;
 }
