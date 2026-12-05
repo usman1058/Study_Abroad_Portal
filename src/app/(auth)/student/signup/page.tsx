@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { AuthShell } from "@/components/auth-shell";
+import { PortalAuthFrame } from "@/components/portal-auth-frame";
 import { SignupForm } from "@/components/signup-form";
 import { programSelection, studentLoginPath } from "@/lib/student-entry";
 import { ApplicationEntryContext } from "@/components/application-entry-context";
@@ -12,7 +12,7 @@ export default async function StudentSignupPage({ searchParams }: { searchParams
   const params = await searchParams;
   const programId = programSelection(params.programId);
   return (
-    <AuthShell
+    <PortalAuthFrame audience="student" mode="signup"
       title="Student Signup"
       subtitle="Create an account to explore programs and track your applications."
       footer={
@@ -26,6 +26,6 @@ export default async function StudentSignupPage({ searchParams }: { searchParams
     >
       <ApplicationEntryContext programId={programId} />
       <SignupForm initialProgramId={programId} />
-    </AuthShell>
+    </PortalAuthFrame>
   );
 }

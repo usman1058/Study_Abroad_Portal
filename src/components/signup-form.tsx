@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PasswordInput } from "@/components/password-input";
-import { PasswordChecklist, isStrongPassword } from "@/components/password-checklist";
+import { PasswordChecklist, PasswordMatch, isStrongPassword } from "@/components/password-checklist";
 import { Spinner } from "@/components/ui/spinner";
 import { studentEntryPath, studentLoginPath } from "@/lib/student-entry";
 
@@ -85,7 +85,7 @@ export function SignupForm({ initialProgramId }: { initialProgramId?: string }) 
   }
 
   return (
-    <form method="post" onSubmit={onSubmit} className="space-y-4" noValidate>
+    <form method="post" onSubmit={onSubmit} className="space-y-4" aria-busy={loading}>
       <div aria-live="assertive">
         {error && (
           <div id="signup-error" role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-200">
@@ -182,7 +182,10 @@ export function SignupForm({ initialProgramId }: { initialProgramId?: string }) 
           value={form.confirmPassword}
           onChange={(e) => set("confirmPassword", e.target.value)}
           placeholder="Re-enter your password"
+          visibilityLabel="confirmation password"
+          aria-describedby="password-match"
         />
+        <PasswordMatch password={form.password} confirmation={form.confirmPassword} id="password-match" />
       </div>
       <div className="flex items-start gap-2">
         <input
@@ -197,7 +200,7 @@ export function SignupForm({ initialProgramId }: { initialProgramId?: string }) 
         />
         <div>
           <Label htmlFor="consent" className="font-normal">
-            I agree to the terms of service and privacy policy.
+            I agree to the <a href="https://checkmyuni.com/terms" target="_blank" rel="noreferrer">terms of service</a> and <a href="https://checkmyuni.com/privacy" target="_blank" rel="noreferrer">privacy policy</a>.
           </Label>
           <p id="consent-hint" className="text-xs text-ink-muted">
             We use your details only to manage your applications.

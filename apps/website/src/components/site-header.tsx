@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { ArrowUpRight, ChevronDown, CircleHelp, Compass, LogIn, MapPin, Menu, MessageCircle, Route, X } from "lucide-react";
+import { ArrowUpRight, ChevronDown, CircleHelp, Compass, GraduationCap, Handshake, Info, MapPin, Menu, MessageCircle, Route, X } from "lucide-react";
 
 type Destination = { country: string; slug: string; programCount: number };
 
@@ -17,6 +17,11 @@ const helpLinks = [
   { href: "/how-it-works", label: "How it works", description: "From choosing a program to applying", icon: Route },
   { href: "/faq", label: "Frequently asked questions", description: "Answers about studying abroad", icon: CircleHelp },
   { href: "/contact", label: "Contact an advisor", description: "Talk through your next step", icon: MessageCircle },
+];
+const companyLinks = [
+  { href: "/about", label: "About CheckMyUni", description: "Who we are and how we help", icon: Info },
+  { href: "/partners", label: "Partner with us", description: "For institutions and education agencies", icon: Handshake },
+  { href: "/get-started", label: "Get started", description: "Choose a student or partner account", icon: GraduationCap },
 ];
 const destinationLink = { href: "/destinations", label: "Destinations" };
 
@@ -75,7 +80,7 @@ function DesktopDisclosure({ label, active, children }: { label: string; active:
   </details>;
 }
 
-export function SiteHeader({ destinations, signInHref, portalHref }: { destinations: Destination[]; signInHref: string; portalHref: string }) {
+export function SiteHeader({ destinations, signInHref }: { destinations: Destination[]; signInHref: string }) {
   const pathname = usePathname();
   const header = useRef<HTMLElement>(null);
 
@@ -145,10 +150,19 @@ export function SiteHeader({ destinations, signInHref, portalHref }: { destinati
               ))}
             </div>
           </DesktopDisclosure>
+          <DesktopDisclosure label="About us" active={companyLinks.some(({ href }) => current(href))}>
+            <div className="site-nav-menu-panel site-nav-help">
+              {companyLinks.map(({ href, label, description, icon: Icon }) => (
+                <Link key={href} href={href} aria-current={current(href) ? "page" : undefined} className="site-nav-link site-nav-help-link">
+                  <span className="site-nav-icon"><Icon aria-hidden="true" className="h-4 w-4" /></span>
+                  <span>{label}<small>{description}</small></span>
+                </Link>
+              ))}
+            </div>
+          </DesktopDisclosure>
         </nav>
         <div className="site-header-actions">
           <Link href={signInHref} className="site-nav-signin">Sign in<span><ArrowUpRight aria-hidden="true" className="h-4 w-4" /></span></Link>
-          <Link href={portalHref} className="site-nav-portal"><LogIn aria-hidden="true" className="site-nav-portal-mark" />Access portal<ArrowUpRight aria-hidden="true" className="site-nav-portal-arrow" /></Link>
           <details className="site-nav-menu relative lg:hidden" onKeyDown={closeWithEscape}>
             <summary className="site-nav-link site-nav-toggle cursor-pointer" aria-label="Menu">
               <Menu aria-hidden="true" className="site-nav-open-icon h-5 w-5" />
@@ -156,7 +170,8 @@ export function SiteHeader({ destinations, signInHref, portalHref }: { destinati
             </summary>
             <nav aria-label="Mobile navigation" className="site-nav-menu-panel site-nav-mobile-panel">
               <div><p>Explore</p>{[primaryLinks[0], destinationLink, ...primaryLinks.slice(1)].map(link)}</div>
-              <div><p>Help and support</p>{[...helpLinks, { href: "/partners", label: "Partner access" }].map(link)}</div>
+              <div><p>Help and support</p>{helpLinks.map(link)}</div>
+              <div><p>About us</p>{companyLinks.map(link)}</div>
             </nav>
           </details>
         </div>

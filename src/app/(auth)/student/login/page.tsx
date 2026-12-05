@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AuthShell } from "@/components/auth-shell";
+import { PortalAuthFrame } from "@/components/portal-auth-frame";
 import { LoginForm } from "@/components/login-form";
 import { programSelection } from "@/lib/student-entry";
 import { ApplicationEntryContext } from "@/components/application-entry-context";
@@ -20,7 +20,7 @@ export default async function StudentLoginPage({ searchParams }: { searchParams:
   const notice = params.reset ? "Your password was updated. Sign in with the new one." : undefined;
 
   return (
-    <AuthShell
+    <PortalAuthFrame audience="student" mode="login"
       title="Student Login"
       subtitle="Sign in to track your applications, shortlist and documents."
       footer={
@@ -34,6 +34,6 @@ export default async function StudentLoginPage({ searchParams }: { searchParams:
     >
       <ApplicationEntryContext programId={selectedProgramId} />
       <LoginForm nextPath={next ?? "/student-home"} notice={notice} />
-    </AuthShell>
+    </PortalAuthFrame>
   );
 }

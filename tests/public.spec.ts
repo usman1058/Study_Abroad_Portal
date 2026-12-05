@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 test.describe("Public pages (no auth)", () => {
   test("landing page shows both role cards", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByRole("heading", { level: 1, name: "Welcome. Let’s get you to the right place." })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Choose your workspace." })).toBeVisible();
 
     const studentCard = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Student", exact: true }) }).getByRole("link", { name: "Sign in" });
     const partnerCard = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Institution / Partner" }) }).getByRole("link", { name: "Sign in" });
@@ -22,7 +22,7 @@ test.describe("Public pages (no auth)", () => {
     await page.goto("/");
     await page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Institution / Partner" }) }).getByRole("link", { name: "Sign in" }).click();
     await expect(page).toHaveURL(/\/partner\/login$/);
-    await expect(page.getByRole("heading", { level: 2, name: "Partner Login" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Partner Login" })).toBeVisible();
   });
 
   test("password recovery pages are reachable without an account", async ({ page }) => {
@@ -89,7 +89,7 @@ test.describe("Public pages (no auth)", () => {
   ] as const) {
     test(`${path} renders with back link`, async ({ page }) => {
       await page.goto(path);
-      await expect(page.getByRole("heading", { level: path.startsWith("/partner") ? 2 : 1, name: heading })).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
       await page.locator(`main a[href="/"]`).first().click();
       await expect(page).toHaveURL(/\/$/);
     });
@@ -158,7 +158,7 @@ test.describe("Public pages (no auth)", () => {
     await expect(page).toHaveURL(/\/student\/signup$/);
 
     await page.goto("/partner/login");
-    await page.getByRole("link", { name: "Request an agency account" }).click();
+    await page.getByRole("link", { name: "Request a partner account" }).click();
     await expect(page).toHaveURL(/\/partner\/signup$/);
   });
 
@@ -219,4 +219,30 @@ test.describe("Public pages (no auth)", () => {
     await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Verification documents" })).toBeVisible();
   });
+
+  for (const role of ["student", "partner"] as const) {
+    test(`${role} signup provides password feedback on narrow screens`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 740 });
+      await page.goto(`/${role}/signup`);
+      const password = page.getByLabel("Password", { exact: true });
+      const confirmation = page.getByLabel("Confirm password", { exact: true });
+
+      await password.fill("ab");
+      await expect(page.getByText("Weak", { exact: true })).toBeVisible();
+      await password.fill("Password1234");
+      await expect(page.getByText("Easy to guess", { exact: true })).toBeVisible();
+      await password.fill("Study123");
+      await expect(page.getByText("Meets requirements", { exact: true })).toBeVisible();
+      await password.fill("Travel-Beyond-2026");
+      await expect(page.getByText("Stronger", { exact: true })).toBeVisible();
+      await confirmation.fill("Different123");
+      await expect(page.getByText("Passwords don’t match yet.")).toBeVisible();
+      await confirmation.fill("Travel-Beyond-2026");
+      await expect(page.getByText("Passwords match.")).toBeVisible();
+
+      await page.getByRole("button", { name: "Show confirmation password" }).click();
+      await expect(confirmation).toHaveAttribute("type", "text");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    });
+  }
 });

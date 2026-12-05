@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { PartnerAuthShell } from "@/components/partner-auth-shell";
+import { PortalAuthFrame } from "@/components/portal-auth-frame";
 import { PartnerSignupForm } from "@/components/partner-signup-form";
 
 export const metadata = { title: "Partner Signup" };
@@ -8,10 +8,10 @@ export const metadata = { title: "Partner Signup" };
 export default async function PartnerSignupPage() {
   await connection();
   return (
-    <PartnerAuthShell
+    <PortalAuthFrame audience="partner"
       mode="signup"
       title="Partner Signup"
-      subtitle="Register the partner institute and submit the required verification documents. We only create the pending account after the complete application is received."
+      subtitle="Submit your organization’s details and verification documents to request portal access."
       footer={
         <>
           Already have an account?{" "}
@@ -22,6 +22,6 @@ export default async function PartnerSignupPage() {
       }
     >
       <PartnerSignupForm />
-    </PartnerAuthShell>
+    </PortalAuthFrame>
   );
 }

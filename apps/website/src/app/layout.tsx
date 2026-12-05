@@ -43,7 +43,7 @@ export const metadata: Metadata = {
 async function Navigation() {
   const destinationCatalog = await getDestinations();
   const destinations = destinationCatalog.destinations.filter(({ programCount }) => programCount > 0).map(({ country, slug, programCount }) => ({ country, slug, programCount }));
-  return <SiteHeader destinations={destinations} signInHref={portalUrl("/")} portalHref={portalUrl("/home")} />;
+  return <SiteHeader destinations={destinations} signInHref={portalUrl("/")} />;
 }
 
 export default function WebsiteLayout({ children }: Readonly<{ children: React.ReactNode }>) {
@@ -70,7 +70,7 @@ export default function WebsiteLayout({ children }: Readonly<{ children: React.R
   return <html lang="en" className={`${inter.variable} ${jakarta.variable}`}><body>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }} />
     <a className="skip-link" href="#main-content">Skip to content</a>
-    <Suspense fallback={<SiteHeader destinations={[]} signInHref={portalUrl("/")} portalHref={portalUrl("/home")} />}><Navigation /></Suspense>
+    <Suspense fallback={<SiteHeader destinations={[]} signInHref={portalUrl("/")} />}><Navigation /></Suspense>
     <main id="main-content">{children}</main>
     <SiteFooter />
     <Suspense><WhatsAppContactButton /></Suspense>

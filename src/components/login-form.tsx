@@ -97,7 +97,7 @@ export function LoginForm({
   }
 
   return (
-    <form method="post" onSubmit={onSubmit} className="space-y-4" noValidate>
+    <form method="post" onSubmit={onSubmit} className="space-y-4" aria-busy={loading}>
       {notice && (
         <div role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-200">
           {notice}
@@ -123,7 +123,7 @@ export function LoginForm({
           name="email"
           type="email"
           maxLength={254}
-          autoComplete="email"
+          autoComplete="username"
           required
           value={email}
           onChange={(e) => setEmail(e.target.value)}
@@ -196,7 +196,7 @@ export function LoginForm({
                 if (!digits) return;
                 event.preventDefault(); setTwoFactorCode(digits); codeRefs.current[Math.min(digits.length, 5)]?.focus();
               }}
-              className="h-14 w-11 px-0 text-center text-xl font-bold tabular-nums sm:w-12"
+              className="h-14 min-w-0 w-11 px-0 text-center text-xl font-bold tabular-nums sm:w-12"
             />)}
           </div> : <div>
             <Label htmlFor="recovery-code">One-time recovery code</Label>
