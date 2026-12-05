@@ -82,6 +82,29 @@
 .formIntro .title { font-size: clamp(2.25rem, 4.8vw, 4.2rem); text-wrap: wrap; }
 .formFooter { display: grid; gap: .55rem; margin-top: 1.2rem; padding-top: .85rem; border-top: 1px solid var(--entry-line); color: var(--entry-muted); font-size: .88rem; line-height: 1.5; }
 .formFooter a, .recovery { display: inline-flex; justify-content: center; align-items: center; min-height: 2.75rem; border: 1px solid var(--entry-control); border-radius: .55rem; padding: .45rem .7rem; color: var(--entry-green); background: var(--entry-card); font-weight: 720; text-align: center; }
+.workspaceLoading {
+  position: fixed;
+  z-index: 150;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .85rem;
+  padding: 1.5rem;
+  background: radial-gradient(ellipse at 50% 43%, #e5efdf, transparent 55%), #f8f6ee;
+  color: #152b25;
+  color-scheme: light;
+  text-align: center;
+}
+.workspaceLoading p { margin: .25rem 0 0; font: 400 clamp(1.9rem, 6vw, 3rem)/1.1 Georgia, serif; letter-spacing: -.04em; }
+.workspaceLoading > span:last-child { color: #4e645a; font-size: .95rem; }
+.workspaceLoadingIndicator { position: relative; width: 6rem; height: .3rem; overflow: hidden; border-radius: 9rem; background: #cedfd1; }
+.workspaceLoadingIndicator::after { position: absolute; inset: 0 auto 0 0; width: 46%; border-radius: inherit; background: #164e3e; content: ""; }
+@media (prefers-reduced-motion: no-preference) {
+  .workspaceLoadingIndicator::after { animation: workspace-loading 1.15s ease-in-out infinite alternate; }
+  @keyframes workspace-loading { to { translate: 118% 0; } }
+}
 .formFooter a:hover, .recovery:hover { background: var(--entry-tint); border-color: var(--entry-green); }
 .passwordLabel { display: flex; align-items: center; justify-content: space-between; gap: .35rem; margin-bottom: .35rem; }
 .passwordLabel label { margin-bottom: 0; }

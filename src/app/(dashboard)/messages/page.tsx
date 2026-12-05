@@ -160,14 +160,16 @@ export default async function MessagesPage({ searchParams }: { searchParams: Sea
   const hasOlder = threadRows.length > THREAD_PAGE;
   const thread = threadRows.slice(0, THREAD_PAGE).reverse();
   const unread = new Map(unreadRows.map((row) => [row.senderId, row._count._all]));
+  const isStudent = user.role === "STUDENT";
+  const isSupport = (person: { role: string }) => isStudent && person.role === "SUPER_ADMIN";
 
   const subtitle =
     user.role === "SUPER_ADMIN"
       ? "Message any student, counselor, manager, agency, or administrator."
       : user.role === "STUDENT"
         ? supportContacts.some((contact) => contact.label === "Consultant")
-          ? "Message your consultant or contact Admin for support."
-          : "Contact Admin for account help or support."
+          ? "Ask your study advisor about your application, or message CheckMyUni Support for help with your account."
+          : "Message CheckMyUni Support for help with your application or account."
         : "Conversations with your students.";
 
   return (
@@ -209,7 +211,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Sea
               <div className="mb-3 border-b border-line px-1 pb-3 dark:border-navy-700">
                 <h3 className="px-1 py-2 text-xs font-semibold uppercase tracking-wide text-ink-muted">Support contacts</h3>
                 {supportContacts.length === 0 ? (
-                  <p className="px-1 py-2 text-sm text-ink-muted">No active Admin contact is available. Please contact the portal support team.</p>
+                  <p className="px-1 py-2 text-sm text-ink-muted">Support chat is currently unavailable. <a className="font-semibold underline" href="https://checkmyuni.com/contact">Contact CheckMyUni</a>.</p>
                 ) : (
                   <nav aria-label="Student support contacts" className="flex flex-wrap gap-2">
                     {supportContacts.map((contact) => (
@@ -217,16 +219,15 @@ export default async function MessagesPage({ searchParams }: { searchParams: Sea
                         key={contact.id}
                         href={`/messages?with=${contact.id}#student-message-thread`}
                         aria-current={selectedId === contact.id ? "page" : undefined}
-                        title={contact.label === "Admin" ? "For support requests, account help, or other issues" : "Message your assigned consultant"}
                         className={
-                          "inline-flex min-h-9 items-center rounded-full border px-3 text-sm font-medium " +
+                          "flex min-h-11 min-w-0 flex-col justify-center gap-0.5 rounded-lg border px-3 py-2 text-sm font-medium " +
                           (selectedId === contact.id
                             ? "border-brand-600 bg-brand-600 text-white"
                             : "border-line-strong hover:bg-canvas dark:border-navy-700 dark:hover:bg-navy-800")
                         }
                       >
-                        <span>{contact.label}</span>
-                        <span className="text-xs font-normal opacity-80">{fullName(contact)}</span>
+                        <span>{isSupport(contact) ? "CheckMyUni Support" : fullName(contact)}</span>
+                        <span className="text-xs font-normal opacity-85">{isSupport(contact) ? "Account and portal help" : "Your study advisor"}</span>
                       </Link>
                     ))}
                   </nav>
@@ -288,7 +289,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Sea
                         }
                       >
                         <span className="min-w-0">
-                          <span className="block truncate font-medium">{fullName(conversation)}</span>
+                          <span className="block truncate font-medium">{isSupport(conversation) ? "CheckMyUni Support" : fullName(conversation)}</span>
                           <time
                             dateTime={conversation.lastAt.toISOString()}
                             className="block text-xs text-ink-muted"
@@ -321,11 +322,11 @@ export default async function MessagesPage({ searchParams }: { searchParams: Sea
               <div className="flex h-[34rem] flex-col">
                 <div className="border-b border-line bg-canvas-subtle/60 px-4 py-4 dark:border-navy-700 dark:bg-navy-800/40">
                   <h2 className="text-sm font-semibold">
-                    {selectedUser ? fullName(selectedUser) : "Conversation"}
+                    {selectedUser ? isSupport(selectedUser) ? "CheckMyUni Support" : fullName(selectedUser) : "Conversation"}
                   </h2>
                   {selectedUser && (
                     <p className="text-xs text-ink-muted">
-                      {supportContacts.find((contact) => contact.id === selectedUser.id)?.label ?? humanize(selectedUser.role)}
+                      {isSupport(selectedUser) ? "Account and portal help" : isStudent ? "Study advisor" : humanize(selectedUser.role)}
                       {unread.get(selectedId) ? ` · ${unread.get(selectedId)} unread` : ""}
                     </p>
                   )}

@@ -35,7 +35,8 @@ export default async function ProgramDetailPage({ params }: PageProps) {
   // the answer and crawlers/links do not treat a dead program as a page.
   if (!program) notFound();
 
-  const profileReady = user.role === "STUDENT" ? await prisma.user.findUnique({
+  const isStudent = user.role === "STUDENT";
+  const profileReady = isStudent ? await prisma.user.findUnique({
     where: { id: user.id },
     select: { phone: true, country: true, gender: true, birthday: true, passportNumber: true, countryOfResidence: true, nationality: true, cityOfResidence: true, address: true, motherName: true, fatherName: true },
   }).then((profile) => Boolean(profile && profileCompleteness(profile as unknown as Parameters<typeof profileCompleteness>[0]) >= 80)) : false;
@@ -103,7 +104,7 @@ export default async function ProgramDetailPage({ params }: PageProps) {
   return (
     <div className="mx-auto max-w-6xl space-y-8 pb-8">
       <nav aria-label="Breadcrumb" className="text-sm text-ink-muted"><Link href="/programs" className="rounded-sm hover:text-brand-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">Programs</Link><span aria-hidden="true" className="px-2">/</span><span aria-current="page" className="font-medium text-ink dark:text-slate-100">{program.name}</span></nav>
-      <Card data-student-page-heading className="detail-panel border-line-strong bg-white shadow-sm dark:border-navy-700 dark:bg-navy-900">
+      <Card data-student-page-heading data-student-program-heading className="detail-panel border-line-strong bg-white shadow-sm dark:border-navy-700 dark:bg-navy-900">
         <CardContent className="p-5 sm:p-8">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
             <div className="flex min-w-0 items-start gap-4 sm:gap-5">
@@ -130,13 +131,7 @@ export default async function ProgramDetailPage({ params }: PageProps) {
               </div>
             </div>
             <div className="flex min-w-0 flex-wrap items-center gap-2 lg:max-w-sm lg:justify-end">
-              {user.role === "STUDENT" && (
-                <>
-                  <ShortlistToggle programId={program.id} initial={shortlisted} />
-                  <ApplyButton programId={program.id} profileReady={profileReady} programName={program.name} />
-                  <CurrencySwitcher />
-                </>
-              )}
+              {isStudent && <a href="#program-actions-title" className="portal-primary">Save or apply</a>}
               <Link href="/programs" className="inline-flex min-h-11 items-center rounded-lg border border-line-strong px-4 py-2 text-sm font-semibold hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:border-navy-700 dark:hover:bg-navy-800">Back to programs</Link>
               <a
                 href={`/api/programs/${program.id}/pdf`}
@@ -184,8 +179,9 @@ export default async function ProgramDetailPage({ params }: PageProps) {
         </CardContent>
       </Card>}
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card className="detail-panel border-line-strong bg-white shadow-sm dark:border-navy-700 dark:bg-navy-900">
+      <div className={isStudent ? "student-workflow-grid" : "grid gap-6 lg:grid-cols-2"}>
+        <div className={isStudent ? "space-y-6" : "contents"}>
+        <Card id="course-details" data-student-target className="detail-panel border-line-strong bg-white shadow-sm dark:border-navy-700 dark:bg-navy-900">
           <CardHeader>
             <CardTitle className="text-xl sm:text-2xl">Course details</CardTitle>
           </CardHeader>
@@ -205,11 +201,12 @@ export default async function ProgramDetailPage({ params }: PageProps) {
           </CardContent>
         </Card>
 
-        {(criteria.length > 0 || requiredDocuments.length > 0) && <Card className="detail-panel border-line-strong bg-white shadow-sm dark:border-navy-700 dark:bg-navy-900">
+        {(isStudent || criteria.length > 0 || requiredDocuments.length > 0) && <Card id="admission-requirements" data-student-target className="detail-panel border-line-strong bg-white shadow-sm dark:border-navy-700 dark:bg-navy-900">
           <CardHeader>
             <CardTitle className="text-xl sm:text-2xl">Admission requirements</CardTitle>
           </CardHeader>
           <CardContent>
+            {!criteria.length && !requiredDocuments.length && <p className="text-sm text-ink-muted">Admission requirements have not been published for this program. <Link href="/messages" className="font-semibold underline">Ask CheckMyUni Support</Link> about what to prepare.</p>}
             {criteria.length > 0 && <><p className="mb-3 text-base text-ink-muted">{program.university?.name ?? "The university"} requires:</p><ul className="list-disc space-y-2.5 pl-6 text-base leading-7 marker:text-brand-600">
                 {criteria.map((c) => (
                   <li key={c}>{c}</li>
@@ -225,6 +222,21 @@ export default async function ProgramDetailPage({ params }: PageProps) {
             )}
           </CardContent>
         </Card>}
+        </div>
+        {isStudent && <aside className="student-workflow-aside" aria-labelledby="program-actions-title">
+          <h2 id="program-actions-title" data-student-target className="text-lg font-semibold">Plan your next step</h2>
+          <p className="text-sm text-ink-muted">Save this program to compare later, or start your application.</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <ShortlistToggle programId={program.id} programName={program.name} initial={shortlisted} />
+            <ApplyButton programId={program.id} profileReady={profileReady} programName={program.name} />
+          </div>
+          <CurrencySwitcher />
+          <nav aria-label="Jump to program sections" className="student-context-links">
+            <a href="#course-details">Course details</a><a href="#admission-requirements">Admission requirements</a>
+            {scholarshipOffers.length > 0 && <a href="#program-scholarships-heading">Scholarships</a>}
+            <Link href="/messages">Get help</Link>
+          </nav>
+        </aside>}
       </div>
 
       {scholarshipOffers.length > 0 && <section aria-labelledby="program-scholarships-heading" className="space-y-3"><div><h2 id="program-scholarships-heading" className="text-2xl font-bold">Scholarships for this program</h2><p className="mt-1 text-sm text-ink-muted">Funding opportunities linked to this specific course.</p></div><ul className="grid gap-3 sm:grid-cols-2">{scholarshipOffers.map(({ scholarship }) => <li key={scholarship.slug}><Link href={`/scholarships/${scholarship.slug}`} className="block rounded-xl border border-line p-5 transition hover:border-brand-400 hover:bg-brand-50/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:border-navy-700 dark:hover:bg-navy-800"><p className="text-base font-semibold">{scholarship.name}</p><p className="mt-2 text-sm text-ink-muted">{scholarship.awardType === "PERCENTAGE" && scholarship.awardValue != null ? `${scholarship.awardValue.toString()}% tuition award` : scholarship.awardType === "FIXED_AMOUNT" && scholarship.awardValue != null ? `${scholarship.awardCurrency} ${scholarship.awardValue.toString()}` : scholarship.awardType === "FULL_TUITION" ? "Full tuition" : "Scholarship award"}</p>{scholarship.deadline && <p className="mt-2 text-sm text-ink-muted">Deadline {formatDate(scholarship.deadline)}</p>}</Link></li>)}</ul></section>}

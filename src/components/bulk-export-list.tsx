@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ExternalLink, FileDown, Plus, ChartNoAxesColumnIncreasing } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -13,6 +14,7 @@ import { ProgramForm } from "@/components/program-form";
 import { DeleteButton } from "@/components/delete-button";
 import { formatDate } from "@/lib/utils";
 import { programLevelLabel } from "@/lib/constants";
+import { ShortlistToggle } from "@/components/shortlist-toggle";
 
 /** Everything the program list and editor need for one row. */
 export type BulkProgramDetail = {
@@ -77,6 +79,7 @@ type Props = {
   canViewAnalytics?: boolean;
   students?: { id: string; label: string }[];
   flat?: boolean;
+  shortlistedProgramIds?: string[];
   universities?: { id: string; name: string; country: string }[];
 };
 
@@ -89,7 +92,10 @@ export function BulkExportList({
   universities = [],
   students = [],
   flat = false,
+  shortlistedProgramIds = [],
 }: Props) {
+  const router = useRouter();
+  const shortlisted = new Set(shortlistedProgramIds);
   const [selected, setSelected] = useState<Set<string>>(() => new Set(selectionStore));
   const [studentId, setStudentId] = useState("");
   const [notice, setNotice] = useState("");
@@ -132,6 +138,7 @@ export function BulkExportList({
       const result = await response.json();
       if (!response.ok) { setError(result.error ?? "Could not save the shortlist."); return; }
       setNotice(result.data?.added ? result.data.added + " programs added to the shortlist." : "These programs are already on the shortlist.");
+      if (viewer === "student") router.refresh();
     } catch { setError("Could not reach the shortlist. Please try again."); }
     finally { setBusy(false); }
   }
@@ -241,6 +248,7 @@ export function BulkExportList({
                       aria-label={`Select ${p.name}`}
                     />
                   </label>
+                  {flat && <FallbackLogo src={p.detail?.universityLogoUrl ?? p.detail?.university?.logoUrl} alt={`${p.detail?.university?.name ?? "University"} logo`} className="size-10 shrink-0 rounded-lg border border-line bg-white object-contain p-1" />}
                   <div className="min-w-0 flex-1">
                     <Link href={`/programs/${p.id}`} className="inline-flex min-h-9 items-center font-semibold text-ink hover:text-brand-700 hover:underline dark:text-slate-100 dark:hover:text-brand-300">
                       {p.name}
@@ -259,6 +267,7 @@ export function BulkExportList({
                   <div className="flex flex-wrap items-center gap-1.5">
                     {viewer === "student" ? (
                       <>
+                        <ShortlistToggle programId={p.id} programName={p.name} initial={shortlisted.has(p.id)} />
                         <ApplyButton programId={p.id} profileReady={profileReady} programName={p.name} />
                         <Link
                           href={`/programs/${p.id}`}

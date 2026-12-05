@@ -91,7 +91,16 @@ export async function StudentDashboardContent() {
       <DashboardAdRail ads={advertisements} variant="student" />
     </div>
 
-    <section aria-label="Student overview" className="student-overview">
+    <nav aria-label="Jump to dashboard sections" className="student-context-links">
+      <a href="#student-statistics">Dashboard stats</a>
+      <a href="#student-application-progress">Application activity</a>
+      <a href="#student-course-list">My courses</a>
+      <Link href="/messages">Message support</Link>
+    </nav>
+
+    <section id="student-statistics" data-student-target aria-labelledby="student-statistics-title" className="space-y-3">
+      <h2 id="student-statistics-title" className="text-xl font-semibold">Dashboard stats</h2>
+      <div className="student-overview">
       {overview.map(({ href, title, count, icon: Icon }) => (
         <Link key={href} href={href}>
           <Icon aria-hidden="true" className="size-5 shrink-0 text-brand-700 dark:text-brand-200" />
@@ -99,6 +108,7 @@ export async function StudentDashboardContent() {
           <ArrowUpRight aria-hidden="true" className="size-3.5 shrink-0 text-ink-muted" />
         </Link>
       ))}
+      </div>
     </section>
 
     <section aria-label="Applications and quick tasks" className="grid gap-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
@@ -150,7 +160,7 @@ export async function StudentDashboardContent() {
       <Card>
         <CardHeader className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
           <div>
-            <h2 id="student-course-list" className="text-lg font-semibold">My course list</h2>
+            <h2 id="student-course-list" data-student-target className="text-lg font-semibold">My course list</h2>
             <p className="mt-1 text-sm text-ink-muted">{courseEnrollments.length ? "Continue your recent courses." : "Explore short courses available to join."}</p>
           </div>
           <Link href="/short-courses" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-700 hover:underline dark:text-brand-200">Browse courses</Link>
@@ -175,12 +185,12 @@ export async function StudentDashboardContent() {
       </Card>
     </section>
 
-    {applications.length > 0 && <section aria-label="Application progress overview" className="grid gap-4 xl:grid-cols-2">
+    <section id="student-application-progress" data-student-target aria-label="Application progress overview" className="grid gap-4 xl:grid-cols-2">
       <Card>
         <CardHeader><h2 className="text-lg font-semibold">Application progress</h2></CardHeader>
         <CardContent>
           <ul className="space-y-2">
-            {appStages.filter(({ count }) => count > 0).map(({ stage, count }) => (
+            {appStages.map(({ stage, count }) => (
               <li key={stage} className="grid grid-cols-[minmax(5.5rem,auto)_minmax(2rem,1fr)_2ch] items-center gap-3 text-sm">
                 <span>{humanize(stage)}</span>
                 <meter aria-hidden="true" className="portal-meter" value={count} max={maxStageCount} />
@@ -212,6 +222,6 @@ export async function StudentDashboardContent() {
           </div>
         </CardContent>
       </Card>
-    </section>}
+    </section>
   </div>;
 }

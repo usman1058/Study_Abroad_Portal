@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { ApplicationWizard, type WizardEducation, type WizardPersonal } from "@/components/application-wizard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { programSelection } from "@/lib/student-entry";
+import { PASSPORT_EXPIRY_MESSAGE } from "@/lib/passport-expiry";
 
 export const metadata = { title: "Start an application" };
 
@@ -63,7 +64,7 @@ export default async function ApplyPage({ searchParams }: { searchParams: Search
   const education = Array.isArray(me?.educationHistory) ? (me!.educationHistory as unknown as WizardEducation[]) : [];
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="mx-auto max-w-7xl space-y-6">
       <div data-student-page-heading>
         <Link href="/my-applications" className="inline-flex min-h-6 items-center text-sm text-brand-600 hover:underline">← My applications</Link>
         <h1 className="mt-1 text-2xl font-bold">Start an application</h1>
@@ -89,7 +90,8 @@ export default async function ApplyPage({ searchParams }: { searchParams: Search
         </Card>
       )}
 
-      <Card>
+      <div className="student-workflow-grid">
+      <Card id="application-form" data-student-target>
         <CardHeader>
           <CardTitle>{editExisting ? "Edit application" : draftId ? "Complete draft application" : "New application"}</CardTitle>
         </CardHeader>
@@ -110,6 +112,19 @@ export default async function ApplyPage({ searchParams }: { searchParams: Search
           />
         </CardContent>
       </Card>
+      <aside aria-labelledby="application-guide-title" className="student-workflow-aside">
+        <h2 id="application-guide-title" className="text-lg font-semibold">Application checklist</h2>
+        <ol className="student-application-checklist">
+          <li><strong>Personal details</strong><span>{PASSPORT_EXPIRY_MESSAGE}</span></li>
+          <li><strong>Academic history</strong><span>Have your qualifications and institution names ready.</span></li>
+          <li><strong>Documents</strong><span>Check your passport, transcripts, and any required test results.</span></li>
+          <li><strong>Program and submission</strong><span>Confirm your program and review your application before submitting.</span></li>
+        </ol>
+        <div className="student-context-links">
+          <Link href="/documents">My documents</Link><Link href="/my-shortlist">My shortlist</Link><Link href="/messages">Get help</Link>
+        </div>
+      </aside>
+      </div>
     </div>
   );
 }

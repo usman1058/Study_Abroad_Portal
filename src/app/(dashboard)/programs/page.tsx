@@ -82,6 +82,10 @@ export default async function ProgramsPage({ searchParams }: { searchParams: Sea
 
   const students = await shortlistStudents(user);
   const isStudent = user.role === "STUDENT";
+  const shortlistedPrograms = isStudent && programs.length > 0 ? await prisma.shortlistItem.findMany({
+    where: { shortlist: { studentId: user.id }, programId: { in: programs.map(({ id }) => id) } },
+    select: { programId: true },
+  }) : [];
   const isSuperAdmin = user.role === "SUPER_ADMIN";
   const canViewAnalytics = isSuperAdmin || user.role === "MANAGER";
   const me = isStudent
@@ -167,7 +171,7 @@ export default async function ProgramsPage({ searchParams }: { searchParams: Sea
         <p className="text-sm text-ink-muted">
           Find programs by course name or subject. Narrow results by destination, university or level.
           {isStudent
-            ? " Tick courses to build a shareable PDF shortlist, or apply directly."
+            ? " Use the star to save a program, or select several to save or download together."
             : " Tick programs to download their details together in one PDF."}
         </p>
         <p className="mt-1 text-sm text-ink-muted" aria-live="polite">
@@ -199,6 +203,7 @@ export default async function ProgramsPage({ searchParams }: { searchParams: Sea
           groups={[{ universityId: "results", universityName: "Programs", city: "", country: "", totalPrograms: total, programs: bulkGroups.flatMap((group) => group.programs).sort((left, right) => programs.findIndex(({ id }) => id === left.id) - programs.findIndex(({ id }) => id === right.id)) }]}
           students={students}
           viewer={isStudent ? "student" : "staff"}
+          shortlistedProgramIds={shortlistedPrograms.map(({ programId }) => programId)}
           profileReady={profileReady}
           canManage={isSuperAdmin}
           canViewAnalytics={canViewAnalytics}

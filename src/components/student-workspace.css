@@ -89,6 +89,17 @@ body:has([data-student-workspace="shell"]) [aria-label="Quick contact"] a:first-
 [data-student-workspace] [data-student-page-heading] p:is(.text-blue-50, .text-blue-100, .text-blue-200, .text-white\/80) { color: var(--color-ink-muted); }
 .dark [data-student-workspace] [data-student-page-heading] p.dark\:text-blue-300 { color: var(--color-brand-200); }
 [data-student-workspace] [data-student-target] { scroll-margin-top: 5rem; }
+.student-workflow-grid { display: grid; align-items: start; gap: 1.25rem; }
+.student-workflow-aside { display: grid; gap: .75rem; min-width: 0; border: 1px solid var(--color-line); border-radius: 1rem; background: var(--student-heading-bg); padding: 1.15rem; }
+.student-application-checklist { display: grid; gap: .8rem; padding-inline-start: 1.3rem; list-style: decimal; }
+.student-application-checklist li::marker { color: var(--student-focus, var(--cmu-action)); font-weight: 750; }
+.student-application-checklist span { display: block; color: var(--color-ink-muted); font-size: .82rem; }
+[data-student-workspace] [data-student-program-heading] { padding: 0; background: radial-gradient(ellipse at 100% 0, #dcecd7, transparent 70%), #edf3e5; border-color: #bbcdbb; box-shadow: inset .25rem 0 #477a5e; }
+.dark [data-student-workspace] [data-student-program-heading] { background: radial-gradient(ellipse at 100% 0, #355c47, transparent 70%), #1d3b31; border-color: var(--color-line); }
+@media (min-width: 1024px) {
+  .student-workflow-grid { grid-template-columns: minmax(0,1fr) minmax(15rem,.42fr); }
+  .student-workflow-aside { position: sticky; top: 5rem; }
+}
 [data-student-workspace] .student-context-links { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .8rem; }
 [data-student-workspace] .student-context-links a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: .45rem .75rem; border-radius: .6rem; border: 1px solid var(--color-line-strong); font-size: .8rem; font-weight: 680; }
 [data-student-workspace] .student-context-links a:hover { background: var(--color-canvas-subtle); }

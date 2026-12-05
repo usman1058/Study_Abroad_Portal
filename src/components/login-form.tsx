@@ -1,6 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signIn, getSession } from "next-auth/react";
@@ -27,10 +29,12 @@ export function LoginForm({
   nextPath,
   forgotHref = "/forgot-password",
   notice,
+  showWorkspaceLoading = false,
 }: {
   nextPath?: string;
   forgotHref?: string;
   notice?: string;
+  showWorkspaceLoading?: boolean;
 }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -41,6 +45,7 @@ export function LoginForm({
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [openingWorkspace, setOpeningWorkspace] = useState(false);
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const codeRefs = useRef<Array<HTMLInputElement | null>>([]);
@@ -50,6 +55,7 @@ export function LoginForm({
     setError(null);
     setInfo(null);
     setLoading(true);
+    let navigating = false;
     try {
       const res = await signIn("credentials", { email, password, ...(twoFactorCode ? { twoFactorCode } : {}), redirect: false });
       if (res?.error) {
@@ -79,26 +85,40 @@ export function LoginForm({
         emailRef.current?.focus();
         return;
       }
+      if (showWorkspaceLoading) setOpeningWorkspace(true);
       const session = await getSession();
       const role = session?.user?.role;
+      if (!role) throw new Error("Session is unavailable");
       setTwoFactorRequired(false);
-      if (role === "SUPER_ADMIN" && !session?.user?.mfaVerified) {
-        router.push("/two-factor/setup");
-        router.refresh();
+      const fallback = role === "STUDENT" ? "/student-home" : "/home";
+      const destination = role === "SUPER_ADMIN" && !session.user.mfaVerified ? "/two-factor/setup" : safeNextPath(nextPath) ?? fallback;
+      if (showWorkspaceLoading) {
+        window.location.replace(destination);
+        navigating = true;
         return;
       }
-      const fallback = role === "STUDENT" ? "/student-home" : "/home";
-      router.push(safeNextPath(nextPath) ?? fallback);
+      router.push(destination);
       router.refresh();
     } catch {
       setError("Network error. Please try again.");
     } finally {
-      setLoading(false);
+      if (!navigating) {
+        setOpeningWorkspace(false);
+        setLoading(false);
+      }
     }
   }
 
   return (
-    <form method="post" onSubmit={onSubmit} className="space-y-4" aria-busy={loading}>
+    <form method="post" onSubmit={onSubmit} className="space-y-4" aria-busy={loading} inert={openingWorkspace || undefined}>
+      {openingWorkspace && createPortal(
+        <div className={styles.workspaceLoading} role="status" aria-live="polite" aria-atomic="true">
+          <Image src="/checkmyuni-full-logo.png" width={112} height={84} alt="CheckMyUni" unoptimized />
+          <span className={styles.workspaceLoadingIndicator} aria-hidden="true" />
+          <p>Opening your student workspace</p>
+          <span>You’re signed in. We’re loading your dashboard.</span>
+        </div>, document.body,
+      )}
       {notice && (
         <div role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-200">
           {notice}
