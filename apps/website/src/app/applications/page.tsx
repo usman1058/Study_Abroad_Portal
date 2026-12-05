@@ -8,6 +8,8 @@ import { catalogHref, getPrograms, getPublicAdPlacements, programLevelLabel } fr
 import { singleParam } from "@/lib/search-params";
 import { pageMetadata } from "@/lib/seo";
 import { FilterOptions, FilterPanel } from "./catalog-controls";
+import { RevealMotion } from "@/components/reveal-motion";
+import editorial from "../editorial.module.css";
 import styles from "./catalog.module.css";
 
 export const metadata = pageMetadata({
@@ -87,9 +89,10 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
   const pages = pageNumbers(page, pageCount);
 
   return (
-    <div className={styles.catalog}>
+    <div className={`${styles.catalog} ${editorial.motion}`}>
+      <RevealMotion key={`${params}:${page}`} type="editorial" />
       <section className={styles.hero} aria-labelledby="catalog-heading">
-        <div className={`site-container ${styles.heroInner}`}>
+        <div className={`site-container ${styles.heroInner} ${editorial.entrance}`}>
           <div>
             <p className={styles.eyebrow}>Study abroad with CheckMyUni</p>
             <h1 id="catalog-heading" className={styles.title}>Find your <em>study program.</em></h1>
@@ -137,7 +140,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
 
           <section className={styles.results} id="program-results" aria-labelledby="catalog-results-title">
             {(placement?.format === "POPUNDER" || placement?.format === "SOCIAL_BAR") && <AdPlacementUnit placement={placement} />}
-            <div className={styles.resultHead}>
+            <div className={styles.resultHead} data-editorial-reveal>
               <div><h2 id="catalog-results-title">Study programs</h2><p aria-live="polite">{catalog.available ? `${number.format(total)} ${total === 1 ? "program" : "programs"} found` : "Catalog temporarily unavailable"}</p></div>
               <div className={styles.sort}>
                 <label htmlFor="program-sort">Sort by</label>
@@ -156,7 +159,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
             </ul>}
 
             {!catalog.available || !catalog.programs.length ? (
-              <div className={styles.empty} role="status">
+              <div className={styles.empty} role="status" data-editorial-reveal>
                 <span><Search aria-hidden="true" /></span>
                 <h3>{!catalog.available ? "We couldn’t load the catalog" : applied.length ? "No programs match those filters" : "No study programs are listed yet"}</h3>
                 <p>{!catalog.available ? "Try again shortly, or contact an advisor for help finding a program." : applied.length ? "Try a different subject or remove a filter to see more programs." : "Check back for new listings or talk to an advisor about your study options."}</p>
@@ -171,7 +174,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
               </div>
             )}
 
-            {catalog.available && pageCount > 1 && <nav aria-label="Program result pages" className={styles.pagination}>
+            {catalog.available && pageCount > 1 && <nav aria-label="Program result pages" className={styles.pagination} data-editorial-reveal>
               <p>Showing {number.format((page - 1) * pageSize + 1)}–{number.format(Math.min(page * pageSize, total))} of {number.format(total)}</p>
               <div>
                 {page > 1 && <Link href={hrefFor(params, page - 1)} aria-label="Previous page" className={styles.pageLink}><ArrowLeft aria-hidden="true" /></Link>}

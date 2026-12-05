@@ -117,7 +117,18 @@
 @media (prefers-reduced-motion: no-preference) {
   .entrance { animation: editorial-enter .75s cubic-bezier(.21,.7,.3,1) both; }
   .entrance > .heroAside { animation: editorial-enter .85s .08s cubic-bezier(.21,.7,.3,1) both; }
-  .motion [data-editorial-entered]:not(:focus-within) { animation: editorial-enter .73s cubic-bezier(.21,.7,.3,1) both; }
+  .motion [data-editorial-entered]:not(:focus-within) { animation: editorial-enter .62s cubic-bezier(.21,.7,.3,1) backwards; }
   @keyframes editorial-enter { from { opacity: .44; transform: translateY(22px); } to { opacity: 1; transform: translateY(0); } }
 }
 @media (prefers-reduced-motion: reduce) { .progress { display: none; } }
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .card { transition: border-color .2s, box-shadow .2s, translate .2s; }
+  .card:hover { translate: 0 -3px; }
+  :is(.filterDetails, .mobileContents) summary:hover { text-decoration: underline; text-underline-offset: .2em; }
+  .contentsList a { transition: background-color .2s, border-color .2s, padding-inline-start .2s; }
+  .contentsList a:hover { padding-inline-start: .65rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.filterDetails, .mobileContents) summary svg:last-child { transition: none; }
+}

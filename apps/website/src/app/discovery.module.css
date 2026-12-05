@@ -97,3 +97,12 @@
 @media (max-width: 560px) {
   .grid, .filters { grid-template-columns: minmax(0, 1fr); }
 }
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :is(.button, .chip, .uniList a) { transition: background-color .2s, border-color .2s, translate .2s; }
+  :is(.button, a.chip, .uniList a):not(:global(.card-primary-link), :disabled):hover { translate: 0 -2px; }
+  :is(.button, .textLink, .back) svg:last-child { transition: translate .2s; }
+  :is(.button, .textLink):hover svg:last-child,
+  :global(.linked-card):hover :global(.card-primary-link):is(.button, .textLink) svg:last-child { translate: 3px 0; }
+  .back:hover svg:first-child { translate: -3px 0; }
+}

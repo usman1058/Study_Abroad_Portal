@@ -172,3 +172,10 @@ summary.site-nav-link::-webkit-details-marker, .mobile-filter-toggle::-webkit-de
 @media (max-width: 639px) { .quick-actions { display: none; } }
 @media (min-width: 1024px) { .mobile-filter-toggle { display: none; } .mobile-filter-content { display: grid !important; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; } }
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  #main-content :is(.btn-primary, .btn-secondary, .btn-light) {
+    transition: background-color 140ms, color 140ms, border-color 140ms, translate .2s;
+  }
+  #main-content :is(.btn-primary, .btn-secondary, .btn-light):not(.card-primary-link, :disabled):hover { translate: 0 -2px; }
+}

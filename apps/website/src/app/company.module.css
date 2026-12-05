@@ -1,0 +1,82 @@
+.page { color: var(--public-ink); background: #fbfcf8; }
+.page :focus-visible { outline-color: var(--public-green); }
+.hero { padding-block: clamp(2.5rem, 6vw, 6rem); background: radial-gradient(ellipse at 88% 18%, #dfead4 0, transparent 58%), var(--public-paper); border-bottom: 1px solid var(--public-line); }
+.aboutHero, .supportHero, .split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(1.35rem, 6vw, 5.5rem); }
+.aboutHero, .supportHero { align-items: center; }
+.supportHero { grid-template-columns: minmax(0, 1.25fr) minmax(0, .75fr); }
+:global(#main-content) .page h1.title {
+  margin-top: .75rem;
+  font: 400 clamp(3rem, 7.25vw, 7.4rem)/.94 var(--public-editorial);
+  letter-spacing: -.069em;
+  text-wrap: balance;
+}
+.title em { color: var(--public-green); }
+.lead { max-width: 52ch; margin-top: 1.25rem; color: var(--public-muted); font-size: clamp(1rem, 1.55vw, 1.19rem); line-height: 1.65; }
+.hero :global(a) { min-height: 2.95rem; }
+.photoFrame { padding: .65rem; border: 1px solid #a0b79e; border-radius: 50% 50% 1.25rem 1.25rem / 21% 21% 1.25rem 1.25rem; }
+.photo { position: relative; isolation: isolate; aspect-ratio: 1.15; overflow: hidden; border-radius: inherit; background: #bfd0b8; }
+.photo img { object-fit: cover; object-position: 50% 42%; }
+.section { padding-block: clamp(2.6rem, 6vw, 6rem); scroll-margin-top: 6rem; }
+.heading { font: 400 clamp(2.3rem, 4.8vw, 4.65rem)/1.01 var(--public-editorial); letter-spacing: -.052em; text-wrap: balance; }
+.split .heading, .sectionHead .heading { margin-top: .5rem; }
+.sectionHead { margin-bottom: clamp(1.25rem, 3.2vw, 2.5rem); }
+.prose { display: grid; align-content: start; justify-items: start; gap: .9rem; color: var(--public-muted); font-size: clamp(1rem, 1.35vw, 1.13rem); line-height: 1.72; }
+.metrics { grid-column: 1/-1; display: flex; flex-wrap: wrap; border-block: 1px solid var(--public-line); }
+.metrics div { display: flex; flex: 1 0 6rem; flex-direction: column-reverse; gap: .3rem; padding: clamp(.8rem, 2vw, 1.25rem) clamp(.35rem, 2vw, 1.6rem); }
+.metrics div + div { border-inline-start: 1px solid var(--public-line); }
+.metrics dt { color: var(--public-muted); font-size: .83rem; font-weight: 670; }
+.metrics dd { color: var(--public-green); font: 400 clamp(2rem, 5vw, 4rem)/1 var(--public-editorial); letter-spacing: -.05em; }
+.tint { background: #edf2e7; border-block: 1px solid var(--public-line); }
+.dark, .partnerNote { background: radial-gradient(ellipse at 94% 10%, #2b6250, transparent 62%), var(--public-green-deep); color: #fcfdf8; }
+.dark p, .dark a, .partnerNote p, .partnerNote a { color: #e8f2e7; }
+.dark a, .partnerNote a { text-underline-offset: .23em; }
+.dark a:focus-visible, .partnerNote a:focus-visible { outline-color: var(--public-lime); }
+.twoCols, .threeCols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(.85rem, 2vw, 1.45rem); }
+.threeCols { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.card { --card-hit-radius: 1rem; display: flex; min-width: 0; flex-direction: column; align-items: flex-start; padding: clamp(1.2rem, 3.2vw, 2.3rem); background: #fff; border: 1px solid #d7e2d2; border-radius: 1rem; }
+.card:is(:hover, :focus-within) { border-color: #87ab8b; }
+.card h2, .card h3, .partnerNote h2 { margin-top: 1.05rem; font: 400 clamp(1.65rem, 2.8vw, 2.65rem)/1.07 var(--public-editorial); letter-spacing: -.04em; }
+.card p { color: var(--public-muted); margin-block: .75rem; line-height: 1.65; }
+.card > a { margin-top: auto; }
+.icon { display: inline-grid; width: 2.85rem; height: 2.85rem; flex: 0 0 auto; place-items: center; border-radius: .75rem; background: #e6efdf; color: var(--public-green); }
+.icon svg { width: 1.35rem; height: 1.35rem; }
+.partnerNote { padding: clamp(1.4rem, 3vw, 2.5rem); border-radius: 2rem 2rem .9rem .9rem; }
+.partnerNote p { margin-block: .75rem; line-height: 1.65; }
+.partnerNote a { color: var(--public-lime); }
+.steps { display: grid; gap: 1.1rem; padding: 0; list-style: none; counter-reset: partner-step; }
+.steps li { position: relative; padding: 1rem .65rem 1rem 3.45rem; border-top: 1px solid #bcceb8; counter-increment: partner-step; }
+.steps li::before { content: counter(partner-step); position: absolute; inset: .9rem auto auto .2rem; width: 2.3rem; height: 2.3rem; display: grid; place-items: center; border-radius: 50%; background: var(--public-green); color: #fff; font-weight: 750; }
+.steps h3 { font-size: 1.05rem; font-weight: 750; }
+.steps p { margin-top: .35rem; color: var(--public-muted); line-height: 1.6; }
+.inlineIcon { width: 1.1em; height: 1.1em; display: inline; margin-inline-end: .2em; vertical-align: -.15em; }
+.center { text-align: center; max-width: 58rem; margin-inline: auto; }
+.center > p:first-child { justify-content: center; }
+.center .lead { margin-inline: auto; }
+.accountGrid { max-width: 62rem; margin: clamp(1.5rem, 4vw, 3rem) auto 0; }
+.account:nth-child(2) { background: #f4f8f0; }
+.account ul { display: grid; gap: .35rem; padding-inline-start: 1.15rem; margin-block: .35rem 1.3rem; list-style: disc; font-size: .93rem; line-height: 1.5; }
+.account ul li::marker { color: var(--public-green); }
+.accountActions, .helpLinks { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; }
+.accountActions { margin-top: auto; }
+@media (prefers-reduced-motion: no-preference) {
+  .photoFrame { animation: photo-enter .92s cubic-bezier(.2,.66,.28,1) both; }
+  .photo img { animation: photo-develop 1.35s cubic-bezier(.2,.66,.28,1) both; }
+  @keyframes photo-enter { from { opacity: 0; translate: 0 1.1rem; } to { opacity: 1; translate: 0 0; } }
+  @keyframes photo-develop { from { scale: 1.065; } to { scale: 1; } }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .card { transition: translate .22s ease, box-shadow .22s ease, border-color .22s ease; }
+  .card:hover { translate: 0 -.25rem; box-shadow: 0 .85rem 1.45rem #163b2512; }
+}
+@media (max-width: 820px) {
+  .aboutHero, .supportHero, .split { grid-template-columns: minmax(0, 1fr); }
+  .aboutHero .title, .supportHero .title { max-width: 15ch; }
+  .photoFrame { margin-top: .25rem; }
+  .photo { aspect-ratio: 1.6; }
+}
+@media (max-width: 680px) {
+  .twoCols, .threeCols { grid-template-columns: minmax(0, 1fr); }
+  .accountActions { width: 100%; }
+  .accountActions > a:first-child { width: 100%; }
+  .accountActions > a:last-child { padding-inline: .15rem; }
+}

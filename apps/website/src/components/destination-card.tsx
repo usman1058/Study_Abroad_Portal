@@ -6,7 +6,7 @@ import styles from "../app/discovery.module.css";
 export function DestinationCard({ destination }: { destination: PublicDestination }) {
   const { slug, country, image, programCount, universityCount, topFields } = destination;
   return (
-    <article className={`${styles.destinationCard} linked-card`}>
+    <article className={`${styles.destinationCard} linked-card`} data-editorial-reveal>
       <div className={styles.destinationImage}>
         {/* Country photography is managed in the portal and may use external hosts. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}

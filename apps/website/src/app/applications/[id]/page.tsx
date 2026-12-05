@@ -5,6 +5,8 @@ import { ArrowLeft, ArrowUpRight, Check, MapPin } from "lucide-react";
 import { AdPlacementUnit } from "@/components/ad-placement-unit";
 import { catalogHref, destinationHref, formatDuration, formatMoney, getDestinations, getProgram, getPublicAdPlacements, portalUrl, programHref, programLevelLabel } from "@/lib/portal";
 import { pageMetadata } from "@/lib/seo";
+import { RevealMotion } from "@/components/reveal-motion";
+import editorial from "../../editorial.module.css";
 import styles from "../../discovery.module.css";
 
 type Params = Promise<{ id: string }>;
@@ -72,12 +74,13 @@ export default async function ApplicationDetailPage({ params }: { params: Params
   };
 
   return (
-    <div className={styles.page}>
+    <div className={`${styles.page} ${editorial.motion}`}>
+      <RevealMotion key={id} type="editorial" />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }} />
       <section className={styles.hero}>
         <div className="site-container">
           <Link href={catalogHref({ country })} className={styles.back}><ArrowLeft aria-hidden="true" /> Programs in {country}</Link>
-          <div className={styles.heroGrid}>
+          <div className={`${styles.heroGrid} ${editorial.entrance}`}>
             <div>
               <p className={styles.kicker}>{program.level ? <Link className={styles.filterLink} href={catalogHref({ level: program.level })}>{programLevelLabel(program.level)}</Link> : programLevelLabel(program.level)}</p>
               <h1 className={styles.detailTitle}>{program.name}</h1>
@@ -104,7 +107,7 @@ export default async function ApplicationDetailPage({ params }: { params: Params
 
       <div className={`site-container ${styles.section} ${styles.detailLayout}`}>
         <aside className={styles.side} aria-label="Program fees and application">
-          <section className={styles.panel} id="program-fees" aria-labelledby="program-fees-title">
+          <section className={styles.panel} id="program-fees" aria-labelledby="program-fees-title" data-editorial-reveal>
             <h2 id="program-fees-title">Fees &amp; applying</h2>
             <dl className={styles.fees}>{fees.map(({ label, amount }) => <div key={label}><dt>{label}</dt><dd>{amount == null ? "Not listed" : formatMoney(amount)}</dd></div>)}</dl>
             <p className="text-sm">Confirm current fees and living costs with an advisor before applying.</p>
@@ -114,19 +117,19 @@ export default async function ApplicationDetailPage({ params }: { params: Params
         </aside>
 
         <div className={`${styles.panels} ${styles.body}`}>
-          {(highlights.length > 0 || notes.length > 0) && <section className={styles.panel} aria-labelledby="program-highlights-title">
+          {(highlights.length > 0 || notes.length > 0) && <section className={styles.panel} aria-labelledby="program-highlights-title" data-editorial-reveal>
             <h2 id="program-highlights-title">Program highlights</h2>
             {highlights.length > 0 && <ul className={styles.checklist}>{highlights.map((item) => <li key={item}><Check aria-hidden="true" />{item}</li>)}</ul>}
             {notes.length > 0 && <ul className={styles.chips} aria-label="Program tags">{notes.map((item) => <li key={item}><Link href={catalogHref({ tag: item })} className={styles.chip}>{item}</Link></li>)}</ul>}
           </section>}
-          <section className={styles.panel} id="entry-requirements" aria-labelledby="entry-title">
+          <section className={styles.panel} id="entry-requirements" aria-labelledby="entry-title" data-editorial-reveal>
             <h2 id="entry-title">Entry requirements &amp; documents</h2>
             {program.minGpa != null && <p><strong>Listed minimum GPA</strong> {program.minGpa}</p>}
             {eligibility.length > 0 && <div className="mt-4"><h3>Eligibility criteria</h3><ul className={styles.checklist}>{eligibility.map((item) => <li key={item}><Check aria-hidden="true" />{item}</li>)}</ul></div>}
             {documents.length > 0 ? <div className="mt-4"><h3>Documents to prepare</h3><ul className={styles.checklist}>{documents.map((item) => <li key={item}><Check aria-hidden="true" />{item}</li>)}</ul></div> : <p className={styles.note}>Ask an advisor to confirm the document checklist for your application.</p>}
           </section>
           <AdPlacementUnit placement={ad("program.detail.inline")} />
-          <section className={styles.panel} id="program-intakes" aria-labelledby="intakes-title">
+          <section className={styles.panel} id="program-intakes" aria-labelledby="intakes-title" data-editorial-reveal>
             <h2 id="intakes-title">Intakes &amp; next steps</h2>
             {intakeLabels.length > 0 ? <>
               <p>{upcoming.length ? "Listed upcoming intakes" : "Previously listed intakes. Ask an advisor for the next available dates."}</p>
@@ -135,7 +138,7 @@ export default async function ApplicationDetailPage({ params }: { params: Params
             {program.offerTurnaroundDays ? <p>Listed offer turnaround is around {program.offerTurnaroundDays} days.</p> : null}
             <Link href="/contact" className={styles.textLink}>Ask about availability <ArrowUpRight aria-hidden="true" /></Link>
           </section>
-          <section className={styles.panel} id="program-university" aria-labelledby="university-title">
+          <section className={styles.panel} id="program-university" aria-labelledby="university-title" data-editorial-reveal>
             <p className={styles.kicker}>University &amp; destination</p>
             <h2 id="university-title" className="mt-2">{university}</h2>
             <p>{program.visaRequired ? "This listing indicates a visa may be required. Ask an advisor about requirements for your nationality." : "Visa requirements depend on your nationality and destination. Check which requirements apply to you."}</p>

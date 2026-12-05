@@ -15,7 +15,7 @@ export function RevealMotion({ type = "home" }: { type?: "home" | "editorial" | 
       }
     }, { rootMargin: type === "journey" ? "0px 0px -72px" : "0px 0px -56px", threshold });
 
-    document.querySelectorAll(`[data-${type}-reveal]`).forEach((target) => observer.observe(target));
+    document.querySelectorAll(`[data-${type}-reveal]:not([data-${type}-entered])`).forEach((target) => observer.observe(target));
     return () => observer.disconnect();
   }, [type]);
 

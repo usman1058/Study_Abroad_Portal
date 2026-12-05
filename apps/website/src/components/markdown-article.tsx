@@ -107,7 +107,7 @@ export function MarkdownArticle({ markdown, adAfterParagraph, adPlacement, fallb
       const content = block.type === "image"
         ? <figure><Image src={block.imageUrl} alt={block.alt} width={1200} height={675} unoptimized sizes="(max-width: 768px) 100vw, 768px" />{block.caption && <figcaption>{block.caption}</figcaption>}</figure>
         : block.type === "heading"
-        ? block.depth <= 2 ? <h2 id={block.id} tabIndex={-1}>{renderInline(block.text)}</h2> : block.depth === 3 ? <h3 id={block.id} tabIndex={-1}>{renderInline(block.text)}</h3> : <h4 id={block.id} tabIndex={-1}>{renderInline(block.text)}</h4>
+        ? block.depth <= 2 ? <h2 id={block.id} tabIndex={-1} data-editorial-reveal>{renderInline(block.text)}</h2> : block.depth === 3 ? <h3 id={block.id} tabIndex={-1} data-editorial-reveal>{renderInline(block.text)}</h3> : <h4 id={block.id} tabIndex={-1} data-editorial-reveal>{renderInline(block.text)}</h4>
         : block.type === "bullet" || block.type === "number" ? (() => {
           const List = block.type === "number" ? "ol" : "ul";
           return <List>{block.text.split("\n").filter((item) => item.trim()).map((item, itemIndex) => <li key={itemIndex}>{renderInline(item)}</li>)}</List>;

@@ -106,3 +106,10 @@
   .sort { width: 100%; }
   .results { scroll-margin-top: 4.75rem; }
 }
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :is(.primary, .secondary, .pageLink, .subjectPanel a, .chips a) { transition: background-color .2s, border-color .2s, color .2s, translate .2s; }
+  :is(.primary, .secondary, .pageLink, .subjectPanel a, .chips a):hover { translate: 0 -2px; }
+  .destinationLink svg:last-child { transition: translate .2s; }
+  .destinationLink:hover svg:last-child { translate: 2px -2px; }
+}

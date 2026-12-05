@@ -7,7 +7,7 @@ export function ProgramCard({ program, countryFilter = "" }: { program: PublicPr
   const { name: university, country, city } = program.university;
   const tags = [...new Set(program.tags?.filter((tag) => tag.trim()))].slice(0, 2);
   return (
-    <article className={`${styles.card} linked-card`}>
+    <article className={`${styles.card} linked-card`} data-editorial-reveal>
       <div className={styles.top}>
         <span className={styles.icon}><GraduationCap aria-hidden="true" /></span>
         {program.level && <Link href={catalogHref({ country: countryFilter, level: program.level })} className={`${styles.level} card-secondary-link`}>{programLevelLabel(program.level)}</Link>}

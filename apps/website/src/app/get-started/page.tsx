@@ -1,53 +1,80 @@
-import { pageMetadata } from "@/lib/seo";
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, BriefcaseBusiness, GraduationCap, UserRoundPlus } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BriefcaseBusiness, GraduationCap } from "lucide-react";
+import { RevealMotion } from "@/components/reveal-motion";
 import { portalUrl } from "@/lib/portal";
+import { pageMetadata } from "@/lib/seo";
+import company from "../company.module.css";
+import discovery from "../discovery.module.css";
+import editorial from "../editorial.module.css";
 
-export const metadata = pageMetadata({ title: 'Create your account', description: 'Choose a student or education partner account to continue to the CheckMyUni portal.', path: '/get-started', keywords: 'student account, education partner account', noIndex: true });
+export const metadata = pageMetadata({
+  title: "Create your account",
+  description: "Choose a student or education partner account to continue to the CheckMyUni portal.",
+  path: "/get-started",
+  keywords: "student account, education partner account",
+  noIndex: true,
+});
 
-const accountTypes = [
+const accounts = [
   {
-    title: "Student",
-    description: "Create your student account to manage applications, documents, messages, and next steps.",
-    href: portalUrl("/student/signup"),
+    title: "Student account",
     icon: GraduationCap,
-    eyebrow: "For your study journey",
+    description: "For students preparing to study abroad. Keep applications, documents, and messages in one place.",
+    points: ["Manage your student profile and documents", "Follow your application progress"],
+    action: "Create student account",
+    type: "student",
   },
   {
-    title: "Institution or partner",
-    description: "Apply as an education institution or agency. Upload your organization documents for review before portal access is approved.",
-    href: portalUrl("/partner/signup"),
+    title: "Partner account",
     icon: BriefcaseBusiness,
-    eyebrow: "For education organizations",
+    description: "For universities, colleges, and education agencies. Start an organization application for review.",
+    points: ["Submit your organization information and documents", "Access the partner portal after approval"],
+    action: "Start partner application",
+    type: "partner",
   },
 ];
 
 export default function GetStartedPage() {
   return (
-    <section className="relative overflow-hidden bg-ivory py-16 sm:py-24">
-      <div aria-hidden="true" className="pointer-events-none absolute -right-36 -top-24 h-96 w-96 rounded-full bg-blue/10 blur-3xl" />
-      <div className="site-container relative max-w-5xl">
-        <div className="site-reveal mx-auto max-w-3xl text-center">
-          <p className="eyebrow">Get started</p>
-          <h1 className="mt-3 font-display text-4xl font-extrabold leading-tight text-navy sm:text-5xl">Get started with CheckMyUni</h1>
-          <p className="mx-auto mt-5 max-w-2xl text-lg leading-8 text-slate-600">Select a student or an institution/partner account. You’ll continue to the secure portal to complete registration.</p>
+    <div className={`${company.page} ${editorial.motion}`}>
+      <RevealMotion type="editorial" />
+      <section className={company.hero} aria-labelledby="account-title">
+        <div className="site-container">
+          <div className={`${company.center} ${editorial.entrance}`}>
+            <p className={discovery.kicker}>Get started</p>
+            <h1 id="account-title" className={company.title}>Choose your <em>account.</em></h1>
+            <p className={company.lead}>Select the account that matches what you need to do. You’ll continue to the CheckMyUni portal to complete registration.</p>
+          </div>
+          <div className={`${company.twoCols} ${company.accountGrid}`}>
+            {accounts.map(({ title, icon: Icon, description, points, action, type }) => (
+              <article key={type} className={`linked-card ${company.card} ${company.account}`} data-editorial-reveal="">
+                <span className={company.icon}><Icon aria-hidden="true" /></span>
+                <h2>{title}</h2>
+                <p>{description}</p>
+                <ul>{points.map((point) => <li key={point}>{point}</li>)}</ul>
+                <div className={company.accountActions}>
+                  <Link href={portalUrl(`/${type}/signup`)} className={`card-primary-link ${discovery.button} ${discovery.primary}`}>{action} <ArrowRight aria-hidden="true" /></Link>
+                  <Link href={portalUrl(`/${type}/login`)} className={`card-secondary-link ${discovery.textLink}`} aria-label={`Sign in to your ${type} account`}>Sign in <ArrowUpRight aria-hidden="true" /></Link>
+                </div>
+              </article>
+            ))}
+          </div>
         </div>
+      </section>
 
-        <div className="mt-10 grid gap-5 md:grid-cols-2">
-          {accountTypes.map(({ title, description, href, icon: Icon, eyebrow }, index) => (
-            <article key={title} className={`site-reveal ${index ? "site-reveal-delay-1" : ""} surface-card linked-card flex h-full flex-col p-6 sm:p-8`}>
-              <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-soft text-blue"><Icon aria-hidden="true" className="h-7 w-7" /></span>
-              <p className="mt-6 text-xs font-extrabold uppercase tracking-[.12em] text-blue">{eyebrow}</p>
-              <h2 className="mt-2 font-display text-2xl font-extrabold text-navy">{title}</h2>
-              <p className="mt-3 flex-1 leading-7 text-slate-600">{description}</p>
-              <Link href={href} className="btn-primary card-primary-link mt-7 w-full sm:w-fit">Continue to signup <ArrowRight aria-hidden="true" className="h-4 w-4" /></Link>
-            </article>
-          ))}
+      <section className={company.section} aria-labelledby="account-help">
+        <div className={`site-container ${company.split}`}>
+          <h2 id="account-help" className={company.heading} data-editorial-reveal="">Still deciding?</h2>
+          <div className={company.prose} data-editorial-reveal="">
+            <p>Explore the program catalog or read about partnering before starting an account. If you’re unsure where to begin, our team can help.</p>
+            <div className={company.helpLinks}>
+              <Link href="/applications" className={discovery.textLink}>Browse programs <ArrowRight aria-hidden="true" /></Link>
+              <Link href="/partners" className={discovery.textLink}>Learn about partnerships <ArrowRight aria-hidden="true" /></Link>
+              <Link href="/contact" className={discovery.textLink}>Contact our team <ArrowRight aria-hidden="true" /></Link>
+            </div>
+          </div>
         </div>
-
-        <p className="mt-8 text-center text-sm text-slate-600">Already have an account? <Link href={portalUrl("/")} className="font-bold text-blue underline decoration-blue/30 underline-offset-4 hover:text-blue-dark">Access the portal <ArrowUpRight aria-hidden="true" className="inline h-3.5 w-3.5" /></Link></p>
-        <p className="mt-3 text-center text-sm text-slate-500">Need help choosing? <Link href="/contact" className="font-semibold text-navy underline decoration-slate-300 underline-offset-4 hover:text-blue">Talk to our team</Link></p>
-      </div>
-    </section>
+      </section>
+    </div>
   );
 }

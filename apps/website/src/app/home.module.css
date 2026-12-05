@@ -447,3 +447,10 @@
   .resource { gap: .65rem; }
   .resource .circle { width: 2rem; height: 2rem; }
 }
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .subjects a { transition: background-color .2s, border-color .2s, translate .2s; }
+  .subjects a:hover { translate: 0 -2px; }
+  .textLink svg { transition: translate .2s; }
+  .textLink:hover svg { translate: 3px 0; }
+}
