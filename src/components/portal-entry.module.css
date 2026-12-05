@@ -1,5 +1,4 @@
 .page {
-  --entry-bg: #fff;
   --entry-card: #fff;
   --entry-ink: #152b25;
   --entry-muted: #4e645a;
@@ -21,7 +20,6 @@
   padding: max(1rem, env(safe-area-inset-top)) 1rem 5rem;
   color-scheme: light;
   color: var(--entry-ink);
-  background: var(--entry-bg);
   font-family: var(--font-inter), Arial, sans-serif;
 }
 .container { width: min(100%, 70rem); margin-inline: auto; }
@@ -44,7 +42,7 @@
 .entryIntro > p:last-child, .formIntro > p:last-child { margin-top: .75rem; color: var(--entry-muted); line-height: 1.65; }
 .authGrid { display: grid; gap: clamp(.875rem, 2.4vw, 1.5rem); }
 .formCard { min-width: 0; border: 1px solid var(--entry-line); border-radius: 1.15rem; background: var(--entry-card); box-shadow: 0 .6rem 1.85rem #152b250a; }
-.workspace { min-width: 0; padding: .45rem; border: 1px solid var(--entry-line); border-radius: 1rem; box-shadow: 0 .65rem 2rem #152b250b; }
+.workspace { min-width: 0; padding: .45rem; border: 1px solid var(--entry-line); border-radius: 1rem; background: var(--entry-card); box-shadow: 0 .65rem 2rem #152b250b; }
 .roleOptions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .25rem; padding: .25rem; border: 1px solid #e1e7e2; border-radius: .8rem; background: #f6f8f6; }
 .roleOption { position: relative; cursor: pointer; }
 .roleOption > span { display: flex; min-height: 3rem; align-items: center; justify-content: center; gap: .45rem; padding: .42rem; border: 1px solid transparent; border-radius: .57rem; color: var(--entry-ink); font-size: clamp(.77rem, 2.7vw, .9rem); font-weight: 740; line-height: 1.25; text-align: center; }

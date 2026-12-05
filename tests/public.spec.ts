@@ -103,14 +103,14 @@ test.describe("Public pages (no auth)", () => {
     });
   }
 
-  test("public account pages stay white with dark mode selected", async ({ page }) => {
+  test("public account pages keep the cream-to-white backdrop with dark mode selected", async ({ page }) => {
     await page.emulateMedia({ colorScheme: "dark" });
     await page.addInitScript(() => localStorage.setItem("theme", "dark"));
-    for (const path of ["/", "/student/login", "/student/signup", "/partner/login", "/partner/signup", "/forgot-password"]) {
+    for (const path of ["/", "/student/login", "/student/signup", "/partner/login", "/partner/signup", "/forgot-password", "/reset-password"]) {
       await page.goto(path);
       const surface = page.locator("main[data-portal-entry]");
       await expect(page.locator("html")).toHaveClass(/\bdark\b/);
-      await expect(surface).toHaveCSS("background-color", "rgb(255, 255, 255)");
+      await expect(surface).toHaveCSS("background-image", /linear-gradient\(.*rgb\(248, 246, 238\).*rgb\(255, 255, 255\)/);
       await expect(surface).toHaveCSS("color-scheme", "light");
       expect(await page.evaluate(() => localStorage.getItem("theme"))).toBe("dark");
     }
