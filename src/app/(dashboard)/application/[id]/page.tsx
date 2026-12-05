@@ -13,6 +13,7 @@ import { APPLICATION_STAGES, DOCUMENT_STATUS_LABELS, programLevelLabel } from "@
 import type { ApplicationStage, DocumentStatus } from "@/generated/prisma/client";
 import { hasVerifiedRequiredDocuments } from "@/lib/application-stages";
 import { FeeDisplay } from "@/components/currency";
+import { ShortlistToggle } from "@/components/shortlist-toggle";
 
 export const metadata = { title: "Application Detail" };
 
@@ -62,6 +63,11 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
   // must not be able to probe which applications exist.
   if (!application || !(await canAccessStudent(user, application.student))) notFound();
 
+  const shortlisted = Boolean(await prisma.shortlistItem.findFirst({
+    where: { programId: application.program.id, shortlist: { studentId: application.student.id } },
+    select: { id: true },
+  }));
+
   const [canViewDocuments, auditEvents] = await Promise.all([
     canAccessStudentDocuments(user, application.student),
     prisma.auditLog.findMany({
@@ -96,6 +102,7 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
             <p className="text-sm text-ink-muted break-words">
               {application.program.name} · {application.program.university.name}
             </p>
+            <div className="mt-3"><ShortlistToggle programId={application.program.id} programName={application.program.name} studentId={application.student.id} initial={shortlisted} /></div>
             <p className="break-all text-xs text-ink-muted">Application ID {application.id} · Student ID {application.student.id}</p>
             <p className="mt-1 text-xs text-ink-muted">
               Created {formatDate(application.createdAt)} · Updated {formatDate(application.updatedAt)} ·{" "}

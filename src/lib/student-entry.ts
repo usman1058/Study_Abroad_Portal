@@ -14,3 +14,13 @@ export function studentLoginPath(programId?: string) {
 export function studentShortlistPath(programId: string) {
   return `/shortlist-add?programId=${encodeURIComponent(programId)}`;
 }
+
+export function publicWebsiteOrigins() {
+  const configured = process.env.PUBLIC_WEBSITE_ORIGINS?.split(",").map((origin) => origin.trim()).filter(Boolean) ?? [];
+  const origins = new Set(["https://checkmyuni.com", "https://www.checkmyuni.com", ...configured]);
+  if (process.env.NODE_ENV !== "production") {
+    origins.add("http://localhost:3001");
+    origins.add("http://127.0.0.1:3001");
+  }
+  return origins;
+}

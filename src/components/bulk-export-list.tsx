@@ -98,6 +98,8 @@ export function BulkExportList({
   const shortlisted = new Set(shortlistedProgramIds);
   const [selected, setSelected] = useState<Set<string>>(() => new Set(selectionStore));
   const [studentId, setStudentId] = useState("");
+  const [staffShortlistIds, setStaffShortlistIds] = useState<Set<string>>(new Set());
+  const [loadingShortlist, setLoadingShortlist] = useState(false);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -129,6 +131,25 @@ export function BulkExportList({
       }
     }
     commit(next);
+  }
+
+  async function chooseShortlistStudent(nextId: string) {
+    setStudentId(nextId);
+    setStaffShortlistIds(new Set());
+    setNotice("");
+    setError(null);
+    if (!nextId) return;
+    setLoadingShortlist(true);
+    try {
+      const response = await fetch(`/api/shortlist?studentId=${encodeURIComponent(nextId)}`, { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error ?? "Could not load this student’s shortlist.");
+      setStaffShortlistIds(new Set<string>((result.data as { id: string }[]).map((item) => item.id)));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not load this student’s shortlist.");
+    } finally {
+      setLoadingShortlist(false);
+    }
   }
 
   async function shortlistSelection() {
@@ -187,7 +208,11 @@ export function BulkExportList({
           Select all on this page
           <span className="text-xs font-normal text-ink-muted">({pageIds.length})</span>
         </label>
-        <p className="text-xs text-ink-muted">Choose the programs you want, then download one PDF with all of them.</p>
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="text-xs text-ink-muted">Choose programs to download together, or shortlist a course below.</p>
+          {viewer === "staff" && <label className="flex min-h-10 items-center gap-2 text-xs font-semibold"><span>Shortlist for</span><select aria-label="Choose a student for program shortlists" value={studentId} onChange={(event) => void chooseShortlistStudent(event.target.value)} className="max-w-full rounded-lg border border-line-strong bg-white px-2 py-2 text-sm dark:bg-navy-900"><option value="">Choose a student</option>{students.map((student) => <option key={student.id} value={student.id}>{student.label}</option>)}</select></label>}
+          {loadingShortlist && <span role="status" className="text-xs text-ink-muted">Loading shortlist…</span>}
+        </div>
       </div>
 
       <Link className="portal-secondary" href={studentId ? "/my-shortlist?studentId=" + encodeURIComponent(studentId) : "/my-shortlist"}>Open shortlist</Link>
@@ -198,7 +223,6 @@ export function BulkExportList({
             <span className="ml-2 text-xs text-ink-muted">up to 50 programs per PDF</span>
           </p>
           <div className="flex flex-wrap items-center gap-2">
-            {viewer === "staff" && <select aria-label="Student for shortlist" value={studentId} onChange={(event) => { setStudentId(event.target.value); setNotice(""); }} className="max-w-full rounded-lg border border-line px-2 py-2 dark:bg-navy-900"><option value="">Choose a student to shortlist</option>{students.map((student) => <option key={student.id} value={student.id}>{student.label}</option>)}</select>}
             <Button size="sm" variant="secondary" disabled={busy || (viewer === "staff" && !studentId)} onClick={() => void shortlistSelection()}>Add to shortlist</Button>
             <Button size="sm" variant="ghost" onClick={() => commit(new Set())} disabled={busy}>
               Clear
@@ -279,6 +303,7 @@ export function BulkExportList({
                       </>
                     ) : (
                       <>
+                        <ShortlistToggle key={`${studentId}:${p.id}`} programId={p.id} programName={p.name} initial={staffShortlistIds.has(p.id)} studentId={studentId || undefined} requiresStudent onChanged={(value) => setStaffShortlistIds((previous) => { const next = new Set(previous); value ? next.add(p.id) : next.delete(p.id); return next; })} />
                         <Link href={`/programs/${p.id}`} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-line-strong px-3 py-1.5 text-sm font-semibold hover:bg-canvas-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:border-navy-700 dark:hover:bg-navy-800">
                           <ExternalLink aria-hidden className="h-4 w-4" /> Details
                         </Link>

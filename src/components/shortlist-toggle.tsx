@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Star } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export function ShortlistToggle({ programId, programName, initial = false }: { programId: string; programName?: string; initial?: boolean }) {
+export function ShortlistToggle({ programId, programName, initial = false, studentId, requiresStudent = false, onChanged }: { programId: string; programName?: string; initial?: boolean; studentId?: string; requiresStudent?: boolean; onChanged?: (value: boolean) => void }) {
   const router = useRouter();
   const [on, setOn] = useState(initial);
   const [busy, setBusy] = useState(false);
@@ -20,7 +20,7 @@ export function ShortlistToggle({ programId, programName, initial = false }: { p
       const res = await fetch("/api/shortlist", {
         method: on ? "DELETE" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ programId }),
+        body: JSON.stringify({ programId, ...(studentId ? { studentId } : {}) }),
       });
       const json = await res.json();
       if (!res.ok) {
@@ -28,6 +28,7 @@ export function ShortlistToggle({ programId, programName, initial = false }: { p
         return;
       }
       setOn(!on);
+      onChanged?.(!on);
       router.refresh();
     } catch {
       setError("Network error. Please try again.");
@@ -40,9 +41,10 @@ export function ShortlistToggle({ programId, programName, initial = false }: { p
     <span className="inline-flex flex-col items-start gap-1"><button
       type="button"
       onClick={toggle}
-      disabled={busy}
+      disabled={busy || (requiresStudent && !studentId)}
       aria-pressed={on}
       aria-label={programName ? `${on ? "Shortlisted" : "Add to shortlist"} · ${programName}` : undefined}
+      title={requiresStudent && !studentId ? "Choose a student above first" : undefined}
       className={cn(
         "inline-flex min-h-11 items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold transition",
         on

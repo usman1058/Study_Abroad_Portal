@@ -47,7 +47,10 @@
 .primary { margin-top: 1.25rem; background: var(--public-green); color: white; }
 .primary:hover { transform: translateY(-1px); background: var(--public-green-deep); }
 .primary svg { width: 1rem; height: 1rem; }
+.loading { display: inline-flex; min-height: 3rem; align-items: center; gap: .55rem; margin-top: 1.25rem; color: var(--public-green-deep); font-size: .85rem; font-weight: 700; }
+.loading > span { width: 1rem; height: 1rem; border: 2px solid var(--public-line); border-top-color: var(--public-green); border-radius: 50%; animation: shortlist-spin .7s linear infinite; }
+@keyframes shortlist-spin { to { rotate: 360deg; } }
 .secondary { margin-top: .5rem; border: 1px solid var(--public-line); background: white; color: var(--public-green-deep); }
 .secondary:hover { background: var(--public-leaf); }
 .privacy { margin-top: .8rem; color: var(--public-muted); font-size: .72rem; }
-@media (prefers-reduced-motion: reduce) { .trigger, .primary { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .trigger, .primary { transition: none; } .loading > span { animation: none; } }

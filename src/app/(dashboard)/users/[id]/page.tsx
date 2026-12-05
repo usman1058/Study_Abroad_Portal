@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { canAccessStudent, canAccessStudentDocuments, canManageExistingUser, creatableRoles } from "@/lib/permissions";
 import { profileCompleteness } from "@/lib/queries";
 import { ShortlistBuilder } from "@/components/shortlist-builder";
+import { ShortlistToggle } from "@/components/shortlist-toggle";
 import { MessageForm } from "@/components/message-form";
 import { UserRoleEditor } from "@/components/user-role-editor";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -140,6 +141,7 @@ export default async function StudentDetailPage({ params }: PageProps) {
                         <p className="break-all text-[11px] text-ink-muted">Application ID {a.id}</p>
                       </div>
                       <div className="flex items-center gap-2">
+                        <ShortlistToggle programId={a.program.id} programName={a.program.name} studentId={student.id} initial={shortlistItems.some((item) => item.programId === a.program.id)} />
                         <Badge tone={a.stage === "REJECTED" ? "red" : "brand"}>{a.stage.replace(/_/g, " ")}</Badge>
                         <a href={`/application/${a.id}`} className="inline-flex min-h-6 items-center text-xs text-brand-600 hover:underline">Open</a>
                       </div>

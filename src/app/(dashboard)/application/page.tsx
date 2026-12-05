@@ -13,6 +13,7 @@ import { ResponsiveFilterPanel } from "@/components/responsive-filter-panel";
 import { formatDate, humanize, shortRecordId } from "@/lib/utils";
 import type { ApplicationStage, Prisma } from "@/generated/prisma/client";
 import { CopyRecordId } from "@/components/copy-record-id";
+import { ShortlistToggle } from "@/components/shortlist-toggle";
 
 export const metadata = { title: "Applications" };
 
@@ -110,9 +111,16 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
     take: PAGE_SIZE,
     include: {
       student: { select: { id: true, firstName: true, lastName: true, email: true } },
-      program: { select: { name: true, visaRequired: true, university: { select: { name: true } } } },
+      program: { select: { id: true, name: true, visaRequired: true, university: { select: { name: true } } } },
     },
   });
+  const shortlistedKeys = new Set((await prisma.shortlistItem.findMany({
+    where: {
+      programId: { in: [...new Set(applications.map(({ program }) => program.id))] },
+      shortlist: { studentId: { in: [...new Set(applications.map(({ student }) => student.id))] } },
+    },
+    select: { programId: true, shortlist: { select: { studentId: true } } },
+  })).map(({ programId: id, shortlist }) => `${shortlist.studentId}:${id}`));
   const firstRow = total === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1;
   const lastRow = Math.min(currentPage * PAGE_SIZE, total);
   const query = (extra: Record<string, string | number | undefined>) => {
@@ -218,6 +226,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
                     <Link href={`/users/${a.student.id}`} className="inline-flex min-h-8 items-center text-sm hover:underline">
                       {a.student.firstName} {a.student.lastName}
                     </Link>
+                    <ShortlistToggle programId={a.program.id} programName={a.program.name} studentId={a.student.id} initial={shortlistedKeys.has(`${a.student.id}:${a.program.id}`)} />
                   </li>
                 ))}
               </ul>
@@ -250,6 +259,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
                           <Link href={`/application/${a.id}`} className="inline-flex min-h-6 items-center hover:underline">
                             {a.program.name}
                           </Link>
+                          <div className="mt-2"><ShortlistToggle programId={a.program.id} programName={a.program.name} studentId={a.student.id} initial={shortlistedKeys.has(`${a.student.id}:${a.program.id}`)} /></div>
                         </td>
                         <td className="p-4 text-ink-muted">{a.program.university.name}</td>
                         <td className="p-4">
