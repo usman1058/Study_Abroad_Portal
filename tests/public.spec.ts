@@ -118,20 +118,28 @@ test.describe("Public pages (no auth)", () => {
 
   test("portal entry pairs guidance with desktop forms and shows the controls first on mobile", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
-    for (const [path, heading] of [
-      ["/", "Choose your workspace."],
-      ["/student/login", "Student Login"],
-      ["/student/signup", "Student Signup"],
-      ["/partner/login", "Partner Login"],
-      ["/partner/signup", "Partner Signup"],
+    for (const [path, heading, art] of [
+      ["/", "Choose your workspace.", "journey"],
+      ["/student/login", "Student Login", "progress"],
+      ["/student/signup", "Student Signup", "study"],
+      ["/partner/login", "Partner Login", "network"],
+      ["/partner/signup", "Partner Signup", "documents"],
     ] as const) {
       const controls = page.getByRole("region", { name: heading, exact: true });
       const guide = page.locator("aside[aria-labelledby='portal-guide-heading']");
       await page.setViewportSize({ width: 1366, height: 850 });
       await page.goto(path);
+      const artwork = guide.locator(`[data-portal-art="${art}"]`);
+      await expect(artwork).toBeVisible();
+      await expect(artwork.locator("span").first()).toHaveCSS("animation-name", "none");
+      await expect(guide.locator("img")).toHaveCount(path === "/" ? 1 : 0);
       const desktopControls = (await controls.boundingBox())!;
       const desktopGuide = (await guide.boundingBox())!;
-      expect(desktopControls.x + desktopControls.width).toBeLessThanOrEqual(desktopGuide.x + 1);
+      if (path.endsWith("/signup")) {
+        expect(desktopGuide.x + desktopGuide.width).toBeLessThanOrEqual(desktopControls.x + 1);
+      } else {
+        expect(desktopControls.x + desktopControls.width).toBeLessThanOrEqual(desktopGuide.x + 1);
+      }
       expect(desktopControls.width + desktopGuide.width).toBeGreaterThan(1100);
 
       await page.setViewportSize({ width: 390, height: 844 });
@@ -140,6 +148,26 @@ test.describe("Public pages (no auth)", () => {
       expect(mobileControls.y + mobileControls.height).toBeLessThanOrEqual(mobileGuide.y + 1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
     }
+  });
+
+  test("account links animate the desktop panel swap when supported", async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 900 });
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.addInitScript(() => {
+      const start = document.startViewTransition?.bind(document);
+      if (!start) return;
+      document.startViewTransition = (update) => {
+        const transition = start(update);
+        void transition.ready.then(() => { document.documentElement.dataset.portalSwapReady = "true"; }).catch(() => {});
+        return transition;
+      };
+    });
+    await page.goto("/student/login");
+    test.skip(!await page.evaluate(() => Boolean(document.startViewTransition)), "Browser does not support view transitions");
+    await page.getByRole("link", { name: "Create a free account" }).click();
+    await expect(page.getByRole("heading", { name: "Student Signup" })).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("data-portal-swap-ready", "true");
+    await expect(page.locator("html")).not.toHaveAttribute("data-portal-auth-switch");
   });
 
   for (const path of [

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { PortalAuthLink } from "@/components/portal-auth-link";
 import { connection } from "next/server";
 import { PortalAuthFrame } from "@/components/portal-auth-frame";
 import { SignupForm } from "@/components/signup-form";
@@ -18,9 +18,9 @@ export default async function StudentSignupPage({ searchParams }: { searchParams
       footer={
         <>
           Already registered?{" "}
-          <Link href={studentLoginPath(programId)}>
+          <PortalAuthLink href={studentLoginPath(programId)}>
             Sign in
-          </Link>
+          </PortalAuthLink>
         </>
       }
     >

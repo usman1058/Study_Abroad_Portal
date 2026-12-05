@@ -31,7 +31,7 @@ export default async function LandingPage() {
   return (
     <main className={styles.page} data-portal-entry>
       <div className={styles.container}>
-        <PortalBrand backHref="https://checkmyuni.com" backLabel="Back to CheckMyUni home" />
+        <PortalBrand backHref="https://checkmyuni.com" backLabel="Back to CheckMyUni home" showLogo={false} />
         <div className={styles.split}>
           <section className={styles.launcher} aria-labelledby="workspace-title">
             <header className={styles.entryIntro}>
@@ -68,7 +68,7 @@ export default async function LandingPage() {
               <Link href="https://checkmyuni.com/contact"><MessageCircle aria-hidden="true" /> Get help</Link>
             </nav>
           </section>
-          <PortalGuide image="/portal/campus.webp" title="Your application, from shortlist to decision." text="The portal keeps program choices, application documents, and advisor messages in one place." />
+          <PortalGuide branded art="journey" title="Plan your study abroad journey." text="Compare study options on CheckMyUni, then use your workspace to continue when you’re ready to apply." checklist={["Explore programs and destinations", "Save your shortlist as a student", "Track applications from your workspace"]} />
         </div>
       </div>
     </main>

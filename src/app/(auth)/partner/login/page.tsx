@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { PortalAuthLink } from "@/components/portal-auth-link";
 import { PortalAuthFrame } from "@/components/portal-auth-frame";
 import { LoginForm } from "@/components/login-form";
 
@@ -19,9 +19,9 @@ export default async function PartnerLoginPage({ searchParams }: { searchParams:
       footer={
         <>
           No account yet?{" "}
-          <Link href="/partner/signup">
+          <PortalAuthLink href="/partner/signup">
             Request a partner account
-          </Link>
+          </PortalAuthLink>
         </>
       }
     >

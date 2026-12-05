@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { PortalAuthLink } from "@/components/portal-auth-link";
 import { PortalAuthFrame } from "@/components/portal-auth-frame";
 import { LoginForm } from "@/components/login-form";
 import { programSelection } from "@/lib/student-entry";
@@ -26,9 +26,9 @@ export default async function StudentLoginPage({ searchParams }: { searchParams:
       footer={
         <>
           New here?{" "}
-          <Link href={signupHref}>
+          <PortalAuthLink href={signupHref}>
             Create a free account
-          </Link>
+          </PortalAuthLink>
         </>
       }
     >
