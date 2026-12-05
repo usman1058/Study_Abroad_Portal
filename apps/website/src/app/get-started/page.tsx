@@ -35,12 +35,12 @@ export default function GetStartedPage() {
 
         <div className="mt-10 grid gap-5 md:grid-cols-2">
           {accountTypes.map(({ title, description, href, icon: Icon, eyebrow }, index) => (
-            <article key={title} className={`site-reveal ${index ? "site-reveal-delay-1" : ""} surface-card flex h-full flex-col p-6 sm:p-8`}>
+            <article key={title} className={`site-reveal ${index ? "site-reveal-delay-1" : ""} surface-card linked-card flex h-full flex-col p-6 sm:p-8`}>
               <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-soft text-blue"><Icon aria-hidden="true" className="h-7 w-7" /></span>
               <p className="mt-6 text-xs font-extrabold uppercase tracking-[.12em] text-blue">{eyebrow}</p>
               <h2 className="mt-2 font-display text-2xl font-extrabold text-navy">{title}</h2>
               <p className="mt-3 flex-1 leading-7 text-slate-600">{description}</p>
-              <Link href={href} className="btn-primary mt-7 w-full sm:w-fit">Continue to signup <ArrowRight aria-hidden="true" className="h-4 w-4" /></Link>
+              <Link href={href} className="btn-primary card-primary-link mt-7 w-full sm:w-fit">Continue to signup <ArrowRight aria-hidden="true" className="h-4 w-4" /></Link>
             </article>
           ))}
         </div>

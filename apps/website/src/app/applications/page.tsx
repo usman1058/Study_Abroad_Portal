@@ -57,6 +57,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
   const raw = await searchParams;
   const q = singleParam(raw.q, 120);
   const university = singleParam(raw.university, 180);
+  const tag = singleParam(raw.tag, 40);
   const country = selected(raw.country, 80);
   const level = selected(raw.level, 80);
   const field = selected(raw.field, 100);
@@ -64,7 +65,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
   const duration = selectedDuration?.value ?? "";
   const sort = raw.sort === "name-desc" ? "name-desc" : "";
   const [catalog, ads] = await Promise.all([
-    getPrograms({ q, country, level, field, university, duration, sort, page: singleParam(raw.page) || "1" }),
+    getPrograms({ q, country, level, field, university, tag, duration, sort, page: singleParam(raw.page) || "1" }),
     getPublicAdPlacements(),
   ]);
   const placement = ads.placements.find((item) => item.key === "program.list.inline");
@@ -74,13 +75,14 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
   const applied = [
     ...(q ? [{ key: "q", value: q, label: `“${q}”` }] : []),
     ...(university ? [{ key: "university", value: university, label: university }] : []),
+    ...(tag ? [{ key: "tag", value: tag, label: tag }] : []),
     ...([ ["country", country, countryOptions], ["level", level, levelOptions], ["field", field, fieldOptions] ] as const)
       .flatMap(([key, values, choices]) => choices.filter((choice) => values.includes(choice.value)).map((choice) => ({ key, ...choice }))),
     ...(selectedDuration ? [{ key: "duration", ...selectedDuration }] : []),
   ];
   const params = new URLSearchParams(applied.map(({ key, value }) => [key, value]));
   if (sort) params.set("sort", sort);
-  const filterCount = country.length + level.length + field.length + Number(Boolean(duration)) + Number(Boolean(university));
+  const filterCount = country.length + level.length + field.length + Number(Boolean(duration)) + Number(Boolean(university)) + Number(Boolean(tag));
   const { page, pageSize, total, pageCount } = catalog.pagination;
   const pages = pageNumbers(page, pageCount);
 
@@ -104,6 +106,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
 
       <Form key={params.toString()} action="/applications#program-results" className={`site-container ${styles.workspace}`}>
         {university && <input type="hidden" name="university" value={university} />}
+        {tag && <input type="hidden" name="tag" value={tag} />}
         <div role="search" aria-label="Find a study program" className={styles.search}>
           <div className={styles.query}>
             <label htmlFor="program-keyword">Program name or subject</label>

@@ -38,7 +38,7 @@ export default function FAQPage() {
     <section className={layout.hero}>
       <div className={`site-container ${layout.heroGrid} ${editorial.entrance}`}>
         <div><p className={layout.kicker}>CheckMyUni support</p><h1 className={layout.title}>Frequently asked <em>questions.</em></h1><p className={layout.lead}>Find answers about programs, fees, documents, and what happens after you start an application.</p><div className={layout.actions}><a href="#faq-search" className={`${layout.button} ${layout.primary}`}>Find an answer <ArrowDown aria-hidden="true" /></a></div></div>
-        <aside className={styles.heroNote}><CircleHelp aria-hidden="true" /><h2>Need help with your plans?</h2><p>Ask an advisor about a destination, a specific program, or what to prepare before applying.</p><Link href="/contact" className={layout.textLink}>Contact an advisor <ArrowUpRight aria-hidden="true" /></Link></aside>
+        <aside className={`${styles.heroNote} linked-card`}><CircleHelp aria-hidden="true" /><h2>Need help with your plans?</h2><p>Ask an advisor about a destination, a specific program, or what to prepare before applying.</p><Link href="/contact" className={`${layout.textLink} card-primary-link`}>Contact an advisor <ArrowUpRight aria-hidden="true" /></Link></aside>
       </div>
     </section>
     <div className={layout.section}><div className="site-container"><FAQBrowser groups={topics} /></div></div>

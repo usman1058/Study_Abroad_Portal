@@ -45,7 +45,7 @@ export default async function DestinationPage({ params, searchParams }: PageProp
   const active = Object.entries(filters).filter(([, value]) => value);
   const { page, pageCount, total } = catalog.pagination;
   const fullCatalog = catalogHref({ country, ...filters });
-  const stats = [{ label: "Programs", count: programCount }, { label: "Universities", count: universityCount }, { label: "Cities", count: cityCount }];
+  const stats = [{ label: "Programs", count: programCount, href: "#country-programs" }, { label: "Universities", count: universityCount, href: universities.length > 0 ? "#country-universities" : undefined }, { label: "Cities", count: cityCount }];
 
   return (
     <div className={styles.page}>
@@ -64,7 +64,7 @@ export default async function DestinationPage({ params, searchParams }: PageProp
             </div>
             <div>
               {image.imageUrl && <div className={styles.photo}><Image src={image.imageUrl} alt="" fill unoptimized sizes="(max-width: 760px) 100vw, 550px" fetchPriority="high" /></div>}
-              <dl className={styles.stats}>{stats.map(({ label, count }) => <div key={label}><dt>{label}</dt><dd>{count.toLocaleString("en")}</dd></div>)}</dl>
+              <dl className={styles.stats}>{stats.map(({ label, count, href }) => <div key={label} className={href ? `${styles.detailTile} linked-card` : undefined}><dt>{href ? <a href={href} className="card-primary-link" aria-label={`See ${label.toLowerCase()} in ${country}`}>{label}</a> : label}</dt><dd>{count.toLocaleString("en")}</dd></div>)}</dl>
             </div>
           </div>
         </div>
@@ -90,7 +90,7 @@ export default async function DestinationPage({ params, searchParams }: PageProp
             return <li key={key}><Link href={resultHref(path, { ...filters, [key]: "" })} aria-label={`Remove filter ${label}`} className={styles.chip}>{label} <X aria-hidden="true" /></Link></li>;
           })}<li><Link href={resultHref(path, {})} className={styles.textLink}>Clear filters</Link></li></ul>}
 
-          {catalog.programs.length ? <div className={`${styles.grid} mt-4`}>{catalog.programs.map((program) => <ProgramCard key={program.id} program={program} />)}</div>
+          {catalog.programs.length ? <div className={`${styles.grid} mt-4`}>{catalog.programs.map((program) => <ProgramCard key={program.id} program={program} countryFilter={country} />)}</div>
             : <div className={`${styles.panel} ${styles.balanced} mt-4`} role="status">
               <h2>{!catalog.available ? "Programs are temporarily unavailable" : active.length ? "No programs match these filters" : `No programs are listed in ${country} yet`}</h2>
               <p>{catalog.available && active.length ? "Try a different subject or remove a filter." : "Talk to an advisor to explore your next step."}</p>

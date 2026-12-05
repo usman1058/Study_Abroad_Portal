@@ -25,8 +25,8 @@ export default function ContactPage() {
           <ContactForm />
         </section>
         <aside className={styles.contactStack} aria-label="More help">
-          <section className={`${layout.panel} ${styles.contactTip}`} data-editorial-reveal><span className={styles.iconTile}><CircleHelp aria-hidden="true" /></span><div><h3>Looking for a quick answer?</h3><p>Find answers about listed fees, program requirements, and the portal.</p><Link href="/faq" className={layout.textLink}>Browse the FAQs <ArrowUpRight aria-hidden="true" /></Link></div></section>
-          <section className={`${layout.panel} ${styles.contactTip}`} data-editorial-reveal><span className={styles.iconTile}><ShieldCheck aria-hidden="true" /></span><div><h3>Already working on an application?</h3><p>Use your student portal for application updates and to share documents.</p><Link href="/how-it-works#application-steps" className={layout.textLink}>See how it works <ArrowUpRight aria-hidden="true" /></Link></div></section>
+          <section className={`${layout.panel} ${styles.contactTip} linked-card`} data-editorial-reveal><span className={styles.iconTile}><CircleHelp aria-hidden="true" /></span><div><h3>Looking for a quick answer?</h3><p>Find answers about listed fees, program requirements, and the portal.</p><Link href="/faq" className={`${layout.textLink} card-primary-link`}>Browse the FAQs <ArrowUpRight aria-hidden="true" /></Link></div></section>
+          <section className={`${layout.panel} ${styles.contactTip} linked-card`} data-editorial-reveal><span className={styles.iconTile}><ShieldCheck aria-hidden="true" /></span><div><h3>Already working on an application?</h3><p>Use your student portal for application updates and to share documents.</p><Link href="/how-it-works#application-steps" className={`${layout.textLink} card-primary-link`}>See how it works <ArrowUpRight aria-hidden="true" /></Link></div></section>
         </aside>
       </div>
     </div>

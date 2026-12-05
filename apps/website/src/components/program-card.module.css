@@ -21,15 +21,19 @@
 .university { margin-top: .42rem; color: var(--public-muted); font-size: .84rem; overflow-wrap: anywhere; }
 .location { display: flex; gap: .35rem; align-items: center; margin-block: .35rem .8rem; color: var(--public-muted); font-size: .78rem; overflow-wrap: anywhere; }
 .location svg, .facts svg { width: .85rem; height: .85rem; flex: 0 0 auto; color: var(--public-green); }
+.tags { display: flex; flex-wrap: wrap; gap: .3rem; margin-bottom: .65rem; }
+.tags a { display: inline-block; }
+.card a:hover { text-decoration: underline; text-underline-offset: .16rem; }
+.card a.level:hover { border-color: var(--public-green); background: var(--public-leaf); }
 .facts { display: grid; grid-template-columns: 1fr 1fr; gap: .65rem; margin-top: auto; border-radius: .55rem; padding: .65rem; background: #f2f5ec; line-height: 1.35; }
 .facts dt { display: flex; align-items: center; gap: .28rem; color: var(--public-muted); font-size: .72rem; }
 .facts dd { margin-top: .2rem; font-size: .82rem; font-weight: 750; overflow-wrap: anywhere; }
 .action { display: flex; justify-content: space-between; align-items: center; gap: .6rem; min-height: 2.75rem; margin-top: .8rem; border-radius: .55rem; padding-inline: .75rem; background: var(--public-green); color: white; font-size: .83rem; font-weight: 750; transition: background-color .2s; }
-.action:hover { background: var(--public-green-deep); }
+.card:hover .action, .card:focus-within .action { background: var(--public-green-deep); }
 .action svg { width: 1rem; height: 1rem; transition: translate .2s; }
 @media (hover: hover) {
   .card:hover { border-color: #85a18f; box-shadow: 0 13px 32px -24px var(--public-green-deep); }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .action:hover svg, .action:focus-visible svg { translate: 2px -2px; }
+  .card:hover .action svg, .card:focus-within .action svg { translate: 2px -2px; }
 }

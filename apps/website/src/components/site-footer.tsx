@@ -27,10 +27,10 @@ export function SiteFooter() {
   return (
     <footer className="site-footer">
       <div className="site-container site-footer-main">
-        <div className="site-footer-contact">
+        <div className="site-footer-contact linked-card">
           <MessageCircle className="site-footer-contact-icon" aria-hidden="true" />
           <h2>Questions about studying abroad?</h2>
-          <Link href="/contact" className="site-footer-action">
+          <Link href="/contact" className="site-footer-action card-primary-link">
             Talk to an advisor <ArrowUpRight aria-hidden="true" className="h-4 w-4" />
           </Link>
         </div>

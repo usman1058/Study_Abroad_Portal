@@ -29,6 +29,7 @@ export type ProgramFilters = {
   level?: string | string[];
   field?: string | string[];
   university?: string;
+  tag?: string;
   duration?: string;
   sort?: string;
   page?: string | number;

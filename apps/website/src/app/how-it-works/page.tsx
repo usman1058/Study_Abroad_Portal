@@ -17,22 +17,25 @@ const steps = [
 ];
 
 export default function HowItWorksPage() {
-  return <div className={`${layout.page} ${editorial.motion}`}>
-    <RevealMotion type="editorial" />
+  return <div className={`${layout.page} ${styles.journey}`}>
+    <RevealMotion type="journey" />
     <section className={layout.hero}>
       <div className={`site-container ${layout.heroGrid} ${editorial.entrance}`}>
         <div><p className={layout.kicker}>The application process</p><h1 className={layout.title}>How it <em>works.</em></h1><p className={layout.lead}>Explore at your own pace, ask questions when you need help, and use the student portal when you’re ready to apply.</p><div className={layout.actions}><a href="#application-steps" className={`${layout.button} ${layout.primary}`}>See the steps <ArrowDown aria-hidden="true" /></a></div></div>
-        <aside className={styles.heroNote}><Route aria-hidden="true" /><h2>Already started?</h2><p>Pick up where you left off, upload a document, or check for an application update.</p><Link href={portalUrl("/")} className={layout.textLink}>Access the portal <ArrowUpRight aria-hidden="true" /></Link></aside>
+        <aside className={`${styles.heroNote} linked-card`}><Route aria-hidden="true" /><h2>Already started?</h2><p>Pick up where you left off, upload a document, or check for an application update.</p><Link href={portalUrl("/")} className={`${layout.textLink} card-primary-link`}>Access the portal <ArrowUpRight aria-hidden="true" /></Link></aside>
       </div>
     </section>
     <section className={layout.section} id="application-steps" aria-labelledby="application-steps-heading">
-      <div className="site-container">
-        <div className={layout.sectionHead} data-editorial-reveal><div><h2 id="application-steps-heading" className={layout.heading}>From search to application</h2><p>Four steps from exploring your options to tracking your application.</p></div></div>
-        <ol className={styles.steps}>{steps.map(({ icon: Icon, title, text, label, href }, index) => <li className={`${layout.panel} ${styles.step}`} key={title} data-editorial-reveal>
-          <div className={styles.stepHead}><span className={styles.iconTile}><Icon aria-hidden="true" /></span><span className={styles.stepNumber}>Step {index + 1}</span></div>
-          <h3>{title}</h3><p>{text}</p><Link href={href} className={layout.textLink}>{label} <ArrowUpRight aria-hidden="true" /></Link>
+      <div className={`site-container ${styles.journeyContent}`}>
+        <div className={layout.sectionHead} data-journey-reveal><div><h2 id="application-steps-heading" className={layout.heading}>From search to application</h2><p>Four steps from exploring your options to tracking your application.</p></div></div>
+        <ol className={styles.steps}>{steps.map(({ icon: Icon, title, text, label, href }, index) => <li className={styles.step} key={title} data-journey-reveal>
+          <span className={styles.stepMarker} aria-hidden="true"><Icon /></span>
+          <div className={`${layout.panel} ${styles.stepBody} linked-card`}>
+            <span className={styles.stepNumber}>Step {index + 1}</span>
+            <h3>{title}</h3><p>{text}</p><Link href={href} className={`${layout.textLink} card-primary-link`}>{label} <ArrowUpRight aria-hidden="true" /></Link>
+          </div>
         </li>)}</ol>
-        <div className={`${styles.closing} ${styles.supportClosing}`} data-editorial-reveal><div><h2>Questions before you apply?</h2><p>Find answers about the catalog, application costs, and the student portal.</p></div><Link href="/faq" className={layout.textLink}>Read the FAQs <ArrowUpRight aria-hidden="true" /></Link></div>
+        <div className={`${styles.closing} ${styles.supportClosing} linked-card`} data-journey-reveal><div><h2>Questions before you apply?</h2><p>Find answers about the catalog, application costs, and the student portal.</p></div><Link href="/faq" className={`${layout.textLink} card-primary-link`}>Read the FAQs <ArrowUpRight aria-hidden="true" /></Link></div>
       </div>
     </section>
   </div>;

@@ -44,7 +44,7 @@ export default async function ScholarshipsPage({ searchParams }: { searchParams:
     <section className={layout.hero}>
       <div className={`site-container ${layout.heroGrid} ${styles.entrance}`}>
         <div className={styles.heroCopy}><p className={layout.kicker}>Study abroad funding</p><h1 className={layout.title}>Find <em>scholarships.</em></h1><p className={layout.lead}>Compare awards, check eligibility and deadlines, and see how to apply through each provider.</p></div>
-        <aside className={styles.heroAside}><Award aria-hidden="true" /><h2>Plan your funding</h2><p>Read our scholarship guides before you start an application.</p><Link href="/blog?category=SCHOLARSHIP" className={`${layout.textLink} mt-2`}>Read funding guides <ArrowUpRight aria-hidden="true" /></Link></aside>
+        <aside className={`${styles.heroAside} linked-card`}><Award aria-hidden="true" /><h2>Plan your funding</h2><p>Read our scholarship guides before you start an application.</p><Link href="/blog?category=SCHOLARSHIP" className={`${layout.textLink} card-primary-link mt-2`}>Read funding guides <ArrowUpRight aria-hidden="true" /></Link></aside>
       </div>
     </section>
     <section className={layout.section} aria-labelledby="scholarship-results-title">

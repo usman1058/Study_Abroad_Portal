@@ -84,8 +84,8 @@ export default async function BlogPostPage({ params }: { params: Params }) {
           {post.tags.length > 0 && <nav className={`${styles.tags} mt-6`} aria-label="Guide tags">
             {post.tags.map((tag) => <Link key={tag} href={listingHref("/blog", { tag }, 1, "guide-results")} className={layout.chip}>{tag}</Link>)}
           </nav>}
-          <aside className={`${layout.panel} ${layout.tinted}`} aria-labelledby="linked-guide-opportunity" data-editorial-reveal>
-            <p className={layout.kicker}>From this guide</p><h2 id="linked-guide-opportunity" className="mt-2">{related.title}</h2><div className={layout.actions}><Link href={related.href} className={`${layout.button} ${layout.primary}`}>{related.action} <ArrowUpRight aria-hidden="true" /></Link></div>
+          <aside className={`${layout.panel} ${layout.tinted} linked-card`} aria-labelledby="linked-guide-opportunity" data-editorial-reveal>
+            <p className={layout.kicker}>From this guide</p><h2 id="linked-guide-opportunity" className="mt-2">{related.title}</h2><div className={layout.actions}><Link href={related.href} className={`${layout.button} ${layout.primary} card-primary-link`}>{related.action} <ArrowUpRight aria-hidden="true" /></Link></div>
           </aside>
         </div>
       </div>

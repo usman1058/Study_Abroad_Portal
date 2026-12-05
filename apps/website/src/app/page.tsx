@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowDown, ArrowRight, ArrowUpRight, BookOpen, Compass, FileCheck, GraduationCap, MapPin, MessageCircle, Plus, Search, Wallet } from "lucide-react";
 import { RevealMotion } from "@/components/reveal-motion";
-import { formatDuration, formatMoney, getDestinations, getPrograms, programHref, programLevelLabel } from "@/lib/portal";
+import { catalogHref, formatDuration, formatMoney, getDestinations, getPrograms, programHref, programLevelLabel } from "@/lib/portal";
 import { pageMetadata } from "@/lib/seo";
 import styles from "./home.module.css";
 
@@ -115,14 +115,14 @@ export default async function HomePage() {
           {catalog.programs.length ? <ul className={styles.programList}>
             {catalog.programs.slice(0, 3).map((program) => (
               <li key={program.id}>
-                <Link href={programHref(program)} className={styles.programRow}>
+                <div className={`${styles.programRow} linked-card`}>
                   <div className={styles.programIdentity}>
                     <span className={styles.iconTile}><GraduationCap aria-hidden="true" /></span>
-                    <div><p className={styles.programLevel}>{programLevelLabel(program.level)} · {program.university.country}</p><h3>{program.name}</h3><p className={styles.programUniversity}>{program.university.name}</p></div>
+                    <div><p className={styles.programLevel}><Link className="card-secondary-link" href={catalogHref({ level: program.level })}>{programLevelLabel(program.level)}</Link> · <Link className="card-secondary-link" href={catalogHref({ country: program.university.country })}>{program.university.country}</Link></p><h3><Link className="card-primary-link" href={programHref(program)}>{program.name}</Link></h3><p className={styles.programUniversity}><Link className="card-secondary-link" href={catalogHref({ country: program.university.country, university: program.university.name })}>{program.university.name}</Link></p></div>
                   </div>
                   <div className={styles.programFee}><span>Listed tuition</span><strong>{formatMoney(program.tuitionFee)}</strong>{program.courseDurationMonths ? <small>{formatDuration(program.courseDurationMonths)}</small> : null}</div>
                   <ArrowUpRight className={styles.programArrow} aria-hidden="true" />
-                </Link>
+                </div>
               </li>
             ))}
           </ul> : <p className={styles.empty}>{catalog.available ? "Programs will appear here as listings are added." : "Program listings are temporarily unavailable. Try the catalog again shortly."}</p>}
@@ -136,10 +136,10 @@ export default async function HomePage() {
           </div>
           <ol className={styles.steps}>
             {steps.map(({ icon: Icon, title, detail, href, action }, index) => (
-              <li key={title} data-home-reveal>
+              <li key={title} className="linked-card" data-home-reveal>
                 <div className={styles.stepTop}><span className={styles.iconTile}><Icon aria-hidden="true" /></span><span>Step {index + 1}</span></div>
                 <h3>{title}</h3><p>{detail}</p>
-                <Link href={href} className={styles.textLink}>{action} <ArrowUpRight aria-hidden="true" /></Link>
+                <Link href={href} className={`${styles.textLink} card-primary-link`}>{action} <ArrowUpRight aria-hidden="true" /></Link>
               </li>
             ))}
           </ol>

@@ -75,7 +75,7 @@ function DesktopDisclosure({ label, active, children }: { label: string; active:
   </details>;
 }
 
-export function SiteHeader({ destinations, signInHref }: { destinations: Destination[]; signInHref: string }) {
+export function SiteHeader({ destinations, signInHref, portalHref }: { destinations: Destination[]; signInHref: string; portalHref: string }) {
   const pathname = usePathname();
   const header = useRef<HTMLElement>(null);
 
@@ -146,12 +146,13 @@ export function SiteHeader({ destinations, signInHref }: { destinations: Destina
             </div>
           </DesktopDisclosure>
         </nav>
-        <div className="flex items-center gap-2 justify-self-end">
-          <Link href={signInHref} className="site-nav-portal"><LogIn aria-hidden="true" className="site-nav-portal-mark" />Access portal<span><ArrowUpRight aria-hidden="true" /></span></Link>
+        <div className="site-header-actions">
+          <Link href={signInHref} className="site-nav-signin">Sign in<span><ArrowUpRight aria-hidden="true" className="h-4 w-4" /></span></Link>
+          <Link href={portalHref} className="site-nav-portal"><LogIn aria-hidden="true" className="site-nav-portal-mark" />Access portal<ArrowUpRight aria-hidden="true" className="site-nav-portal-arrow" /></Link>
           <details className="site-nav-menu relative lg:hidden" onKeyDown={closeWithEscape}>
-            <summary className="site-nav-link site-nav-toggle cursor-pointer">
+            <summary className="site-nav-link site-nav-toggle cursor-pointer" aria-label="Menu">
               <Menu aria-hidden="true" className="site-nav-open-icon h-5 w-5" />
-              <X aria-hidden="true" className="site-nav-close-icon h-5 w-5" /> Menu
+              <X aria-hidden="true" className="site-nav-close-icon h-5 w-5" /> <span className="site-nav-toggle-label">Menu</span>
             </summary>
             <nav aria-label="Mobile navigation" className="site-nav-menu-panel site-nav-mobile-panel">
               <div><p>Explore</p>{[primaryLinks[0], destinationLink, ...primaryLinks.slice(1)].map(link)}</div>

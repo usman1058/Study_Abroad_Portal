@@ -32,7 +32,7 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
     <section className={layout.hero}>
       <div className={`site-container ${layout.heroGrid} ${styles.entrance}`}>
         <div className={styles.heroCopy}><p className={layout.kicker}>CheckMyUni journal</p><h1 className={layout.title}>Study abroad <em>guides.</em></h1><p className={layout.lead}>Find practical advice on choosing a program, funding your studies, and preparing your application.</p></div>
-        <aside className={styles.heroAside}><BookOpenText aria-hidden="true" /><h2>Find your next step</h2><p>Explore advice for students preparing to apply abroad.</p><a href="#guide-topics" className={`${layout.textLink} mt-2`}>Browse by topic <ArrowUpRight aria-hidden="true" /></a></aside>
+        <aside className={`${styles.heroAside} linked-card`}><BookOpenText aria-hidden="true" /><h2>Find your next step</h2><p>Explore advice for students preparing to apply abroad.</p><a href="#guide-topics" className={`${layout.textLink} card-primary-link mt-2`}>Browse by topic <ArrowUpRight aria-hidden="true" /></a></aside>
       </div>
     </section>
     <section className={layout.section} aria-labelledby="guide-results-title">

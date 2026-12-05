@@ -305,6 +305,7 @@
 .programLevel { color: var(--green); font-size: .72rem; font-weight: 750; }
 .programRow h3 { margin-top: .14rem; font-size: 1rem; line-height: 1.35; font-weight: 750; overflow-wrap: anywhere; }
 .programUniversity { margin-top: .22rem; color: var(--muted); font-size: .8rem; line-height: 1.45; }
+.programIdentity a:hover { text-decoration: underline; text-underline-offset: .15em; }
 .programFee :is(span, small) { display: block; color: var(--muted); font-size: .72rem; }
 .programFee strong { display: block; font-size: .9rem; }
 .programArrow { width: 1.1rem; height: 1.1rem; color: var(--green); transition: translate .2s; }

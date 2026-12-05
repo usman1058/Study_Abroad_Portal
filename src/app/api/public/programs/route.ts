@@ -21,6 +21,7 @@ export async function GET(req: NextRequest) {
     const terms = q.split(/\s+/).filter(Boolean);
     const countries = selected(params, "country", 80);
     const university = (params.get("university") ?? "").trim().slice(0, 180);
+    const tag = (params.get("tag") ?? "").trim().slice(0, 40);
     const levelsToMatch = selected(params, "level", 80);
     const fieldsToMatch = selected(params, "field", 100);
     const duration = params.get("duration") ?? "";
@@ -34,6 +35,7 @@ export async function GET(req: NextRequest) {
       },
       ...(levelsToMatch.length ? { level: { in: levelsToMatch, mode: "insensitive" } } : {}),
       ...(fieldsToMatch.length ? { field: { in: fieldsToMatch, mode: "insensitive" } } : {}),
+      ...(tag ? { tags: { has: tag } } : {}),
       ...(Object.hasOwn(durationFilters, duration) ? { courseDurationMonths: durationFilters[duration] } : {}),
       ...(terms.length ? { AND: terms.map((term) => ({ OR: [
         { name: { contains: term, mode: "insensitive" } },
@@ -53,7 +55,7 @@ export async function GET(req: NextRequest) {
         select: {
           id: true, slug: true, name: true, level: true, field: true, location: true,
           tuitionFee: true, applicationFee: true, visaApplicationFee: true, otherCharges: true, intakeDates: true, minGpa: true,
-          courseDurationMonths: true, collegeRank: true,
+          courseDurationMonths: true, collegeRank: true, tags: true,
           university: { select: { name: true, country: true, city: true, logoUrl: true } },
         },
       }),

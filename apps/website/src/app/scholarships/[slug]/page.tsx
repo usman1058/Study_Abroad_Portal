@@ -5,7 +5,7 @@ import { ArrowLeft, ArrowUpRight, CalendarDays, Check, ExternalLink } from "luci
 import { AdPlacementUnit } from "@/components/ad-placement-unit";
 import { RevealMotion } from "@/components/reveal-motion";
 import { scholarshipAward } from "@/components/scholarship-card";
-import { categoryLabel, formatEditorialDate, pastDeadline, publicWebUrl, validDate } from "@/lib/editorial";
+import { categoryLabel, formatEditorialDate, listingHref, pastDeadline, publicWebUrl, validDate } from "@/lib/editorial";
 import { catalogHref, getPublicAdPlacements, getScholarship, programLevelLabel } from "@/lib/portal";
 import { pageMetadata } from "@/lib/seo";
 import layout from "../../discovery.module.css";
@@ -44,7 +44,7 @@ export default async function ScholarshipDetailPage({ params }: { params: Params
         <Link href="/scholarships" className={layout.back}><ArrowLeft aria-hidden="true" /> All scholarships</Link>
         <div className={layout.heroGrid}>
           <div>
-            <p className={layout.kicker}>{categoryLabel(scholarship.category)} scholarship</p>
+            <p className={layout.kicker}><Link className={layout.filterLink} href={listingHref("/scholarships", { category: scholarship.category }, 1, "scholarship-results")}>{categoryLabel(scholarship.category)} scholarship</Link></p>
             <h1 className={layout.detailTitle}>{scholarship.name}</h1>
             {scholarship.providerName && <p className={layout.lead}>Offered by {scholarship.providerName}</p>}
             <div className={layout.actions}>
@@ -59,7 +59,7 @@ export default async function ScholarshipDetailPage({ params }: { params: Params
               <div><dt>Award</dt><dd>{award}</dd></div>
               <div><dt>{closed ? "Past deadline" : "Deadline"}</dt><dd>{deadline ? <time dateTime={deadline.toISOString()}>{formatEditorialDate(deadline, "long")}</time> : "Confirm with the provider"}</dd></div>
               {scholarship.subject && <div><dt>Subject area</dt><dd>{scholarship.subject}</dd></div>}
-              {scholarship.studyLevels.length > 0 && <div><dt>Study levels</dt><dd>{scholarship.studyLevels.map(programLevelLabel).join(", ")}</dd></div>}
+              {scholarship.studyLevels.length > 0 && <div><dt>Study levels</dt><dd>{scholarship.studyLevels.map((level, index) => <span key={level}>{index > 0 ? ", " : ""}<Link className={layout.filterLink} href={listingHref("/scholarships", { level }, 1, "scholarship-results")}>{programLevelLabel(level)}</Link></span>)}</dd></div>}
             </dl>
           </section>
         </div>
@@ -81,7 +81,7 @@ export default async function ScholarshipDetailPage({ params }: { params: Params
         <section className={layout.panel} aria-labelledby="scholarship-overview" data-editorial-reveal>
           <h2 id="scholarship-overview">About this scholarship</h2>
           <p className={styles.paragraph}>{scholarship.description || "Ask the provider for the latest award information."}</p>
-          {scholarship.eligibleCountries.length > 0 && <div className="mt-4"><h3>Eligible destinations</h3><ul className={`${styles.tags} mt-2`}>{scholarship.eligibleCountries.map((country) => <li className={styles.cardLabel} key={country}>{country}</li>)}</ul></div>}
+          {scholarship.eligibleCountries.length > 0 && <div className="mt-4"><h3>Eligible destinations</h3><ul className={`${styles.tags} mt-2`}>{scholarship.eligibleCountries.map((country) => <li key={country}><Link className={layout.chip} href={listingHref("/scholarships", { country }, 1, "scholarship-results")}>{country}</Link></li>)}</ul></div>}
         </section>
         <section id="scholarship-eligibility" className={layout.panel} aria-labelledby="eligibility-title" data-editorial-reveal>
           <h2 id="eligibility-title">Eligibility requirements</h2>

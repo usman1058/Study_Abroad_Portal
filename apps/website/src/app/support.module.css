@@ -23,15 +23,19 @@
 .closing { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1.2rem; }
 .closing a { min-height: 2.75rem; }
 
-.steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .95rem; }
-.step { display: flex; flex-direction: column; align-items: start; gap: .65rem; min-width: 0; }
-.stepHead { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: .65rem; }
+.journeyContent { max-width: 57rem; }
+.steps { position: relative; display: grid; gap: clamp(.9rem, 4vw, 2rem); }
+.steps::before { position: absolute; inset: 1.5rem auto 1.5rem 1.5rem; width: 1px; background: #a9bcae; content: ""; }
+.step { position: relative; display: grid; grid-template-columns: 3rem minmax(0, 1fr); align-items: start; gap: clamp(.65rem, 3vw, 1.75rem); }
+.stepMarker { display: grid; width: 3rem; height: 3rem; margin-top: .65rem; place-items: center; border: 1px solid #a9bcae; border-radius: 50%; background: var(--public-leaf); color: var(--public-green-deep); }
+.stepMarker svg { width: 1.3rem; height: 1.3rem; }
+.stepBody { min-width: 0; }
 .iconTile { display: grid; flex: 0 0 auto; width: 2.6rem; height: 2.6rem; place-items: center; border-radius: .6rem; background: var(--public-leaf); color: var(--public-green-deep); }
 .iconTile svg { width: 1.25rem; height: 1.25rem; }
 .stepNumber { color: var(--public-green); font-size: .8rem; font-weight: 750; }
 .step h3 { font: 400 clamp(1.6rem, 3.2vw, 2.48rem)/1.08 var(--public-editorial); letter-spacing: -.035em; }
-.step > p { margin-top: 0; }
-.step > a { margin-top: auto; }
+.stepBody > p { max-width: 56ch; }
+.stepBody > a { margin-top: .2rem; }
 .supportClosing { margin-top: clamp(1.6rem, 4vw, 2.7rem); }
 
 .faqLayout, .contactLayout { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(15rem, .8fr); align-items: start; gap: clamp(.9rem, 3.8vw, 2.7rem); }
@@ -97,10 +101,18 @@
   .faqTopics ol { display: flex; flex-wrap: wrap; gap: .3rem .75rem; }
 }
 @media (max-width: 560px) {
-  .steps, .fields { grid-template-columns: minmax(0, 1fr); }
+  .fields { grid-template-columns: minmax(0, 1fr); }
+  .steps::before { inset-inline-start: 1.1rem; }
+  .step { grid-template-columns: 2.2rem minmax(0, 1fr); }
+  .stepMarker { width: 2.2rem; height: 2.2rem; }
+  .stepMarker svg { width: 1rem; height: 1rem; }
   .formSubmit { justify-self: stretch; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .questions details[open] > p, .optionalDetails[open] .fields, .success { animation: support-enter .35s ease-out both; }
+  .journey [data-journey-entered]:not(:focus-within) { animation: journey-reveal .85s cubic-bezier(.2,.74,.27,1) both; }
+  .step[data-journey-entered] .stepMarker { animation: journey-marker .65s .1s ease-out both; }
   @keyframes support-enter { from { opacity: .5; translate: 0 -6px; } to { opacity: 1; translate: 0 0; } }
+  @keyframes journey-reveal { from { opacity: .32; translate: 0 34px; } to { opacity: 1; translate: 0 0; } }
+  @keyframes journey-marker { from { scale: .78; } to { scale: 1; background: var(--public-green); color: white; } }
 }

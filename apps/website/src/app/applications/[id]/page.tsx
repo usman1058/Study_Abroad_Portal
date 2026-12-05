@@ -47,11 +47,13 @@ export default async function ApplicationDetailPage({ params }: { params: Params
   const monthStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1);
   const upcoming = intakeDates.filter((date) => date.getTime() >= monthStart);
   const intakeLabels = [...new Set((upcoming.length ? upcoming : intakeDates.slice(-3)).map((date) => monthLabel.format(date)))];
+  const months = program.courseDurationMonths ?? 0;
+  const duration = months <= 12 ? "up-to-12" : months <= 24 ? "13-to-24" : "over-24";
   const facts = [
-    { label: "Subject", value: program.field || "Ask for subject details" },
-    { label: "Study level", value: programLevelLabel(program.level) },
-    { label: "Typical duration", value: formatDuration(program.courseDurationMonths) },
-    { label: "Study location", value: program.location || location || "Confirm with an advisor" },
+    { label: "Subject", value: program.field || "Ask for subject details", href: program.field && catalogHref({ field: program.field }) },
+    { label: "Study level", value: programLevelLabel(program.level), href: program.level && catalogHref({ level: program.level }) },
+    { label: "Typical duration", value: formatDuration(program.courseDurationMonths), href: months > 0 && catalogHref({ duration }) },
+    { label: "Study location", value: program.location || location || "Confirm with an advisor", href: country && countryHref },
   ];
   const fees = [
     { label: "Listed tuition", amount: program.tuitionFee },
@@ -77,9 +79,9 @@ export default async function ApplicationDetailPage({ params }: { params: Params
           <Link href={catalogHref({ country })} className={styles.back}><ArrowLeft aria-hidden="true" /> Programs in {country}</Link>
           <div className={styles.heroGrid}>
             <div>
-              <p className={styles.kicker}>{programLevelLabel(program.level)}</p>
+              <p className={styles.kicker}>{program.level ? <Link className={styles.filterLink} href={catalogHref({ level: program.level })}>{programLevelLabel(program.level)}</Link> : programLevelLabel(program.level)}</p>
               <h1 className={styles.detailTitle}>{program.name}</h1>
-              <p className={styles.lead}>{university}</p>
+              <p className={styles.lead}><Link className={styles.filterLink} href={catalogHref({ country, university })}>{university}</Link></p>
               {location && <Link href={countryHref} className={styles.textLink}><MapPin aria-hidden="true" /> {location}</Link>}
               <div className={styles.actions}>
                 <Link href={applyHref} className={`${styles.button} ${styles.primary}`}>Start your application <ArrowUpRight aria-hidden="true" /></Link>
@@ -88,7 +90,7 @@ export default async function ApplicationDetailPage({ params }: { params: Params
             </div>
             <section className={styles.panel} aria-labelledby="program-overview-title">
               <h2 id="program-overview-title">Program at a glance</h2>
-              <dl className={styles.facts}>{facts.map(({ label, value }) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+              <dl className={styles.facts}>{facts.map(({ label, value, href }) => <div key={label} className={href ? `${styles.detailTile} linked-card` : undefined}><dt>{label}</dt><dd>{href ? <Link href={href} className="card-primary-link">{value}</Link> : value}</dd></div>)}</dl>
             </section>
           </div>
           <nav className={styles.jump} aria-label="On this page">
@@ -115,7 +117,7 @@ export default async function ApplicationDetailPage({ params }: { params: Params
           {(highlights.length > 0 || notes.length > 0) && <section className={styles.panel} aria-labelledby="program-highlights-title">
             <h2 id="program-highlights-title">Program highlights</h2>
             {highlights.length > 0 && <ul className={styles.checklist}>{highlights.map((item) => <li key={item}><Check aria-hidden="true" />{item}</li>)}</ul>}
-            {notes.length > 0 && <ul className={styles.chips} aria-label="Program notes">{notes.map((item) => <li key={item} className={styles.chip}>{item}</li>)}</ul>}
+            {notes.length > 0 && <ul className={styles.chips} aria-label="Program tags">{notes.map((item) => <li key={item}><Link href={catalogHref({ tag: item })} className={styles.chip}>{item}</Link></li>)}</ul>}
           </section>}
           <section className={styles.panel} id="entry-requirements" aria-labelledby="entry-title">
             <h2 id="entry-title">Entry requirements &amp; documents</h2>
