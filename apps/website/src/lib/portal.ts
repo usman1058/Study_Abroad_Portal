@@ -58,12 +58,12 @@ export type PublicBlogCard = {
   author: { firstName: string; lastName: string };
   scholarship?: { slug: string; name: string } | null; program?: { slug: string | null; name: string } | null; shortCourse?: { id: string; title: string } | null;
 };
-export type PublicBlogPost = PublicBlogCard & { contentMarkdown: string; seoTitle: string | null; seoDescription: string | null; adBreakAfterParagraph: number; relatedPosts?: PublicBlogCard[] };
+export type PublicBlogPost = PublicBlogCard & { program?: { id?: string; slug: string | null; name: string } | null; contentMarkdown: string; seoTitle: string | null; seoDescription: string | null; adBreakAfterParagraph: number; relatedPosts?: PublicBlogCard[] };
 export type PublicScholarship = {
   slug: string; name: string; providerName: string | null; description: string; category: string; awardType: string;
   awardValue: string | number | null; awardCurrency: string; eligibleCountries: string[]; studyLevels: string[]; subject: string | null; deadline: string | null;
   universities: { university: { name: string; country: string; city?: string | null; website?: string | null } }[];
-  programs: { program: { slug?: string | null; name: string; level?: string; field?: string; university?: { name: string; country?: string } } }[];
+  programs: { program: { id?: string; slug?: string | null; name: string; level?: string; field?: string; university?: { name: string; country?: string } } }[];
   eligibilityCriteria?: string[]; applicationUrl?: string | null; blogPosts?: { slug: string; title: string; excerpt: string; publishedAt: string | null }[];
 };
 

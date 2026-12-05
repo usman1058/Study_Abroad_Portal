@@ -17,6 +17,7 @@ export async function GET(req: NextRequest) {
     const inThirtyDays = new Date(today);
     inThirtyDays.setUTCDate(today.getUTCDate() + 30);
     const deadline = deadlineFilter === "closing-soon" ? { gte: today, lte: inThirtyDays }
+      : deadlineFilter === "upcoming" ? { gte: today }
       : deadlineFilter === "past" ? { lt: today }
       : deadlineFilter === "unlisted" ? null : undefined;
     const page = Math.max(1, Number.parseInt(params.get("page") ?? "1", 10) || 1);

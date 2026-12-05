@@ -1,33 +1,115 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { DetailUnavailable } from "@/components/detail-unavailable";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight, CalendarDays, CheckCircle2, ExternalLink, Globe2, GraduationCap } from "lucide-react";
-import { getScholarship, getPublicAdPlacements, programLevelLabel } from "@/lib/portal";
-import { pageMetadata } from "@/lib/seo";
-import { scholarshipAward } from "@/components/scholarship-card";
+import { ArrowLeft, ArrowUpRight, CalendarDays, Check, ExternalLink } from "lucide-react";
 import { AdPlacementUnit } from "@/components/ad-placement-unit";
+import { RevealMotion } from "@/components/reveal-motion";
+import { scholarshipAward } from "@/components/scholarship-card";
+import { categoryLabel, formatEditorialDate, pastDeadline, publicWebUrl, validDate } from "@/lib/editorial";
+import { catalogHref, getPublicAdPlacements, getScholarship, programLevelLabel } from "@/lib/portal";
+import { pageMetadata } from "@/lib/seo";
+import layout from "../../discovery.module.css";
+import styles from "../../editorial.module.css";
 
-export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
-  const { slug } = await params; const result = await getScholarship(slug);
-  if (result.status !== "found") return pageMetadata({ title: result.status === "unavailable" ? "Scholarship temporarily unavailable" : "Scholarship not found", description: "This CheckMyUni scholarship could not be found.", path: `/scholarships/${encodeURIComponent(slug)}`, noIndex: true });
-  const scholarship = result.value;
-  return pageMetadata({ title: scholarship.name, description: scholarship.description.slice(0, 170), path: `/scholarships/${encodeURIComponent(scholarship.slug)}`, keywords: [scholarship.subject ?? "", ...scholarship.eligibleCountries, "scholarship"] });
+type Params = Promise<{ slug: string }>;
+
+export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+  const { slug } = await params;
+  const result = await getScholarship(slug);
+  if (result.status !== "found") return pageMetadata({ title: result.status === "unavailable" ? "Scholarship temporarily unavailable" : "Scholarship not found", description: "Explore scholarships in the CheckMyUni catalog.", path: `/scholarships/${encodeURIComponent(slug)}`, noIndex: true });
+  const award = result.value;
+  return pageMetadata({ title: award.name, description: award.description.slice(0, 170) || `Review eligibility, deadlines and how to apply for ${award.name}.`, path: `/scholarships/${encodeURIComponent(award.slug)}`, keywords: [award.subject ?? "scholarship", ...award.eligibleCountries] });
 }
 
-export default async function ScholarshipDetailPage({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params; const [result, adConfig] = await Promise.all([getScholarship(slug), getPublicAdPlacements()]); if (result.status === "unavailable") return <DetailUnavailable subject="scholarship" backHref="/scholarships" backLabel="Browse scholarships" />;
+export default async function ScholarshipDetailPage({ params }: { params: Params }) {
+  const { slug } = await params;
+  const [result, ads] = await Promise.all([getScholarship(slug), getPublicAdPlacements()]);
+  if (result.status === "unavailable") return <div className={layout.page}><section className={`site-container ${layout.section}`}><h1 className={layout.detailTitle}>Scholarship temporarily unavailable</h1><p className={layout.lead}>Browse the scholarship catalog or talk to an advisor about funding options.</p><Link href="/scholarships" className={`${layout.button} ${layout.primary} mt-5`}>Browse scholarships</Link></section></div>;
   if (result.status !== "found") notFound();
+
   const scholarship = result.value;
-  const inlineAd = adConfig.placements.find((item) => item.key === "scholarship.detail.inline");
-  const sidebarAd = adConfig.placements.find((item) => item.key === "scholarship.detail.sidebar");
-  const deadline = scholarship.deadline ? new Date(scholarship.deadline) : null;
-  return <>
-    <div className="border-b border-slate-200 bg-ivory"><div className="site-container py-4"><nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 text-sm text-slate-500"><Link href="/" className="hover:text-blue">Home</Link><span aria-hidden="true">/</span><Link href="/scholarships" className="hover:text-blue">Scholarships</Link><span aria-hidden="true">/</span><span aria-current="page" className="max-w-[65vw] truncate font-semibold text-navy">{scholarship.name}</span></nav></div></div>
-    <div className="site-container max-w-6xl py-8 sm:py-12"><Link href="/scholarships" className="inline-flex min-h-9 items-center gap-2 text-sm font-bold text-blue-dark hover:text-violet"><ArrowLeft className="h-4 w-4" />All scholarships</Link><div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]"><article className="min-w-0 rounded-3xl border border-violet/15 bg-gradient-to-br from-white via-blue-soft/60 to-violet-soft/80 p-5 shadow-sm sm:p-8"><p className="inline-flex items-center gap-2 rounded-full bg-white/80 px-3 py-1 text-xs font-bold text-violet shadow-sm"><GraduationCap className="h-4 w-4" />{scholarshipAward(scholarship)}</p><h1 className="mt-4 font-display text-3xl font-extrabold leading-tight text-navy sm:text-5xl">{scholarship.name}</h1>{scholarship.providerName && <p className="mt-2 text-lg font-semibold text-slate-600">Offered by {scholarship.providerName}</p>}<p className="mt-6 whitespace-pre-line text-base leading-8 text-slate-700">{scholarship.description}</p><div className="mt-7 flex flex-wrap gap-2">{scholarship.eligibleCountries.map((country) => <span key={country} className="inline-flex items-center gap-1.5 rounded-lg bg-white/80 px-3 py-1.5 text-sm font-semibold text-blue-dark"><Globe2 className="h-4 w-4" />{country}</span>)}</div>{scholarship.eligibilityCriteria?.length ? <section className="mt-8 rounded-2xl border border-violet/15 bg-white/80 p-5"><h2 className="font-display text-xl font-bold text-navy">Eligibility requirements</h2><ul className="mt-4 space-y-3">{scholarship.eligibilityCriteria.map((item) => <li key={item} className="flex items-start gap-2 text-sm leading-6 text-slate-700"><CheckCircle2 className="mt-1 h-4 w-4 shrink-0 text-blue" />{item}</li>)}</ul></section> : null}<AdPlacementUnit placement={inlineAd} /></article><aside className="h-fit rounded-3xl border border-slate-200 bg-white p-5 shadow-sm lg:sticky lg:top-32"><h2 className="font-display text-xl font-bold text-navy">Award details</h2><dl className="mt-4 space-y-4 text-sm"><div><dt className="text-slate-500">Award</dt><dd className="mt-1 font-bold text-navy">{scholarshipAward(scholarship)}</dd></div>{scholarship.studyLevels.length > 0 && <div><dt className="text-slate-500">Study levels</dt><dd className="mt-1 font-semibold text-navy">{scholarship.studyLevels.join(", ")}</dd></div>}{scholarship.subject && <div><dt className="text-slate-500">Subject area</dt><dd className="mt-1 font-semibold text-navy">{scholarship.subject}</dd></div>}<div><dt className="text-slate-500">Deadline</dt><dd className="mt-1 inline-flex items-center gap-1.5 font-semibold text-navy">{deadline ? <><CalendarDays className="h-4 w-4" />{deadline.toLocaleDateString(undefined, { dateStyle: "long" })}</> : "Confirm with the provider"}</dd></div><div><dt className="text-slate-500">Linked institutions</dt><dd className="mt-1 font-semibold text-navy">{scholarship.universities.length} {scholarship.universities.length === 1 ? "university" : "universities"}</dd></div></dl><Link href="/contact" className="btn-primary mt-6 w-full">Discuss eligibility <ArrowRight className="h-4 w-4" /></Link>{scholarship.applicationUrl && <a href={scholarship.applicationUrl} target="_blank" rel="noreferrer" className="btn-secondary mt-2 w-full">Official scholarship page <ExternalLink className="h-4 w-4" /></a>}<p className="mt-3 text-xs leading-5 text-slate-500">Award rules and deadlines can change. Confirm current details with the provider before applying.</p><AdPlacementUnit placement={sidebarAd} /></aside></div>
-      {scholarship.universities.length > 0 && <section className="mt-10"><div><p className="eyebrow">Where to study</p><h2 className="mt-1 font-display text-2xl font-bold text-navy">Participating universities</h2></div><ul className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{scholarship.universities.map(({ university }) => <li key={`${university.name}-${university.country}`} className="rounded-2xl border border-blue/10 bg-gradient-to-br from-white to-blue-soft/80 p-5"><h3 className="font-bold text-navy">{university.name}</h3><p className="mt-1 text-sm text-slate-600">{[university.city, university.country].filter(Boolean).join(", ")}</p>{university.website && <a href={university.website} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1 text-sm font-bold text-blue-dark hover:underline">University website <ExternalLink className="h-3.5 w-3.5" /></a>}</li>)}</ul></section>}
-      {scholarship.programs.length > 0 && <section className="mt-10"><h2 className="font-display text-2xl font-bold text-navy">Eligible study programs</h2><ul className="mt-4 grid gap-3 md:grid-cols-2">{scholarship.programs.map(({ program }) => <li key={`${program.university?.name}-${program.name}`} className="rounded-2xl border border-violet/10 bg-gradient-to-br from-white to-violet-soft/70 p-5"><p className="text-sm font-semibold text-violet">{program.university?.name}</p><h3 className="mt-1 font-bold text-navy">{program.name}</h3><p className="mt-1 text-sm text-slate-600">{[programLevelLabel(program.level), program.field].filter(Boolean).join(" · ")}</p>{program.slug && <Link href={`/applications/${encodeURIComponent(program.slug)}`} className="mt-3 inline-flex min-h-9 items-center gap-1 text-sm font-bold text-blue-dark hover:underline">Program details <ArrowRight className="h-4 w-4" /></Link>}</li>)}</ul></section>}
-      {scholarship.blogPosts?.length ? <section className="mt-10 rounded-3xl border border-violet/15 bg-gradient-to-r from-blue-soft/80 to-violet-soft/80 p-5 sm:p-7"><h2 className="font-display text-2xl font-bold text-navy">Scholarship guidance</h2><ul className="mt-4 grid gap-3 sm:grid-cols-2">{scholarship.blogPosts.map((post) => <li key={post.slug}><Link href={`/blog/${encodeURIComponent(post.slug)}`} className="flex h-full items-center justify-between gap-4 rounded-xl border border-white/80 bg-white/80 p-4 font-semibold text-navy hover:border-violet/40">{post.title}<ArrowRight className="h-4 w-4 shrink-0 text-violet" /></Link></li>)}</ul></section> : null}
+  const deadline = validDate(scholarship.deadline);
+  const closed = pastDeadline(deadline);
+  const providerUrl = publicWebUrl(scholarship.applicationUrl);
+  const criteria = [...new Set((scholarship.eligibilityCriteria ?? []).map((item) => item.trim()).filter(Boolean))];
+  const award = scholarshipAward(scholarship);
+  const inlineAd = ads.placements.find(({ key }) => key === "scholarship.detail.inline");
+  const sidebarAd = ads.placements.find(({ key }) => key === "scholarship.detail.sidebar");
+  const providerLabel = closed ? "Visit the provider" : "Apply with the provider";
+
+  return <div className={`${layout.page} ${styles.motion}`}>
+    <RevealMotion key={scholarship.slug} type="editorial" />
+    <section className={layout.hero}>
+      <div className={`site-container ${styles.entrance}`}>
+        <Link href="/scholarships" className={layout.back}><ArrowLeft aria-hidden="true" /> All scholarships</Link>
+        <div className={layout.heroGrid}>
+          <div>
+            <p className={layout.kicker}>{categoryLabel(scholarship.category)} scholarship</p>
+            <h1 className={layout.detailTitle}>{scholarship.name}</h1>
+            {scholarship.providerName && <p className={layout.lead}>Offered by {scholarship.providerName}</p>}
+            <div className={layout.actions}>
+              {providerUrl && !closed ? <a href={providerUrl} target="_blank" rel="noopener noreferrer" className={`${layout.button} ${layout.primary}`}>{providerLabel} <ExternalLink aria-hidden="true" /><span className="sr-only"> (opens in a new tab)</span></a>
+                : <Link href="/contact" className={`${layout.button} ${layout.primary}`}>Ask about applying <ArrowUpRight aria-hidden="true" /></Link>}
+              <a href="#scholarship-eligibility" className={layout.button}>Check eligibility</a>
+            </div>
+          </div>
+          <section className={layout.panel} aria-labelledby="scholarship-at-a-glance">
+            <h2 id="scholarship-at-a-glance">Award at a glance</h2>
+            <dl className={layout.facts}>
+              <div><dt>Award</dt><dd>{award}</dd></div>
+              <div><dt>{closed ? "Past deadline" : "Deadline"}</dt><dd>{deadline ? <time dateTime={deadline.toISOString()}>{formatEditorialDate(deadline, "long")}</time> : "Confirm with the provider"}</dd></div>
+              {scholarship.subject && <div><dt>Subject area</dt><dd>{scholarship.subject}</dd></div>}
+              {scholarship.studyLevels.length > 0 && <div><dt>Study levels</dt><dd>{scholarship.studyLevels.map(programLevelLabel).join(", ")}</dd></div>}
+            </dl>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <div className={`site-container ${layout.section} ${layout.detailLayout}`}>
+      <aside className={layout.side} aria-label="Scholarship application">
+        <section id="scholarship-apply" className={`${layout.panel} ${layout.tinted}`} aria-labelledby="scholarship-apply-heading" data-editorial-reveal>
+          <h2 id="scholarship-apply-heading">How to apply</h2>
+          {closed ? <p><span className={`${styles.cardLabel} ${styles.closed}`}><CalendarDays aria-hidden="true" /> Deadline passed</span> Ask the provider about the next round.</p>
+            : <p>{providerUrl ? "Check the provider’s current requirements, deadline, and submission instructions." : "The application link isn’t listed. Ask an advisor to help you find the correct submission instructions."}</p>}
+          {providerUrl && <a href={providerUrl} target="_blank" rel="noopener noreferrer" className={`${layout.button} ${layout.primary} ${layout.fullAction}`}>{providerLabel} <ExternalLink aria-hidden="true" /><span className="sr-only"> (opens in a new tab)</span></a>}
+          <Link href="/contact" className={`${layout.button} ${providerUrl ? "" : layout.primary} ${layout.fullAction}`}>Talk to an advisor <ArrowUpRight aria-hidden="true" /></Link>
+        </section>
+        <AdPlacementUnit placement={sidebarAd} />
+      </aside>
+      <div className={`${layout.panels} ${layout.body}`}>
+        <section className={layout.panel} aria-labelledby="scholarship-overview" data-editorial-reveal>
+          <h2 id="scholarship-overview">About this scholarship</h2>
+          <p className={styles.paragraph}>{scholarship.description || "Ask the provider for the latest award information."}</p>
+          {scholarship.eligibleCountries.length > 0 && <div className="mt-4"><h3>Eligible destinations</h3><ul className={`${styles.tags} mt-2`}>{scholarship.eligibleCountries.map((country) => <li className={styles.cardLabel} key={country}>{country}</li>)}</ul></div>}
+        </section>
+        <section id="scholarship-eligibility" className={layout.panel} aria-labelledby="eligibility-title" data-editorial-reveal>
+          <h2 id="eligibility-title">Eligibility requirements</h2>
+          {criteria.length ? <ul className={layout.checklist}>{criteria.map((item) => <li key={item}><Check aria-hidden="true" />{item}</li>)}</ul> : <p>Detailed criteria aren’t listed. Confirm your eligibility with the provider before applying.</p>}
+        </section>
+        <AdPlacementUnit placement={inlineAd} />
+        {scholarship.universities.length > 0 && <section className={layout.panel} aria-labelledby="scholarship-universities" data-editorial-reveal>
+          <h2 id="scholarship-universities">Participating universities</h2>
+          <ul className={`${layout.uniList} mt-4`}>{scholarship.universities.map(({ university }) => {
+            const website = publicWebUrl(university.website);
+            return <li key={`${university.name}-${university.country}-${university.city}`}>
+            <Link href={catalogHref({ country: university.country, university: university.name })} aria-label={`Browse programs at ${university.name}`}><span><strong>{university.name}</strong><small>{[university.city, university.country].filter(Boolean).join(", ")}</small></span><ArrowUpRight aria-hidden="true" /></Link>
+            {website && <a href={website} target="_blank" rel="noopener noreferrer" className={`${layout.textLink} mt-1`}>University website <ExternalLink aria-hidden="true" /><span className="sr-only"> (opens in a new tab)</span></a>}
+            </li>;
+          })}</ul>
+        </section>}
+        {scholarship.programs.length > 0 && <section className={layout.panel} aria-labelledby="scholarship-programs" data-editorial-reveal>
+          <h2 id="scholarship-programs">Eligible study programs</h2>
+          <ul className={`${layout.uniList} mt-4`}>{scholarship.programs.map(({ program }) => {
+            const key = program.slug || program.id;
+            const href = key ? `/applications/${encodeURIComponent(key)}` : catalogHref({ q: program.name, university: program.university?.name ?? "" });
+            return <li key={key || `${program.university?.name}-${program.name}`}><Link href={href}><span><strong>{program.name}</strong><small>{[program.university?.name, program.level && programLevelLabel(program.level)].filter(Boolean).join(" · ")}</small></span><ArrowUpRight aria-hidden="true" /></Link></li>;
+          })}</ul>
+        </section>}
+        {scholarship.blogPosts?.length ? <section className={layout.panel} aria-labelledby="scholarship-guidance" data-editorial-reveal>
+          <h2 id="scholarship-guidance">Scholarship guidance</h2><ul className={styles.sectionList}>{scholarship.blogPosts.map((post) => <li key={post.slug}><Link href={`/blog/${encodeURIComponent(post.slug)}`} className={layout.textLink}>{post.title} <ArrowUpRight aria-hidden="true" /></Link></li>)}</ul>
+        </section> : null}
+      </div>
     </div>
-  </>;
+  </div>;
 }

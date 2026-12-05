@@ -1,17 +1,35 @@
 import Link from "next/link";
-import { ArrowUpRight, CalendarDays, Globe2, GraduationCap } from "lucide-react";
+import { ArrowUpRight, CalendarDays, GraduationCap } from "lucide-react";
+import { formatEditorialDate, pastDeadline, validDate } from "@/lib/editorial";
 import type { PublicScholarship } from "@/lib/portal";
+import layout from "../app/discovery.module.css";
+import styles from "../app/editorial.module.css";
 
 export function scholarshipAward(s: Pick<PublicScholarship, "awardType" | "awardValue" | "awardCurrency">) {
+  const amount = s.awardValue === null || s.awardValue === "" ? NaN : Number(s.awardValue);
   if (s.awardType === "FULL_TUITION") return "Full tuition award";
-  if (s.awardType === "PERCENTAGE" && s.awardValue !== null) return `${Number(s.awardValue)}% tuition award`;
-  if (s.awardType === "FIXED_AMOUNT" && s.awardValue !== null) return new Intl.NumberFormat(undefined, { style: "currency", currency: s.awardCurrency, maximumFractionDigits: 0 }).format(Number(s.awardValue));
-  return "Award details available";
+  if (Number.isFinite(amount) && amount > 0) {
+    if (s.awardType === "PERCENTAGE") return `${amount}% tuition award`;
+    if (s.awardType === "FIXED_AMOUNT" && /^[a-z]{3}$/i.test(s.awardCurrency)) return new Intl.NumberFormat("en", { style: "currency", currency: s.awardCurrency }).format(amount);
+  }
+  return "Confirm the award with the provider";
 }
 
 export function ScholarshipCard({ scholarship }: { scholarship: PublicScholarship }) {
-  const date = scholarship.deadline ? new Date(scholarship.deadline) : null;
-  return <article className="surface-card group flex h-full flex-col overflow-hidden transition-colors duration-150 hover:border-blue">
-    <div className="flex flex-1 flex-col p-5 sm:p-6"><p className="inline-flex w-fit items-center gap-2 rounded-full bg-violet-soft px-3 py-1 text-xs font-bold text-violet"><GraduationCap className="h-3.5 w-3.5" />{scholarshipAward(scholarship)}</p><h2 className="mt-4 font-display text-xl font-extrabold leading-tight text-navy sm:text-2xl"><Link href={`/scholarships/${encodeURIComponent(scholarship.slug)}`} className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue">{scholarship.name}</Link></h2>{scholarship.providerName && <p className="mt-1 text-sm font-semibold text-slate-500">{scholarship.providerName}</p>}<p className="mt-3 line-clamp-3 text-sm leading-6 text-slate-600">{scholarship.description}</p><div className="mt-4 flex flex-wrap gap-2">{scholarship.eligibleCountries.slice(0, 3).map((country) => <span key={country} className="inline-flex items-center gap-1 rounded-lg bg-blue-soft px-2.5 py-1 text-xs font-semibold text-blue-dark"><Globe2 className="h-3.5 w-3.5" />{country}</span>)}</div><div className="mt-auto flex flex-wrap items-end justify-between gap-3 border-t border-slate-200 pt-4 mt-5 text-sm text-muted">{date ? <span className="inline-flex items-center gap-1.5"><CalendarDays className="h-4 w-4" />Deadline {date.toLocaleDateString(undefined, { dateStyle: "medium" })}</span> : <span>Check current award availability</span>}<Link href={`/scholarships/${encodeURIComponent(scholarship.slug)}`} className="inline-flex min-h-11 items-center gap-1 font-bold text-blue-dark group-hover:text-violet">Details <ArrowUpRight className="h-4 w-4" /></Link></div></div>
+  const deadline = validDate(scholarship.deadline);
+  const closed = pastDeadline(deadline);
+  const href = `/scholarships/${encodeURIComponent(scholarship.slug)}`;
+  return <article className={styles.card}>
+    <div className={styles.cardBody}>
+      <span className={styles.cardLabel}><GraduationCap aria-hidden="true" />{scholarshipAward(scholarship)}</span>
+      <h3><Link href={href}>{scholarship.name}</Link></h3>
+      {scholarship.providerName && <p className="mt-1 text-sm font-semibold">{scholarship.providerName}</p>}
+      {scholarship.description && <p className={`${styles.excerpt} line-clamp-3`}>{scholarship.description}</p>}
+      {scholarship.eligibleCountries.length > 0 && <ul className={`${styles.tags} mb-3`} aria-label="Eligible destinations">{scholarship.eligibleCountries.slice(0, 3).map((country) => <li key={country} className={styles.cardLabel}>{country}</li>)}{scholarship.eligibleCountries.length > 3 && <li className="text-xs">+{scholarship.eligibleCountries.length - 3} more</li>}</ul>}
+      <div className={styles.cardTail}>
+        {deadline ? <span className={`inline-flex items-center gap-1.5 ${closed ? `${styles.cardLabel} ${styles.closed}` : ""}`}><CalendarDays aria-hidden="true" />{closed ? "Deadline passed" : <time dateTime={deadline.toISOString()}>Due {formatEditorialDate(deadline)}</time>}</span> : <span>Deadline not listed</span>}
+        <Link href={href} aria-label={`View scholarship: ${scholarship.name}`} className={layout.textLink}>Award details <ArrowUpRight aria-hidden="true" /></Link>
+      </div>
+    </div>
   </article>;
 }

@@ -1,35 +1,64 @@
-import { ActiveFilters } from "@/components/active-filters";
-import { singleParam } from "@/lib/search-params";
+import Form from "next/form";
 import Link from "next/link";
-import { Fragment } from "react";
-import { ArrowLeft, ArrowRight, BookOpenText, Search, SlidersHorizontal } from "lucide-react";
-import { BlogArticleCard } from "@/components/blog-article-card";
+import { ArrowUpRight, BookOpenText } from "lucide-react";
 import { AdPlacementUnit } from "@/components/ad-placement-unit";
+import { BlogArticleCard } from "@/components/blog-article-card";
+import { EditorialFilters, EditorialPagination, EditorialSearch } from "@/components/editorial-listing";
+import { RevealMotion } from "@/components/reveal-motion";
+import { guideTopic, guideTopics, listingHref } from "@/lib/editorial";
 import { getBlogListing, getPublicAdPlacements } from "@/lib/portal";
+import { singleParam } from "@/lib/search-params";
 import { pageMetadata } from "@/lib/seo";
+import layout from "../discovery.module.css";
+import styles from "../editorial.module.css";
 
-export const metadata = pageMetadata({ title: "Study abroad guides, scholarships and student advice", description: "Practical study abroad guidance, scholarship explainers, program advice, and useful short-course resources from CheckMyUni.", path: "/blog", keywords: "study abroad blog, scholarships, university application advice" });
-type SearchParams = Promise<{ q?: string | string[]; category?: string | string[]; tag?: string | string[]; page?: string | string[] }>;
-const categories = [{ value: "", label: "All articles" }, { value: "STUDY_GUIDE", label: "Study guides" }, { value: "SCHOLARSHIP", label: "Scholarships" }, { value: "PROGRAM", label: "Programs" }, { value: "SHORT_COURSE", label: "Short courses" }, { value: "NEWS", label: "Updates" }];
-function pageHref(page: number, q: string, category: string, tag: string) { const p = new URLSearchParams(); if (q) p.set("q", q); if (category) p.set("category", category); if (tag) p.set("tag", tag); if (page > 1) p.set("page", String(page)); return `/blog${p.size ? `?${p}` : ""}`; }
+export const metadata = pageMetadata({ title: "Study abroad guides", description: "Explore CheckMyUni guides on applications, scholarships, study programs, and short courses.", path: "/blog" });
+const path = "/blog";
+const anchor = "guide-results";
 
-export default async function BlogPage({ searchParams }: { searchParams: SearchParams }) {
+export default async function BlogPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const raw = await searchParams;
-  const q = singleParam(raw.q, 100); const category = categories.find((item) => item.value === raw.category)?.value ?? ""; const tag = singleParam(raw.tag, 40);
-  const [listing, adConfig] = await Promise.all([getBlogListing({ q, category, tag, page: singleParam(raw.page) || "1" }), getPublicAdPlacements()]);
-  const listAd = adConfig.placements.find((item) => item.key === "blog.list.inline");
-  const posts = listing.posts.filter((post) => post.slug !== listing.featured?.slug);
-  const featured = listing.featured && !q && !category && !tag && listing.pagination.page === 1 ? listing.featured : null;
-  return <>
-    <section className="overflow-hidden bg-ivory py-14 sm:py-20"><div className="site-container"><p className="eyebrow inline-flex items-center gap-2"><BookOpenText className="h-4 w-4" /> CheckMyUni journal</p><h1 className="mt-4 max-w-4xl font-display text-4xl font-extrabold leading-tight text-navy sm:text-5xl lg:text-6xl">Study abroad guides</h1><p className="mt-5 max-w-2xl text-lg leading-8 text-slate-600">Practical guidance, scholarship explainers, and application advice to help you make informed choices.</p></div></section>
-    <section className="section-space"><div className="site-container">{(listAd?.format === "POPUNDER" || listAd?.format === "SOCIAL_BAR") && <AdPlacementUnit placement={listAd} />}
-      <details className="mobile-filter-panel group surface-card p-3 sm:p-5"><summary className="mobile-filter-toggle flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-xl bg-blue-soft px-4 text-sm font-bold text-navy [&::-webkit-details-marker]:hidden"><span className="inline-flex items-center gap-2"><SlidersHorizontal aria-hidden="true" className="h-4 w-4 text-blue" />Search and filters{(q || category || tag) && <span className="rounded-full bg-white px-2 py-0.5 text-xs text-blue">{Number(Boolean(q)) + Number(Boolean(category)) + Number(Boolean(tag))} active</span>}</span></summary><form action="/blog" method="get" role="search" aria-label="Search the CheckMyUni blog" className="mobile-filter-content mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-[1.5fr_1fr_auto] xl:items-end"><input type="hidden" name="tag" value={tag} /><div><label htmlFor="blog-q" className="field-label">Search articles</label><div className="relative"><Search aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input id="blog-q" className="field-control field-with-icon" name="q" type="search" defaultValue={q} placeholder="Scholarship, destination, application…" /></div></div><div><label htmlFor="blog-category" className="field-label">Topic</label><select id="blog-category" name="category" defaultValue={category} className="field-control">{categories.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></div><div className="flex gap-2"><button className="btn-primary min-h-11 flex-1"><SlidersHorizontal aria-hidden="true" className="h-4 w-4" /> Find articles</button>{(q || category || tag) && <Link href="/blog" className="btn-secondary min-h-11">Reset</Link>}</div></form></details>
-      <ActiveFilters path="/blog" values={{ q, category, tag }} labels={{ category: (value) => categories.find((item) => item.value === value)?.label ?? value }} />
-      {featured && <section aria-label="Featured article" className="mt-9"><div className="mb-4 flex items-end justify-between gap-3"><div><p className="eyebrow">Editor’s pick</p><h2 className="mt-1 font-display text-2xl font-bold text-navy">Start here</h2></div><span className="rounded-full bg-violet-soft px-3 py-1 text-xs font-bold text-violet">Featured</span></div><BlogArticleCard post={featured} featured /></section>}
-      <div className="mt-10 flex flex-wrap items-end justify-between gap-3"><div><h2 className="font-display text-2xl font-bold text-navy">{q || category || tag ? "Matching articles" : "Latest from the journal"}</h2><p className="mt-1 text-sm text-slate-600" aria-live="polite">{listing.available ? `${listing.pagination.total} ${listing.pagination.total === 1 ? "article" : "articles"}` : "The article feed is temporarily unavailable"}</p></div>{listing.pagination.pageCount > 1 && <p className="text-sm text-slate-500">Page {listing.pagination.page} of {listing.pagination.pageCount}</p>}</div>
-      {!listing.available ? <div role="status" className="surface-card mt-5 p-8 text-center"><h3 className="font-display text-lg font-bold text-navy">The journal is temporarily unavailable</h3><p className="mt-2 text-sm text-slate-600">Please check back soon.</p></div>
-        : posts.length ? <><div className="catalog-results mt-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{posts.map((post, index) => <Fragment key={post.slug}><BlogArticleCard post={post} />{index === 2 && listAd && listAd.format !== "POPUNDER" && listAd.format !== "SOCIAL_BAR" && <div className="sm:col-span-2 xl:col-span-3"><AdPlacementUnit placement={listAd} label="Sponsored" /></div>}</Fragment>)}</div><nav aria-label="Blog result pages" className="mt-8 flex items-center justify-between border-t border-slate-200 pt-5"><span className="text-sm text-slate-500">Page {listing.pagination.page} of {listing.pagination.pageCount}</span><div className="flex gap-2">{listing.pagination.page > 1 && <Link className="btn-secondary" href={pageHref(listing.pagination.page - 1, q, category, tag)}><ArrowLeft className="h-4 w-4" />Previous</Link>}{listing.pagination.page < listing.pagination.pageCount && <Link className="btn-secondary" href={pageHref(listing.pagination.page + 1, q, category, tag)}>Next<ArrowRight className="h-4 w-4" /></Link>}</div></nav></>
-        : q || category || tag ? <div className="surface-card mt-5 p-8"><h3 className="text-xl font-bold">No guides match these filters</h3><Link className="btn-secondary mt-4" href="/blog">Clear filters</Link></div> : <div className="surface-card mt-5 p-10 text-center"><h3 className="font-display text-xl font-bold text-navy">No articles yet</h3><p className="mt-2 text-slate-600">We’re preparing clear, useful guidance for students. Browse the live program and scholarship catalogs meanwhile.</p><div className="mt-5 flex flex-wrap justify-center gap-3"><Link className="btn-primary" href="/applications">Browse study programs</Link><Link className="btn-secondary" href="/scholarships">Explore scholarships</Link></div></div>}
-    </div></section>
-  </>;
+  const filters = { q: singleParam(raw.q, 100), category: guideTopics.find(({ value }) => value === raw.category)?.value ?? "", tag: singleParam(raw.tag, 40) };
+  const filtered = Object.values(filters).some(Boolean);
+  const [listing, ads] = await Promise.all([getBlogListing({ ...filters, page: singleParam(raw.page) || "1" }), getPublicAdPlacements()]);
+  const placement = ads.placements.find(({ key }) => key === "blog.list.inline");
+  const { page, pageCount, total } = listing.pagination;
+  const featured = !filtered && page === 1 ? listing.featured : null;
+  const posts = listing.posts.filter((post) => post.slug !== featured?.slug);
+  const revision = JSON.stringify([filters, page]);
+
+  return <div className={`${layout.page} ${styles.motion}`}>
+    <RevealMotion key={revision} type="editorial" />
+    <section className={layout.hero}>
+      <div className={`site-container ${layout.heroGrid} ${styles.entrance}`}>
+        <div className={styles.heroCopy}><p className={layout.kicker}>CheckMyUni journal</p><h1 className={layout.title}>Study abroad <em>guides.</em></h1><p className={layout.lead}>Find practical advice on choosing a program, funding your studies, and preparing your application.</p></div>
+        <aside className={styles.heroAside}><BookOpenText aria-hidden="true" /><h2>Find your next step</h2><p>Explore advice for students preparing to apply abroad.</p><a href="#guide-topics" className={`${layout.textLink} mt-2`}>Browse by topic <ArrowUpRight aria-hidden="true" /></a></aside>
+      </div>
+    </section>
+    <section className={layout.section} aria-labelledby="guide-results-title">
+      <div className="site-container">
+        <Form key={revision} action={`${path}#${anchor}`} role="search" aria-label="Search guides" className={`${layout.panel} ${styles.searchPanel}`}>
+          {filters.category && <input name="category" type="hidden" value={filters.category} />}
+          {filters.tag && <input name="tag" type="hidden" value={filters.tag} />}
+          <EditorialSearch id="guide-keyword" label="Search guides" value={filters.q} placeholder="Try scholarships, applications, or a destination" />
+        </Form>
+        <nav id="guide-topics" className={styles.topics} aria-label="Guide topics">
+          {guideTopics.map(({ value, label }) => <Link key={value} href={listingHref(path, { ...filters, category: value }, 1, anchor)} aria-current={value === filters.category ? "true" : undefined} className={layout.chip}>{label}</Link>)}
+        </nav>
+        <EditorialFilters path={path} anchor={anchor} filters={filters} labels={{ category: guideTopic }} />
+        <div id={anchor} className={styles.results}>
+          {featured && <section className={styles.feature} aria-labelledby="featured-guide" data-editorial-reveal><div className={layout.sectionHead}><h2 id="featured-guide" className={layout.heading}>Featured guide</h2></div><BlogArticleCard post={featured} featured /></section>}
+          <div className={layout.sectionHead} data-editorial-reveal><div><h2 id="guide-results-title" className={layout.heading}>{filtered ? "Matching guides" : "Latest guides"}</h2><p aria-live="polite">{listing.available ? `${total.toLocaleString("en")} ${total === 1 ? "guide" : "guides"} found` : "The journal is temporarily unavailable"}</p></div></div>
+          {posts.length > 0 ? <div className={styles.cards}>{posts.map((post) => <div key={post.slug} data-editorial-reveal><BlogArticleCard post={post} /></div>)}</div>
+            : !featured && <div className={`${layout.panel} ${styles.empty}`} role="status" data-editorial-reveal>
+              <h2>{!listing.available ? "We couldn’t load the guides" : filtered ? "No guides match these filters" : "No guides have been published yet"}</h2>
+              <p>{filtered && listing.available ? "Try a different search or choose another topic." : "Explore study programs and funding while you wait."}</p>
+              <div className={layout.actions}>{filtered && listing.available ? <Link href={listingHref(path, {}, 1, anchor)} className={`${layout.button} ${layout.primary}`}>Reset search</Link> : <><Link href="/applications" className={`${layout.button} ${layout.primary}`}>Browse programs</Link><Link href="/scholarships" className={layout.button}>Explore scholarships</Link></>}</div>
+            </div>}
+          <AdPlacementUnit placement={placement} />
+          <EditorialPagination path={path} anchor={anchor} filters={filters} page={page} pageCount={pageCount} label="Guide result pages" />
+        </div>
+      </div>
+    </section>
+  </div>;
 }

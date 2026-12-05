@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowDown, ArrowRight, ArrowUpRight, BookOpen, Compass, FileCheck, GraduationCap, MapPin, MessageCircle, Plus, Search, Wallet } from "lucide-react";
-import { HomeMotion } from "@/components/home-motion";
+import { RevealMotion } from "@/components/reveal-motion";
 import { formatDuration, formatMoney, getDestinations, getPrograms, programHref, programLevelLabel } from "@/lib/portal";
 import { pageMetadata } from "@/lib/seo";
 import styles from "./home.module.css";
@@ -35,7 +35,7 @@ export default async function HomePage() {
 
   return (
     <div className={styles.home}>
-      <HomeMotion />
+      <RevealMotion />
       <section className={styles.hero} aria-labelledby="home-heading">
         <div className="site-container">
           <div className={styles.heroGrid}>
