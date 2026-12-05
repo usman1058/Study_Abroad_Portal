@@ -1,7 +1,8 @@
 @import "tailwindcss";
 @import "../styles/brand.css";
 
-@custom-variant dark (&:where(.dark, .dark *));
+/* Public account screens use the logo’s light palette, independent of the workspace preference. */
+@custom-variant dark (&:where(.dark:not(:has([data-portal-entry])), .dark:not(:has([data-portal-entry])) *));
 
 @theme {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -46,7 +47,7 @@
   color-scheme: light;
 }
 
-.dark {
+.dark:not(:where(:has([data-portal-entry]))) {
   color-scheme: dark;
   --color-canvas: #101827;
   --color-canvas-subtle: #182337;
@@ -69,6 +70,19 @@ body {
   @apply bg-canvas text-ink antialiased dark:bg-navy-950 dark:text-slate-100;
 }
 
+body:has([data-portal-entry]) {
+  --color-canvas: #fff;
+  --color-canvas-subtle: #edf3e7;
+  --color-ink: #152b25;
+  --color-ink-muted: #4e645a;
+  --color-brand-50: #edf3e7;
+  --color-brand-200: #c1d4c1;
+  --color-brand-500: #276c53;
+  --color-brand-600: #164e3e;
+  --color-brand-700: #164e3e;
+  --color-brand-800: #103a30;
+}
+
 h1,
 h2,
 h3,
@@ -81,22 +95,22 @@ h1 { line-height: 1.12; }
 h2, h3 { line-height: 1.2; }
 
 /* Keep surfaces and text legible even on older screens without explicit dark utilities. */
-.dark .bg-white:not([class*="dark:bg-"]) { background-color: #182337; }
-.dark :is(.bg-slate-50, .bg-gray-50):not([class*="dark:bg-"]) { background-color: #182337; }
-.dark :is(.bg-brand-50, .bg-brand-100):not([class*="dark:bg-"]) { background-color: #263c70; }
-.dark :is(.bg-red-50, .bg-red-100):not([class*="dark:bg-"]) { background-color: #482632; }
-.dark :is(.bg-emerald-50, .bg-green-50):not([class*="dark:bg-"]) { background-color: #16392f; }
-.dark :is(.bg-amber-50, .bg-amber-100):not([class*="dark:bg-"]) { background-color: #42311b; }
-.dark :is(.bg-sky-50, .bg-blue-50):not([class*="dark:bg-"]) { background-color: #1b2f4b; }
-.dark :is(.bg-indigo-50, .bg-violet-50):not([class*="dark:bg-"]) { background-color: #263c70; }
-.dark :is(.border-slate-200, .border-slate-300, .border-gray-200):not([class*="dark:border-"]) { border-color: #394862; }
+.dark:not(:where(:has([data-portal-entry]))) .bg-white:not([class*="dark:bg-"]) { background-color: #182337; }
+.dark:not(:where(:has([data-portal-entry]))) :is(.bg-slate-50, .bg-gray-50):not([class*="dark:bg-"]) { background-color: #182337; }
+.dark:not(:where(:has([data-portal-entry]))) :is(.bg-brand-50, .bg-brand-100):not([class*="dark:bg-"]) { background-color: #263c70; }
+.dark:not(:where(:has([data-portal-entry]))) :is(.bg-red-50, .bg-red-100):not([class*="dark:bg-"]) { background-color: #482632; }
+.dark:not(:where(:has([data-portal-entry]))) :is(.bg-emerald-50, .bg-green-50):not([class*="dark:bg-"]) { background-color: #16392f; }
+.dark:not(:where(:has([data-portal-entry]))) :is(.bg-amber-50, .bg-amber-100):not([class*="dark:bg-"]) { background-color: #42311b; }
+.dark:not(:where(:has([data-portal-entry]))) :is(.bg-sky-50, .bg-blue-50):not([class*="dark:bg-"]) { background-color: #1b2f4b; }
+.dark:not(:where(:has([data-portal-entry]))) :is(.bg-indigo-50, .bg-violet-50):not([class*="dark:bg-"]) { background-color: #263c70; }
+.dark:not(:where(:has([data-portal-entry]))) :is(.border-slate-200, .border-slate-300, .border-gray-200):not([class*="dark:border-"]) { border-color: #394862; }
 
-.dark :is(.text-navy-950, .text-navy-900, .text-navy-700, .text-slate-800, .text-slate-700):not([class*="dark:text-"]) { color: #f1f5fc; }
-.dark :is(.text-slate-600, .text-slate-500):not([class*="dark:text-"]) { color: #b9c8dd; }
-.dark :is(.text-brand-600, .text-brand-700, .text-brand-800, .text-indigo-700, .text-sky-700, .text-violet-700):not([class*="dark:text-"]) { color: #a9beff; }
-.dark :is(.text-red-900, .text-red-800, .text-red-700, .text-red-600):not([class*="dark:text-"]) { color: #ffb2be; }
-.dark :is(.text-emerald-800, .text-emerald-700, .text-emerald-600, .text-green-800):not([class*="dark:text-"]) { color: #a8e5ca; }
-.dark :is(.text-amber-900, .text-amber-800, .text-amber-700):not([class*="dark:text-"]) { color: #f7d692; }
+.dark:not(:where(:has([data-portal-entry]))) :is(.text-navy-950, .text-navy-900, .text-navy-700, .text-slate-800, .text-slate-700):not([class*="dark:text-"]) { color: #f1f5fc; }
+.dark:not(:where(:has([data-portal-entry]))) :is(.text-slate-600, .text-slate-500):not([class*="dark:text-"]) { color: #b9c8dd; }
+.dark:not(:where(:has([data-portal-entry]))) :is(.text-brand-600, .text-brand-700, .text-brand-800, .text-indigo-700, .text-sky-700, .text-violet-700):not([class*="dark:text-"]) { color: #a9beff; }
+.dark:not(:where(:has([data-portal-entry]))) :is(.text-red-900, .text-red-800, .text-red-700, .text-red-600):not([class*="dark:text-"]) { color: #ffb2be; }
+.dark:not(:where(:has([data-portal-entry]))) :is(.text-emerald-800, .text-emerald-700, .text-emerald-600, .text-green-800):not([class*="dark:text-"]) { color: #a8e5ca; }
+.dark:not(:where(:has([data-portal-entry]))) :is(.text-amber-900, .text-amber-800, .text-amber-700):not([class*="dark:text-"]) { color: #f7d692; }
 
 /* Tabular lining figures for metrics, currency, and identifiers */
 .tnum {
@@ -110,26 +124,26 @@ h2, h3 { line-height: 1.2; }
 .portal-main h1 { font-size: clamp(1.75rem, 3vw, 2rem); font-weight: 700; line-height: 1.18; }
 .portal-main p { overflow-wrap: anywhere; }
 .portal-surface { border: 1px solid var(--color-line); border-radius: .875rem; background: white; }
-.dark .portal-surface { background: var(--color-navy-900); border-color: var(--color-navy-700); }
+.dark:not(:where(:has([data-portal-entry]))) .portal-surface { background: var(--color-navy-900); border-color: var(--color-navy-700); }
 .portal-primary, .portal-secondary { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.75rem; border-radius: .5rem; padding: .625rem .875rem; font-size: .875rem; font-weight: 650; transition: background-color 140ms, border-color 140ms; }
 .portal-primary { color: white; background: var(--cmu-action); }
 .portal-primary:hover { background: var(--cmu-action-hover); }
 .portal-secondary { color: var(--cmu-ink); border: 1px solid var(--cmu-line); }
 .portal-secondary:hover { background: var(--cmu-selected); border-color: var(--cmu-action); }
-.dark .portal-primary { color: #17243a; background: #a9beff; }
-.dark .portal-primary:hover { background: #d9e3ff; }
-.dark .portal-secondary { color: #f1f5fc; border-color: #394862; }
-.dark .portal-secondary:hover { background: #263c70; border-color: #a9beff; }
+.dark:not(:where(:has([data-portal-entry]))) .portal-primary { color: #17243a; background: #a9beff; }
+.dark:not(:where(:has([data-portal-entry]))) .portal-primary:hover { background: #d9e3ff; }
+.dark:not(:where(:has([data-portal-entry]))) .portal-secondary { color: #f1f5fc; border-color: #394862; }
+.dark:not(:where(:has([data-portal-entry]))) .portal-secondary:hover { background: #263c70; border-color: #a9beff; }
 .portal-meter { display: block; width: 100%; height: .625rem; }
 .portal-meter::-webkit-meter-bar { border: 0; background: var(--cmu-selected); }
 .portal-meter::-webkit-meter-optimum-value { background: var(--cmu-action); }
 .portal-meter::-moz-meter-bar { background: var(--cmu-action); }
-.dark .portal-meter::-webkit-meter-bar { background: #263c70; }
-.dark .portal-meter::-webkit-meter-optimum-value { background: #a9beff; }
-.dark .portal-meter::-moz-meter-bar { background: #a9beff; }
+.dark:not(:where(:has([data-portal-entry]))) .portal-meter::-webkit-meter-bar { background: #263c70; }
+.dark:not(:where(:has([data-portal-entry]))) .portal-meter::-webkit-meter-optimum-value { background: #a9beff; }
+.dark:not(:where(:has([data-portal-entry]))) .portal-meter::-moz-meter-bar { background: #a9beff; }
 .portal-main :where(a, button, input, select, textarea, summary) { scroll-margin-block: 5rem; }
 :where(a, button, input, select, textarea, summary):focus-visible { outline: 3px solid var(--cmu-action); outline-offset: 3px; }
-.dark :where(a, button, input, select, textarea, summary):focus-visible { outline-color: #a9beff; }
+.dark:not(:where(:has([data-portal-entry]))) :where(a, button, input, select, textarea, summary):focus-visible { outline-color: #a9beff; }
 
 .portal-skip-link { position: fixed; top: .75rem; left: .75rem; z-index: 100; transform: translateY(-160%); padding: .625rem 1rem; border-radius: .5rem; background: var(--cmu-ink); color: white; }
 .portal-skip-link:focus { transform: translateY(0); }

@@ -16,7 +16,7 @@ export function AuthShell({
   wide?: boolean;
 }) {
   return (
-    <main className="relative flex min-h-svh items-center justify-center overflow-hidden bg-canvas p-4 dark:bg-navy-950 sm:p-6">
+    <main data-portal-entry className="relative flex min-h-svh items-center justify-center overflow-hidden bg-white p-4 sm:p-6">
       <div className={`relative w-full ${wide ? "max-w-xl" : "max-w-md"}`}>
         <Link href="/" className="mb-6 inline-flex items-center gap-2 rounded-sm text-sm font-medium text-ink-muted transition hover:text-navy-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 dark:text-navy-300 dark:hover:text-white dark:focus-visible:ring-offset-navy-950">
           ← Back to sign-in options

@@ -1,26 +1,32 @@
 import { test, expect } from "@playwright/test";
 
 test.describe("Public pages (no auth)", () => {
-  test("landing page shows both role cards", async ({ page }) => {
+  test("landing page switches between student and partner actions with the keyboard", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1, name: "Choose your workspace." })).toBeVisible();
 
-    const studentCard = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Student", exact: true }) }).getByRole("link", { name: "Sign in" });
-    const partnerCard = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Institution / Partner" }) }).getByRole("link", { name: "Sign in" });
-    await expect(studentCard).toBeVisible();
-    await expect(partnerCard).toBeVisible();
+    const student = page.getByRole("radio", { name: "Student", exact: true });
+    const partner = page.getByRole("radio", { name: "Institution / Partner" });
+    await expect(student).toBeChecked();
+    await expect(page.getByRole("link", { name: "Create student account" })).toHaveAttribute("href", "/student/signup");
+    await student.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(partner).toBeChecked();
+    await expect(page.getByRole("link", { name: "Create student account" })).toBeHidden();
+    await expect(page.getByRole("link", { name: "Start partner application" })).toHaveAttribute("href", "/partner/signup");
   });
 
-  test("student card navigates to student login", async ({ page }) => {
+  test("student workspace navigates to student login", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Student", exact: true }) }).getByRole("link", { name: "Sign in" }).click();
+    await page.getByRole("link", { name: "Sign in", exact: true }).click();
     await expect(page).toHaveURL(/\/student\/login$/);
     await expect(page.getByRole("heading", { level: 1, name: "Student Login" })).toBeVisible();
   });
 
-  test("partner card navigates to partner login", async ({ page }) => {
+  test("partner workspace navigates to partner login", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Institution / Partner" }) }).getByRole("link", { name: "Sign in" }).click();
+    await page.getByText("Institution / Partner", { exact: true }).click();
+    await page.getByRole("link", { name: "Sign in", exact: true }).click();
     await expect(page).toHaveURL(/\/partner\/login$/);
     await expect(page.getByRole("heading", { level: 1, name: "Partner Login" })).toBeVisible();
   });
@@ -44,12 +50,14 @@ test.describe("Public pages (no auth)", () => {
 
   test("keyboard users can navigate the landing page and login controls with visible focus", async ({ page }) => {
     await page.goto("/");
-    const studentCard = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Student", exact: true }) }).getByRole("link", { name: "Sign in" });
+    const studentSignIn = page.getByRole("link", { name: "Sign in", exact: true });
     await page.keyboard.press("Tab");
     await expect(page.getByRole("link", { name: "Back to CheckMyUni home" })).toBeFocused();
     await page.keyboard.press("Tab");
-    await expect(studentCard).toBeFocused();
-    expect(await studentCard.evaluate((element) => {
+    await expect(page.getByRole("radio", { name: "Student", exact: true })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(studentSignIn).toBeFocused();
+    expect(await studentSignIn.evaluate((element) => {
       const style = window.getComputedStyle(element);
       return style.outlineStyle !== "none" || style.boxShadow !== "none";
     })).toBe(true);
@@ -94,6 +102,19 @@ test.describe("Public pages (no auth)", () => {
       await expect(page).toHaveURL(/\/$/);
     });
   }
+
+  test("public account pages stay white with dark mode selected", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.addInitScript(() => localStorage.setItem("theme", "dark"));
+    for (const path of ["/", "/student/login", "/student/signup", "/partner/login", "/partner/signup", "/forgot-password"]) {
+      await page.goto(path);
+      const surface = page.locator("main[data-portal-entry]");
+      await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+      await expect(surface).toHaveCSS("background-color", "rgb(255, 255, 255)");
+      await expect(surface).toHaveCSS("color-scheme", "light");
+      expect(await page.evaluate(() => localStorage.getItem("theme"))).toBe("dark");
+    }
+  });
 
   for (const path of [
     "/student/login",

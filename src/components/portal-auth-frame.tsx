@@ -43,7 +43,7 @@ export function PortalAuthFrame({ audience, mode, title, subtitle, children, foo
   const partnerSignup = partner && mode === "signup";
 
   return (
-    <main className={styles.page}>
+    <main className={styles.page} data-portal-entry>
       <div className={styles.container}>
         <PortalBrand backHref="/" backLabel="All sign-in options" />
         <div className={styles.authGrid} data-wide={partnerSignup} data-mode={mode}>
@@ -57,18 +57,22 @@ export function PortalAuthFrame({ audience, mode, title, subtitle, children, foo
             <div className={styles.formFooter}>{footer}</div>
           </section>
 
-          <aside className={styles.side}>
+          {mode === "login" ? (
+            <aside className={styles.loginHelp} aria-label="Sign-in help">
+              {partner ? <p><ShieldCheck aria-hidden="true" /> Portal access follows approval.</p> :
+                <Link href="https://checkmyuni.com/applications" className={styles.sideLink}><Compass aria-hidden="true" /> Browse the program catalog</Link>}
+              <Link href="https://checkmyuni.com/contact" className={styles.sideLink}>Get help</Link>
+            </aside>
+          ) : <aside className={styles.side}>
             <span className={styles.sideIcon}><Icon aria-hidden="true" /></span>
             <h2>{heading}</h2>
             <p>{description}</p>
             {partnerSignup ? (
               <div className={styles.sideNote}><FileCheck2 aria-hidden="true" /><p>Have your business registration and any supporting documents ready. We review your application before enabling access.</p></div>
-            ) : partner ? (
-              <div className={styles.sideNote}><ShieldCheck aria-hidden="true" /><p>Portal access follows approval. We’ll email you after your documents have been reviewed.</p></div>
             ) : (
               <Link href="https://checkmyuni.com/applications" className={styles.sideLink}><Compass aria-hidden="true" /> Browse the program catalog</Link>
             )}
-          </aside>
+          </aside>}
         </div>
       </div>
     </main>
