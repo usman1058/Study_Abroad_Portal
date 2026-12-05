@@ -19,6 +19,17 @@ const accountDetails = {
   },
 };
 
+export function PortalBrand({ backHref, backLabel }: { backHref: string; backLabel: string }) {
+  return <header className={styles.top}>
+    <Link href={backHref} className={styles.back} aria-label={backLabel}>
+      <ArrowLeft aria-hidden="true" />
+      <span className={styles.backLabel}>{backLabel}</span>
+      <span className={styles.backCompact} aria-hidden="true">Back</span>
+    </Link>
+    <Image src="/checkmyuni-full-logo.png" width={100} height={74} alt="CheckMyUni" unoptimized className={styles.logo} />
+  </header>;
+}
+
 export function PortalAuthFrame({ audience, mode, title, subtitle, children, footer }: {
   audience: keyof typeof accountDetails;
   mode: "login" | "signup";
@@ -34,11 +45,8 @@ export function PortalAuthFrame({ audience, mode, title, subtitle, children, foo
   return (
     <main className={styles.page}>
       <div className={styles.container}>
-        <div className={styles.top}>
-          <Link href="/" className={styles.back}><ArrowLeft aria-hidden="true" /> All sign-in options</Link>
-          <Image src="/checkmyuni-full-logo.png" width={84} height={63} alt="CheckMyUni" unoptimized className={styles.logo} />
-        </div>
-        <div className={styles.authGrid} data-wide={partnerSignup}>
+        <PortalBrand backHref="/" backLabel="All sign-in options" />
+        <div className={styles.authGrid} data-wide={partnerSignup} data-mode={mode}>
           <section className={styles.formCard} aria-labelledby="auth-title">
             <div className={styles.formIntro}>
               <p className={styles.kicker}>{label}</p>

@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { PasswordInput } from "@/components/password-input";
 import { Spinner } from "@/components/ui/spinner";
 import { Dialog } from "@/components/ui/dialog";
+import styles from "./portal-entry.module.css";
 
 /** Only same-origin, non-API paths may be used as a post-login destination. */
 function safeNextPath(value: string | null | undefined): string | null {
@@ -133,9 +134,9 @@ export function LoginForm({
         />
       </div>
       <div>
-        <div className="flex items-baseline justify-between gap-2">
+        <div className={styles.passwordLabel}>
           <Label htmlFor="password">Password</Label>
-          <Link href={forgotHref} className="text-xs font-medium text-brand-600 hover:underline">
+          <Link href={forgotHref} className={styles.recovery}>
             Forgot password?
           </Link>
         </div>

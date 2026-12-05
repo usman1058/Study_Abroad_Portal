@@ -19,7 +19,7 @@ export default async function PartnerLoginPage({ searchParams }: { searchParams:
       footer={
         <>
           No account yet?{" "}
-          <Link href="/partner/signup" className="font-medium text-brand-600 hover:underline">
+          <Link href="/partner/signup">
             Request a partner account
           </Link>
         </>

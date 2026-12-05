@@ -1,11 +1,11 @@
 .page {
-  --entry-bg: #f8f6ee;
-  --entry-card: #fffef9;
+  --entry-bg: #f5f7f5;
+  --entry-card: #fff;
   --entry-ink: #152b25;
   --entry-muted: #4e645a;
   --entry-green: #164e3e;
   --entry-deep: #103a30;
-  --entry-line: #cbd9c8;
+  --entry-line: #d4ded8;
   --entry-control: #839f8f;
   --entry-tint: #edf3e7;
   --entry-focus: #276c53;
@@ -16,12 +16,12 @@
   min-height: 100svh;
   padding: max(1rem, env(safe-area-inset-top)) 1rem 5rem;
   color: var(--entry-ink);
-  background: radial-gradient(ellipse at 89% 4%, #e2ecda, transparent 55%), var(--entry-bg);
+  background: var(--entry-bg);
   font-family: var(--font-inter), Arial, sans-serif;
 }
 :global(.dark) .page {
-  --entry-bg: #121f1b;
-  --entry-card: #192e27;
+  --entry-bg: #202724;
+  --entry-card: #28322d;
   --entry-ink: #f1f6ee;
   --entry-muted: #c4d7ca;
   --entry-green: #b2dfa8;
@@ -32,11 +32,15 @@
   --entry-action: #bbdfa6;
   --entry-action-hover: #d7edbf;
   --entry-action-text: #183528;
-  background: radial-gradient(ellipse at 89% 4%, #254436, transparent 55%), var(--entry-bg);
+  background: var(--entry-bg);
 }
 .container { width: min(100%, 70rem); margin-inline: auto; }
-.top { display: flex; align-items: center; justify-content: space-between; gap: .55rem; margin-bottom: clamp(1rem, 4vw, 2.4rem); }
-.logo { width: clamp(3.4rem, 7vw, 5.25rem); height: auto; flex: 0 0 auto; border-radius: .5rem; }
+.landing { background: var(--entry-card); }
+:global(.dark) .landing { background: var(--entry-bg); }
+.top { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: .45rem; margin-bottom: clamp(.9rem, 2.6vw, 2rem); }
+.top .back { justify-self: start; }
+.backCompact { display: none; }
+.logo { grid-column: 2; justify-self: center; width: clamp(4.15rem, 8vw, 6.25rem); height: auto; border-radius: .5rem; }
 :global(.dark) .logo { padding: .2rem; background: #f8f6ee; }
 .back, .sideLink { display: inline-flex; min-height: 2.75rem; align-items: center; gap: .45rem; color: var(--entry-green); font-size: .85rem; font-weight: 700; }
 .back svg, .sideLink svg, .actions svg, .entryNote svg { width: 1rem; height: 1rem; flex-shrink: 0; }
@@ -46,14 +50,17 @@
 .kicker::before { display: inline-block; margin-inline-end: .5rem; width: .42rem; height: .42rem; border-radius: 50%; background: currentColor; vertical-align: .12em; content: ""; }
 .title { margin-top: .55rem; font: 400 clamp(2.6rem, 6.8vw, 6rem)/.97 var(--entry-editorial); letter-spacing: -.058em; text-wrap: balance; }
 .title em { color: var(--entry-green); }
-.entryIntro { max-width: 51rem; padding-block: .7rem clamp(1.4rem, 4vw, 2.7rem); }
+.entryIntro { max-width: 47rem; margin-inline: auto; padding-block: .25rem clamp(1.2rem, 3.6vw, 2.3rem); text-align: center; }
+.entryIntro .title { font-size: clamp(2.8rem, 6vw, 5.4rem); line-height: 1.02; letter-spacing: -.048em; }
+.entryIntro > p:last-child { max-width: 48ch; margin-inline: auto; }
 .entryIntro > p:last-child, .formIntro > p:last-child { margin-top: .75rem; color: var(--entry-muted); line-height: 1.65; }
 .entryGrid, .authGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(.875rem, 2.4vw, 1.5rem); }
 .entryCard, .formCard { min-width: 0; border: 1px solid var(--entry-line); border-radius: 1.15rem; background: var(--entry-card); box-shadow: 0 .6rem 1.85rem #152b250a; }
 .entryCard { display: flex; flex-direction: column; align-items: start; padding: clamp(1.15rem, 4vw, 2.5rem); }
-.entryCard:nth-child(2) { background: var(--entry-tint); }
+.entryGrid { max-width: 59rem; margin-inline: auto; }
+.entryCard { border-top: 3px solid var(--entry-green); }
 .icon, .sideIcon { display: grid; width: 3rem; height: 3rem; place-items: center; border-radius: .8rem; background: var(--entry-tint); color: var(--entry-green); }
-.entryCard:nth-child(2) .icon { background: var(--entry-card); }
+
 .entryCard h2, .side h2 { margin-top: 1rem; font: 400 clamp(1.9rem, 3.2vw, 3.2rem)/1.05 var(--entry-editorial); letter-spacing: -.045em; }
 .entryCard p, .side p { margin-block: .6rem 1.15rem; color: var(--entry-muted); line-height: 1.65; }
 .actions { margin-top: auto; display: flex; width: 100%; flex-wrap: wrap; gap: .55rem; }
@@ -65,16 +72,23 @@
 .primary:hover, .formCard form > button[type="submit"]:enabled:hover { background: var(--entry-action-hover); }
 .secondary { border-color: var(--entry-control); background: var(--entry-card); color: var(--entry-green); }
 .secondary:hover { background: var(--entry-tint); }
-.entryNote { display: flex; align-items: flex-start; gap: .55rem; margin-top: 1.25rem; color: var(--entry-muted); font-size: .85rem; line-height: 1.6; }
-.entryNote svg { margin-top: .16rem; color: var(--entry-green); }
-.authGrid { align-items: start; grid-template-columns: minmax(0, 1fr) minmax(0, .8fr); max-width: 63rem; margin-inline: auto; }
+.entryNote { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .65rem 1rem; max-width: 59rem; margin: 1rem auto 0; padding: .65rem .85rem; border: 1px solid var(--entry-line); border-radius: .75rem; background: var(--entry-bg); color: var(--entry-muted); font-size: .85rem; line-height: 1.6; }
+.entryNote p { display: flex; align-items: center; gap: .5rem; }
+.entryNote svg { color: var(--entry-green); }
+.entryNote .secondary { min-height: 2.75rem; }
+.authGrid { align-items: start; grid-template-columns: minmax(0, 1fr) minmax(0, .72fr); max-width: 59rem; margin-inline: auto; }
+.authGrid[data-mode="login"] { max-width: 53rem; }
 .authGrid[data-wide="true"] { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); max-width: none; }
 .formCard { padding: clamp(1rem, 3.1vw, 2.35rem); }
 .formIntro { margin-bottom: 1.15rem; }
 .formIntro .title { font-size: clamp(2.25rem, 4.8vw, 4.2rem); text-wrap: wrap; }
-.formFooter { margin-top: 1.4rem; padding-top: .95rem; border-top: 1px solid var(--entry-line); color: var(--entry-muted); font-size: .9rem; line-height: 1.65; }
-.formFooter a, .formCard form a { color: var(--entry-green); text-decoration: underline; text-underline-offset: .18em; }
-.formCard form a[href^="/forgot-password"] { min-height: 2.75rem; display: inline-flex; align-items: center; }
+.formFooter { display: grid; gap: .55rem; margin-top: 1.2rem; padding-top: .85rem; border-top: 1px solid var(--entry-line); color: var(--entry-muted); font-size: .88rem; line-height: 1.5; }
+.formFooter a, .recovery { display: inline-flex; justify-content: center; align-items: center; min-height: 2.75rem; border: 1px solid var(--entry-control); border-radius: .55rem; padding: .45rem .7rem; color: var(--entry-green); background: var(--entry-card); font-weight: 720; text-align: center; }
+.formFooter a:hover, .recovery:hover { background: var(--entry-tint); border-color: var(--entry-green); }
+.passwordLabel { display: flex; align-items: center; justify-content: space-between; gap: .35rem; margin-bottom: .35rem; }
+.passwordLabel label { margin-bottom: 0; }
+.recovery { font-size: .8rem; }
+.formCard form a:not(.recovery) { color: var(--entry-green); text-decoration: underline; text-underline-offset: .18em; }
 .formCard input:not([type="checkbox"]) { min-width: 0; min-height: 2.9rem; border-color: var(--entry-control); background: var(--entry-card); color: var(--entry-ink); font-size: 1rem; }
 .formCard input::placeholder { color: var(--entry-muted); opacity: .84; }
 .formCard input:not([type="checkbox"]):focus { outline: 2px solid var(--entry-focus); outline-offset: 1px; box-shadow: none; }
@@ -91,18 +105,25 @@
 .fileTile input { max-width: 100%; }
 .fileTile input::file-selector-button { background: var(--entry-tint); color: var(--entry-green); }
 .fileNames { margin-top: .5rem; color: var(--entry-green); font-size: .81rem; list-style: disc; padding-inline-start: 1.15rem; overflow-wrap: anywhere; }
-.side { min-width: 0; border-radius: 1.15rem; padding: clamp(1.15rem, 4vw, 2.5rem); background: radial-gradient(ellipse at 100% 0%, #2e6753, transparent 72%), #103a30; color: #f3f8f1; }
-.side p, .side a { color: #e2eee2; }
-.sideIcon { background: #d9ebcd; color: #164e3e; }
-.sideNote { display: flex; align-items: flex-start; gap: .65rem; padding-top: .8rem; border-top: 1px solid #83a495; font-size: .9rem; }
+.side { min-width: 0; border: 1px solid var(--entry-line); border-radius: 1.15rem; padding: clamp(1.15rem, 4vw, 2.15rem); background: var(--entry-card); color: var(--entry-ink); }
+.side a { color: var(--entry-green); }
+.sideIcon { background: var(--entry-tint); color: var(--entry-green); }
+.sideNote { display: flex; align-items: flex-start; gap: .65rem; padding-top: .8rem; border-top: 1px solid var(--entry-line); font-size: .9rem; }
 .sideNote p { margin: 0; }
-.sideNote svg { flex-shrink: 0; margin-top: .16rem; width: 1.15rem; height: 1.15rem; color: #d5ed96; }
+.sideNote svg { flex-shrink: 0; margin-top: .16rem; width: 1.15rem; height: 1.15rem; color: var(--entry-green); }
 @media (min-width: 901px) {
   .authGrid[data-wide="true"] .side { position: sticky; top: 1rem; }
 }
 @media (max-width: 760px) {
   .entryGrid, .authGrid, .authGrid[data-wide="true"] { grid-template-columns: minmax(0, 1fr); }
   .top { margin-bottom: .75rem; }
+}
+@media (max-width: 480px) {
+  .backLabel { display: none; }
+  .backCompact { display: inline; }
+  .entryIntro .title { font-size: clamp(2.55rem, 10vw, 3.1rem); }
+  .actions { gap: .4rem; }
+  .actions :is(.primary, .secondary) { gap: .35rem; padding-inline: .65rem; font-size: .84rem; }
 }
 @media (max-width: 380px) {
   .actions > a { width: 100%; }
@@ -113,8 +134,8 @@
   @keyframes enter { from { opacity: .4; translate: 0 12px; } to { opacity: 1; translate: 0 0; } }
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .entryCard, .primary, .secondary, .formCard form > button[type="submit"], .back svg { transition: translate .2s, background-color .2s, border-color .2s; }
+  .entryCard, .primary, .secondary, .formFooter a, .recovery, .formCard form > button[type="submit"], .back svg { transition: translate .2s, background-color .2s, border-color .2s; }
   .entryCard:hover { translate: 0 -3px; border-color: var(--entry-control); }
-  .primary:hover, .secondary:hover, .formCard form > button[type="submit"]:enabled:hover { translate: 0 -2px; }
+  .primary:hover, .secondary:hover, .formFooter a:hover, .recovery:hover, .formCard form > button[type="submit"]:enabled:hover { translate: 0 -2px; }
   .back:hover svg { translate: -3px 0; }
 }

@@ -26,7 +26,7 @@ export default async function StudentLoginPage({ searchParams }: { searchParams:
       footer={
         <>
           New here?{" "}
-          <Link href={signupHref} className="font-medium text-brand-600 hover:underline">
+          <Link href={signupHref}>
             Create a free account
           </Link>
         </>

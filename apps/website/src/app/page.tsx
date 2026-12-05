@@ -41,17 +41,12 @@ export default async function HomePage() {
           <div className={styles.heroGrid}>
             <div className={styles.heroCopy}>
               <p className={styles.eyebrow}><span aria-hidden="true" /> Study abroad with CheckMyUni</p>
-              <h1 id="home-heading" className={styles.heroTitle}>Find your place <em>in the world.</em></h1>
-              <p className={styles.heroLead}>Explore study programs abroad, compare what they cost and see what it takes to apply.</p>
+              <h1 id="home-heading" className={styles.heroTitle}><span>Find your place.</span>{" "}<em>Study abroad.</em></h1>
+              <p className={styles.heroLead}>Compare programs, tuition, and entry requirements before you apply.</p>
               <div className={styles.heroActions}>
                 <a href="#program-search" className={styles.primary}>Find a program <ArrowDown aria-hidden="true" /></a>
                 <Link href="/contact" className={styles.textLink}>Talk to an advisor <ArrowUpRight aria-hidden="true" /></Link>
               </div>
-              {catalog.available && catalog.pagination.total > 0 && (
-                <p className={styles.catalogNote}>
-                  <BookOpen aria-hidden="true" /> {number.format(catalog.pagination.total)} {catalog.pagination.total === 1 ? "program" : "programs"} to explore
-                </p>
-              )}
             </div>
             <div className={styles.heroVisual}>
               <Image src="/home/campus-conversation.webp" alt="" fill loading="eager" fetchPriority="high" sizes="(max-width: 760px) 95vw, (max-width: 1240px) 47vw, 570px" className={styles.heroImage} />
@@ -59,11 +54,16 @@ export default async function HomePage() {
           </div>
 
           <div id="program-search" className={styles.searchPanel}>
-            <h2>Find a study program</h2>
+            <div className={styles.searchHeading}>
+              <h2>Find a study program</h2>
+              {catalog.available && catalog.pagination.total > 0 && (
+                <p className={styles.catalogNote}><BookOpen aria-hidden="true" /> {number.format(catalog.pagination.total)} {catalog.pagination.total === 1 ? "program" : "programs"} to explore</p>
+              )}
+            </div>
             <form action="/applications" method="get" role="search" aria-label="Find a study program" className={styles.searchForm}>
               <div className={styles.searchField}>
-                <label htmlFor="home-keyword">Program name or subject</label>
-                <div className={styles.inputWrap}><Search aria-hidden="true" /><input type="search" id="home-keyword" name="q" placeholder="e.g. Computer science" /></div>
+                <label htmlFor="home-keyword">Program or subject</label>
+                <div className={styles.inputWrap}><Search aria-hidden="true" /><input type="search" id="home-keyword" name="q" placeholder="e.g. Business" /></div>
               </div>
               <div className={styles.searchField}>
                 <label htmlFor="home-country">Destination</label>
@@ -82,7 +82,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section className={styles.section} aria-labelledby="home-destinations">
+      <section className={`${styles.section} ${styles.destinationSection}`} aria-labelledby="home-destinations">
         <div className="site-container">
           <div className={styles.sectionHead} data-home-reveal>
             <div><p className={styles.eyebrow}><span aria-hidden="true" /> Destinations</p><h2 id="home-destinations">Where would you study?</h2><p>Compare programs and universities by country.</p></div>

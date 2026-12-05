@@ -15,7 +15,7 @@ export default async function PartnerSignupPage() {
       footer={
         <>
           Already have an account?{" "}
-          <Link href="/partner/login" className="font-medium text-brand-600 hover:underline">
+          <Link href="/partner/login">
             Sign in
           </Link>
         </>

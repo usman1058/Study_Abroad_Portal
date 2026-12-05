@@ -1,7 +1,7 @@
 import Link from "next/link";
-import Image from "next/image";
 import { redirect } from "next/navigation";
-import { ArrowLeft, ArrowRight, ArrowUpRight, BriefcaseBusiness, GraduationCap, ShieldCheck } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BriefcaseBusiness, GraduationCap, ShieldCheck } from "lucide-react";
+import { PortalBrand } from "@/components/portal-auth-frame";
 import { currentUser } from "@/lib/session";
 import styles from "@/components/portal-entry.module.css";
 
@@ -29,12 +29,9 @@ export default async function LandingPage() {
   if (user) redirect(user.role === "STUDENT" ? "/student-home" : "/home");
 
   return (
-    <main className={styles.page}>
+    <main className={`${styles.page} ${styles.landing}`}>
       <div className={styles.container}>
-        <div className={styles.top}>
-          <Link href="https://checkmyuni.com" className={styles.back}><ArrowLeft aria-hidden="true" /> Back to CheckMyUni home</Link>
-          <Image src="/checkmyuni-full-logo.png" alt="CheckMyUni" width={84} height={63} unoptimized className={styles.logo} />
-        </div>
+        <PortalBrand backHref="https://checkmyuni.com" backLabel="Back to CheckMyUni home" />
         <header className={styles.entryIntro}>
           <p className={styles.kicker}>CheckMyUni portal</p>
           <h1 className={styles.title}>Choose your <em>workspace.</em></h1>
@@ -55,7 +52,10 @@ export default async function LandingPage() {
           ))}
         </div>
 
-        <p className={styles.entryNote}><ShieldCheck aria-hidden="true" /> Partner access starts after approval. Students can create an account and continue right away.</p>
+        <aside className={styles.entryNote} aria-label="Account help">
+          <p><ShieldCheck aria-hidden="true" /> Partner accounts are reviewed before access is granted.</p>
+          <Link href="https://checkmyuni.com/contact" className={styles.secondary}>Get help <ArrowUpRight aria-hidden="true" /></Link>
+        </aside>
       </div>
     </main>
   );

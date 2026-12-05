@@ -18,7 +18,7 @@ export default async function StudentSignupPage({ searchParams }: { searchParams
       footer={
         <>
           Already registered?{" "}
-          <Link href={studentLoginPath(programId)} className="font-medium text-brand-600 hover:underline">
+          <Link href={studentLoginPath(programId)}>
             Sign in
           </Link>
         </>

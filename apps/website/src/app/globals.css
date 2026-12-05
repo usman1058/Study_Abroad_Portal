@@ -102,9 +102,9 @@ summary.site-nav-link::-webkit-details-marker, .mobile-filter-toggle::-webkit-de
 .site-nav-mobile-panel > div + div { border-top: 1px solid var(--public-line); }
 .site-nav-mobile-panel p { margin: .5rem .75rem .15rem; color: var(--public-muted); font-size: .72rem; font-weight: 700; }
 @media (min-width: 1024px) {
-  .site-header-row { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: clamp(1.35rem, 3vw, 3rem); min-height: 4.85rem; }
+  .site-header-row { grid-template-columns: minmax(6.5rem, 1fr) auto minmax(6.5rem, 1fr); column-gap: clamp(.85rem, 2vw, 2rem); min-height: 4.85rem; }
   .site-header-logo { width: 5rem; height: 3.75rem; }
-  .site-nav-bar { display: flex; justify-self: start; align-items: center; gap: .18rem; padding: .2rem; border: 1px solid var(--public-line); border-radius: 999px; background: #fffefa; }
+  .site-nav-bar { display: flex; justify-self: center; align-items: center; gap: .18rem; padding: .2rem; border: 1px solid var(--public-line); border-radius: 999px; background: #fffefa; }
 }
 @media (max-width: 535px) {
   .site-nav-toggle { width: 2.75rem; justify-content: center; padding-inline: .35rem; }
