@@ -28,7 +28,7 @@ export function ShortCourseWorkspaceNav({ courseId, active, isAdmin }: { courseI
 }
 
 export function CourseSectionHeader({ eyebrow, title, description }: { eyebrow: string; title: string; description: string }) {
-  return <header className="rounded-xl border border-line bg-white px-5 py-6 dark:border-navy-700 dark:bg-navy-900 sm:px-7">
+  return <header data-student-page-heading className="rounded-xl border border-line bg-white px-5 py-6 dark:border-navy-700 dark:bg-navy-900 sm:px-7">
     <p className="text-sm font-semibold text-brand-700 dark:text-brand-200">{eyebrow}</p>
     <h1 className="mt-2 max-w-3xl text-2xl font-bold tracking-tight sm:text-3xl">{title}</h1>
     <p className="mt-2 max-w-3xl text-sm leading-6 text-ink-muted sm:text-base">{description}</p>

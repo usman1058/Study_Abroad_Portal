@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, ExternalLink, Megaphone, Pencil } from "lucide-react";
+import { useEffect, useId, useState } from "react";
+import Link from "next/link";
+import { CalendarDays, ChevronLeft, ChevronRight, ExternalLink, Megaphone, Pencil, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { AdvertisementManager, adImageSrc, type DashboardAd } from "@/components/advertisement-manager";
@@ -16,10 +17,11 @@ export function DashboardAdRail({
 }: {
   ads: DashboardAd[];
   canManage?: boolean;
-  variant?: "rail" | "hero" | "image";
+  variant?: "rail" | "hero" | "image" | "student";
   id?: string;
 }) {
   const [allItems, setAllItems] = useState(ads);
+  const titleId = useId();
   const [index, setIndex] = useState(0);
   const [manageOpen, setManageOpen] = useState(false);
   const now = Date.now();
@@ -38,6 +40,35 @@ export function DashboardAdRail({
   const ad = items[index];
   const move = (direction: number) => setIndex((current) => (current + direction + items.length) % items.length);
   const imageOnly = variant === "image";
+  const student = variant === "student";
+
+  if (student) return (
+    <aside id={id} className="student-ad-panel" aria-labelledby={titleId}>
+      <div className="student-ad-heading">
+        <Megaphone aria-hidden="true" className="size-4" />
+        <h2 id={titleId}>Featured announcements</h2>
+      </div>
+      <div className="student-ad-story" aria-live="polite" aria-atomic="true">
+        {ad?.imageUrl && <AdImage ad={ad} className="student-ad-image" />}
+        {!ad && <div className="student-ad-empty-art" aria-hidden="true">
+          <span className="student-ad-calendar"><CalendarDays /></span>
+          <span className="student-ad-megaphone"><Megaphone /></span>
+          <Sparkles className="student-ad-sparkles" />
+        </div>}
+        <div className="student-ad-copy">
+          <span className="student-ad-kicker">{ad ? "Featured" : "Coming up"}</span>
+          <h3>{ad?.title ?? "Nothing featured yet"}</h3>
+          {ad?.body ? <p>{ad.body}</p> : !ad && <p>New offers, intake dates, and funding announcements will appear here when published.</p>}
+          {ad?.linkUrl ? <a href={ad.linkUrl} target="_blank" rel="noreferrer" className="student-ad-link">{ad.ctaLabel || "Learn more"}<ExternalLink aria-hidden="true" className="size-3.5" /></a> : !ad && <Link href="/scholarships" className="student-ad-link">Explore scholarships<ChevronRight aria-hidden="true" className="size-4" /></Link>}
+        </div>
+      </div>
+      {items.length > 1 && <div className="student-ad-controls">
+        <button type="button" onClick={() => move(-1)} aria-label="Previous announcement"><ChevronLeft aria-hidden="true" className="size-5" /></button>
+        <span>{index + 1} of {items.length}</span>
+        <button type="button" onClick={() => move(1)} aria-label="Next announcement"><ChevronRight aria-hidden="true" className="size-5" /></button>
+      </div>}
+    </aside>
+  );
 
   return (
     <aside

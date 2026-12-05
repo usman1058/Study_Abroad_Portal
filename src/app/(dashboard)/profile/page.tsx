@@ -45,12 +45,13 @@ export default async function ProfilePage() {
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-7">
-      <header className="rounded-xl border border-line p-6 dark:border-navy-700 sm:p-8 bg-white dark:bg-navy-900">
+      <header data-student-page-heading className="rounded-xl border border-line p-6 dark:border-navy-700 sm:p-8 bg-white dark:bg-navy-900">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-700 dark:text-blue-300">Account workspace</p>
         <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Profile</h1>
         <p className="mt-2 text-sm text-ink-muted sm:text-base">
           Manage your details. {me.firstName} {me.lastName} · {me.email}
         </p>
+        {user.role === "STUDENT" && <div className="student-context-links"><a href="#profile-information">Edit my information</a></div>}
       </header>
 
       {user.role === "STUDENT" && (
@@ -87,7 +88,7 @@ export default async function ProfilePage() {
         </Card>
       )}
 
-      <Card>
+      <Card id={user.role === "STUDENT" ? "profile-information" : undefined} data-student-target={user.role === "STUDENT" || undefined}>
         <CardHeader className="p-6 pb-0 sm:p-7 sm:pb-0">
           <CardTitle className="text-xl">Your information</CardTitle>
           <p className="mt-1 text-sm text-ink-muted">Keep these details current so your applications and account records stay accurate.</p>

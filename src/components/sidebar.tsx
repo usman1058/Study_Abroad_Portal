@@ -65,6 +65,31 @@ const ICONS: Record<string, LucideIcon> = {
   building: Building2,
 };
 
+const studentShortcuts = [
+  { key: "home", label: "Home" },
+  { key: "programs", label: "Programs" },
+  { key: "my-applications", label: "Applications" },
+  { key: "messages", label: "Messages" },
+];
+
+export function StudentQuickNav({ sections }: { sections: Section[] }) {
+  const pathname = usePathname();
+  const { t } = useLang();
+
+  return <nav className="student-quick-nav lg:hidden" aria-label="Student shortcuts">
+    {studentShortcuts.map(({ key, label }) => {
+      const section = sections.find((item) => item.key === key);
+      if (!section) return null;
+      const Icon = ICONS[section.icon] ?? FileText;
+      const active = pathname === section.href || pathname.startsWith(`${section.href}/`) || (key === "my-applications" && pathname === "/apply");
+      return <Link key={key} href={section.href} aria-current={active ? "page" : undefined}>
+        <Icon aria-hidden="true" />
+        <span>{t(label)}</span>
+      </Link>;
+    })}
+  </nav>;
+}
+
 export function Sidebar({
   sections,
   role,

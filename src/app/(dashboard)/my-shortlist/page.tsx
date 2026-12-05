@@ -48,7 +48,7 @@ export default async function MyShortlistPage({ searchParams }: { searchParams: 
   // login screen, so share the courses themselves instead.
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div data-student-page-heading className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">{isStudent ? "My shortlist" : "Student shortlists"}</h1>
           <p className="text-sm text-ink-muted">

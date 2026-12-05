@@ -172,7 +172,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Sea
 
   return (
     <div className="space-y-6">
-      <header className="rounded-xl px-5 py-6 text-white sm:px-7 bg-navy-900">
+      <header data-student-page-heading className="rounded-xl px-5 py-6 text-white sm:px-7 bg-navy-900">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-blue-200">Communication center</p>
         <h1 className="mt-1 text-2xl font-bold sm:text-3xl">Messages</h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-blue-100">{subtitle}</p>
@@ -215,7 +215,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Sea
                     {supportContacts.map((contact) => (
                       <Link
                         key={contact.id}
-                        href={`/messages?with=${contact.id}`}
+                        href={`/messages?with=${contact.id}#student-message-thread`}
                         aria-current={selectedId === contact.id ? "page" : undefined}
                         title={contact.label === "Admin" ? "For support requests, account help, or other issues" : "Message your assigned consultant"}
                         className={
@@ -278,7 +278,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Sea
                   return (
                     <li key={conversation.id}>
                       <Link
-                        href={`/messages?with=${conversation.id}`}
+                        href={`/messages?with=${conversation.id}${user.role === "STUDENT" ? "#student-message-thread" : ""}`}
                         aria-current={active ? "page" : undefined}
                         className={
                           "flex min-h-11 items-center justify-between gap-2 rounded-lg px-2 py-2 text-sm " +
@@ -313,7 +313,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Sea
           </CardContent>
         </Card>
 
-        <Card className="min-w-0 overflow-hidden shadow-sm lg:col-span-2">
+        <Card id={user.role === "STUDENT" ? "student-message-thread" : undefined} data-student-target={user.role === "STUDENT" || undefined} className="min-w-0 overflow-hidden shadow-sm lg:col-span-2">
           <CardContent className="p-0">
             {!selectedId ? (
               <p className="py-12 text-center text-sm text-ink-muted">Select a conversation.</p>

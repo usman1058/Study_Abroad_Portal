@@ -5,9 +5,11 @@ const STUDENT_PAGES: [string, string][] = [
   ["/my-applications", "My applications"],
   ["/apply", "Start an application"],
   ["/programs", "Programs"],
+  ["/scholarships", "Scholarships"],
   ["/short-courses", "Short courses"],
   ["/my-shortlist", "My shortlist"],
   ["/messages", "Messages"],
+  ["/documents", "My documents"],
   ["/payments", "Payments"],
   ["/profile", "Profile"],
   ["/settings", "Settings"],
@@ -45,8 +47,45 @@ test.describe("Student dashboard", () => {
     await page.goto("/student-home");
     await expect(page.getByText("My course list", { exact: true })).toBeVisible();
     await expect(page.getByText("IELTS Preparation (6-week intensive)").first()).toBeVisible();
-    await expect(page.getByRole("img", { name: "Bar chart showing new applications by month" })).toBeVisible();
+    const chart = page.getByRole("img", { name: "Bar chart showing new applications by month" });
+    await expect(chart).toBeVisible();
+    await expect(chart.locator('rect[height]:not([height="0"])').first()).toBeVisible();
     await expect(page.getByText("Application progress", { exact: true })).toBeVisible();
+  });
+
+  test("student homepage keeps the next step and shortcut navigation usable on mobile", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/student-home");
+    const heading = page.getByRole("heading", { level: 1, name: "Welcome, Sam" });
+    await expect(heading).toBeVisible();
+    await expect(page.locator("[data-student-page-heading]")).toHaveCSS("animation-name", "none");
+    await expect(page.getByRole("region", { name: "Next step" }).getByRole("link")).toBeVisible();
+    await expect(page.getByRole("complementary", { name: "Featured announcements" })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+
+    const trigger = page.getByRole("button", { name: "Open navigation" });
+    await trigger.click();
+    await expect(page.getByRole("dialog", { name: "Workspace navigation" }).getByRole("link", { name: "Documents" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+
+    const notifications = page.getByRole("button", { name: "Notifications" });
+    await notifications.click();
+    const popover = page.locator("#notification-menu");
+    await expect(popover).toBeVisible();
+    const bounds = (await popover.boundingBox())!;
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(320);
+    await page.keyboard.press("Escape");
+    await expect(notifications).toBeFocused();
+    await expect(popover).toHaveCount(0);
+
+    const shortcuts = page.getByRole("navigation", { name: "Student shortcuts" });
+    await expect(shortcuts.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
+    await shortcuts.getByRole("link", { name: "Applications" }).click();
+    await expect(page).toHaveURL(/\/my-applications$/);
+    await expect(shortcuts.getByRole("link", { name: "Applications" })).toHaveAttribute("aria-current", "page");
   });
 
   test("desktop sidebar can collapse and expand", async ({ page }) => {

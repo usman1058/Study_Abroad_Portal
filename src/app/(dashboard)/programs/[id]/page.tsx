@@ -103,7 +103,7 @@ export default async function ProgramDetailPage({ params }: PageProps) {
   return (
     <div className="mx-auto max-w-6xl space-y-8 pb-8">
       <nav aria-label="Breadcrumb" className="text-sm text-ink-muted"><Link href="/programs" className="rounded-sm hover:text-brand-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">Programs</Link><span aria-hidden="true" className="px-2">/</span><span aria-current="page" className="font-medium text-ink dark:text-slate-100">{program.name}</span></nav>
-      <Card className="detail-panel border-line-strong bg-white shadow-sm dark:border-navy-700 dark:bg-navy-900">
+      <Card data-student-page-heading className="detail-panel border-line-strong bg-white shadow-sm dark:border-navy-700 dark:bg-navy-900">
         <CardContent className="p-5 sm:p-8">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
             <div className="flex min-w-0 items-start gap-4 sm:gap-5">

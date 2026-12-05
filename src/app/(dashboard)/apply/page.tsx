@@ -64,7 +64,7 @@ export default async function ApplyPage({ searchParams }: { searchParams: Search
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div>
+      <div data-student-page-heading>
         <Link href="/my-applications" className="inline-flex min-h-6 items-center text-sm text-brand-600 hover:underline">← My applications</Link>
         <h1 className="mt-1 text-2xl font-bold">Start an application</h1>
         <p className="text-sm text-ink-muted">

@@ -40,14 +40,15 @@ export default async function SettingsPage() {
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-7">
-      <header className="rounded-xl border border-line p-6 dark:border-navy-700 sm:p-8 bg-white dark:bg-navy-900">
+      <header data-student-page-heading className="rounded-xl border border-line p-6 dark:border-navy-700 sm:p-8 bg-white dark:bg-navy-900">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-700 dark:text-blue-300">Workspace controls</p>
         <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Settings</h1>
         <p className="mt-2 text-sm text-ink-muted sm:text-base">Manage preferences, security, and the settings available to your role.</p>
+        {user.role === "STUDENT" && <div className="student-context-links"><a href="#workspace-preferences">Preferences</a><a href="#account-security">Change password</a></div>}
       </header>
 
       <div className="grid gap-6 xl:grid-cols-2">
-        <Card className="h-full">
+        <Card className="h-full" id={user.role === "STUDENT" ? "workspace-preferences" : undefined} data-student-target={user.role === "STUDENT" || undefined}>
         <CardHeader className="p-6 pb-0 sm:p-7 sm:pb-0">
           <CardTitle className="text-xl">Preferences</CardTitle>
           <p className="mt-1 text-sm text-ink-muted">Choose how fees and payment amounts appear across the portal.</p>
@@ -62,7 +63,7 @@ export default async function SettingsPage() {
         </CardContent>
       </Card>
 
-        <Card className="h-full">
+        <Card className="h-full" id={user.role === "STUDENT" ? "account-security" : undefined} data-student-target={user.role === "STUDENT" || undefined}>
           <CardHeader className="p-6 pb-0 sm:p-7 sm:pb-0">
             <CardTitle className="text-xl">Security</CardTitle>
             <p className="mt-1 text-sm text-ink-muted">Update your password to keep your account secure.</p>

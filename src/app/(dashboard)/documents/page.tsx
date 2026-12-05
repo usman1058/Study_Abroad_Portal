@@ -94,7 +94,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
 
     return (
       <div className="space-y-6">
-        <header className="relative isolate overflow-hidden rounded-xl p-5 text-white sm:p-7 bg-navy-900">
+        <header data-student-page-heading className="relative isolate overflow-hidden rounded-xl p-5 text-white sm:p-7 bg-navy-900">
           <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-16 -z-10 h-48 w-48 rounded-full bg-white/10 blur-3xl" />
           <p className="text-xs font-bold uppercase tracking-[.16em] text-blue-100">Student workspace · Documents</p>
           <h1 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl">My documents</h1>
@@ -104,9 +104,10 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
             <span className="rounded-full border border-amber-200/30 bg-amber-300/15 px-3 py-1.5">{pending} pending</span>
             <span className="rounded-full border border-rose-200/30 bg-rose-300/15 px-3 py-1.5">{rejected} to replace</span>
           </div>
+          <div className="student-context-links"><a href="#upload-document">Upload a document</a><a href="#document-list">Review uploads</a></div>
         </header>
 
-        <Card>
+        <Card id="upload-document" data-student-target>
           <CardHeader>
             <CardTitle>Upload a document</CardTitle>
           </CardHeader>
@@ -142,7 +143,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
         </nav>
         </ResponsiveFilterPanel>
 
-        <Card>
+        <Card id="document-list" data-student-target>
           <CardHeader>
             <CardTitle>Your documents</CardTitle>
           </CardHeader>
@@ -150,7 +151,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
             {documents.length === 0 ? (
               <p className="py-8 text-center text-sm text-ink-muted">No documents yet. Upload your passport to get started.</p>
             ) : filteredDocuments.length === 0 ? (
-              <p className="py-8 text-center text-sm text-ink-muted">No documents match this filter.</p>
+              <div className="py-8 text-center text-sm text-ink-muted"><p>No documents match this filter.</p><Link className="portal-secondary mt-3" href="/documents#document-list">Show all documents</Link></div>
             ) : (
               <ul className="divide-y divide-line dark:divide-navy-700">
                 {filteredDocuments.map((document) => {

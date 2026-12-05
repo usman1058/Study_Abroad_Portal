@@ -40,6 +40,13 @@ test.describe("Admin dashboard (SUPER_ADMIN)", () => {
     await expect(nav.getByRole("link", { name: "Apply Application" })).toHaveCount(0);
   });
 
+  test("the student homepage routes admins to their own workspace", async ({ page }) => {
+    await page.goto("/student-home");
+    await expect(page).toHaveURL(/\/home\/?$/);
+    await expect(page.getByRole("heading", { level: 1, name: /Admissions overview/ })).toBeVisible();
+    await expect(page.locator("[data-student-workspace]")).toHaveCount(0);
+  });
+
   test("programs can be selected and downloaded together in one PDF", async ({ page }) => {
     await page.goto("/programs");
     const boxes = page.getByRole("checkbox", { name: /^Select / });

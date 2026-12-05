@@ -162,7 +162,7 @@ export default async function ProgramsPage({ searchParams }: { searchParams: Sea
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div data-student-page-heading className="flex flex-wrap items-start justify-between gap-3">
         <div><h1 className="text-2xl font-bold">Programs</h1>
         <p className="text-sm text-ink-muted">
           Find programs by course name or subject. Narrow results by destination, university or level.
@@ -173,6 +173,7 @@ export default async function ProgramsPage({ searchParams }: { searchParams: Sea
         <p className="mt-1 text-sm text-ink-muted" aria-live="polite">
           {total === 0 ? "No programs match your filters." : total + (total === 1 ? " program" : " programs") + " found"}
         </p></div>
+        {isStudent && <Link href="/my-shortlist" className="portal-secondary">Open my shortlist</Link>}
         {isSuperAdmin && <div className="flex flex-wrap items-center gap-2"><Link href="/universities" className="inline-flex min-h-10 items-center rounded-lg border border-line-strong bg-white px-3 text-sm font-semibold text-ink hover:bg-canvas-subtle dark:border-navy-700 dark:bg-navy-900 dark:text-slate-100">Manage universities</Link><Link href="/programs/new" className="inline-flex min-h-10 items-center rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white shadow-sm hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2">+ Add program</Link></div>}
       </div>
 
@@ -188,7 +189,8 @@ export default async function ProgramsPage({ searchParams }: { searchParams: Sea
       {grouped.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center text-sm text-ink-muted">
-            No programs match your filters.
+            <p>No programs match your filters.</p>
+            {isStudent && <Link href="/programs" className="portal-secondary mt-3">Clear filters</Link>}
           </CardContent>
         </Card>
       ) : (

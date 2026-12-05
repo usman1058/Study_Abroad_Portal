@@ -11,12 +11,14 @@ import type { Role } from "@/generated/prisma/client";
 import { CurrencySwitcher } from "@/components/currency";
 
 export function Topbar({ role, userName, userEmail, preferredCurrency = "MYR", onOpenNavigation, navigationTrigger, navigationOpen }: { role: Role; userName: string; userEmail: string; preferredCurrency?: string; onOpenNavigation?: () => void; navigationTrigger?: Ref<HTMLButtonElement>; navigationOpen?: boolean }) {
+  const studentWorkspace = role === "STUDENT";
   const { theme, toggle } = useTheme();
   const { t } = useLang();
   const [unread, setUnread] = useState(0);
   const [openMenu, setOpenMenu] = useState(false);
   const [openNotifications, setOpenNotifications] = useState(false);
   const profileMenuRef = useRef<HTMLDivElement>(null);
+  const notificationsTrigger = useRef<HTMLButtonElement>(null);
   const [notifications, setNotifications] = useState<{ id: string; title: string; body?: string | null; readAt?: string | null; createdAt: string; data?: { href?: string } | null }[]>([]);
 
   function notificationHref(n: (typeof notifications)[number]) {
@@ -55,6 +57,17 @@ export function Topbar({ role, userName, userEmail, preferredCurrency = "MYR", o
     };
   }, [openMenu]);
 
+  useEffect(() => {
+    if (!studentWorkspace || !openNotifications) return;
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setOpenNotifications(false);
+      notificationsTrigger.current?.focus();
+    };
+    document.addEventListener("keydown", dismiss);
+    return () => document.removeEventListener("keydown", dismiss);
+  }, [studentWorkspace, openNotifications]);
+
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-2 border-b border-line bg-white px-4 dark:border-navy-800 dark:bg-navy-900">
       <div className="flex min-w-0 items-center gap-1.5"><button ref={navigationTrigger} type="button" onClick={onOpenNavigation} className="flex h-11 w-11 items-center justify-center rounded-lg text-ink-muted hover:bg-canvas-subtle dark:text-slate-300 dark:hover:bg-navy-800 lg:hidden" aria-label="Open navigation" aria-haspopup="dialog" aria-expanded={navigationOpen} aria-controls={navigationOpen ? "mobile-workspace-nav" : undefined}><Menu className="h-5 w-5" /></button><Link
@@ -76,7 +89,7 @@ export function Topbar({ role, userName, userEmail, preferredCurrency = "MYR", o
         </button>
 
         <div className="relative">
-        <button type="button" onClick={() => setOpenNotifications((v) => !v)} className="relative flex h-10 w-10 items-center justify-center rounded-lg text-ink-muted hover:bg-canvas-subtle dark:text-slate-300 dark:hover:bg-navy-800" aria-label="Notifications" aria-expanded={openNotifications} aria-controls="notification-menu">
+        <button ref={notificationsTrigger} type="button" onClick={() => setOpenNotifications((v) => !v)} className={cn("relative flex h-10 w-10 items-center justify-center rounded-lg text-ink-muted hover:bg-canvas-subtle dark:text-slate-300 dark:hover:bg-navy-800", studentWorkspace && openNotifications && "z-[41]")} aria-label="Notifications" aria-expanded={openNotifications} aria-controls="notification-menu">
           <Bell className="h-5 w-5" />
           {unread > 0 && (
             <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">
@@ -86,7 +99,7 @@ export function Topbar({ role, userName, userEmail, preferredCurrency = "MYR", o
         </button>
         {openNotifications && <>
           <div className="fixed inset-0 z-40" onClick={() => setOpenNotifications(false)} />
-          <div id="notification-menu" className="absolute right-0 z-50 mt-2 w-96 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-line bg-white shadow-xl dark:border-navy-700 dark:bg-navy-900">
+          <div id="notification-menu" className={cn("absolute right-0 z-50 mt-2 w-96 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-line bg-white shadow-xl dark:border-navy-700 dark:bg-navy-900", studentWorkspace && "max-sm:fixed max-sm:inset-x-3 max-sm:top-16 max-sm:w-auto max-sm:max-w-none")}>
             <div className="flex items-center justify-between border-b border-line px-4 py-3 dark:border-navy-700"><div><p className="font-display font-semibold text-navy-900 dark:text-white">Notifications</p><p className="text-xs text-ink-muted">{unread ? `${unread} unread` : "You're all caught up"}</p></div>{unread > 0 && <button className="text-xs font-medium text-brand-600 hover:underline" onClick={async () => { await fetch("/api/notifications", { method: "PUT" }); setNotifications((items) => items.map((n) => ({ ...n, readAt: new Date().toISOString() }))); setUnread(0); }}>Mark all read</button>}</div>
             <div className="max-h-96 overflow-y-auto">{notifications.length === 0 ? <p className="p-6 text-center text-sm text-ink-muted">No notifications yet.</p> : notifications.slice(0, 8).map((n) => <Link key={n.id} href={notificationHref(n)} onClick={async () => { setOpenNotifications(false); if (!n.readAt) { await fetch(`/api/notifications/${n.id}`, { method: "PUT" }); setNotifications((items) => items.map((x) => x.id === n.id ? { ...x, readAt: new Date().toISOString() } : x)); setUnread((v) => Math.max(0, v - 1)); } }} className={cn("flex items-start gap-3 border-b border-line px-4 py-3 text-left hover:bg-canvas dark:border-navy-800 dark:hover:bg-navy-800/60", !n.readAt && "bg-brand-50/60 dark:bg-brand-900/10")}><span className={cn("mt-1 h-2 w-2 shrink-0 rounded-full", n.readAt ? "bg-slate-300" : "bg-brand-600")} /><span className="min-w-0 flex-1"><span className="block text-sm font-medium">{n.title}</span>{n.body && <span className="mt-0.5 block text-xs text-ink-muted">{n.body}</span>}<span className="mt-1 block text-[11px] text-slate-400">{new Date(n.createdAt).toLocaleString()}</span></span><ExternalLink className="mt-1 h-3.5 w-3.5 shrink-0 text-slate-400" /></Link>)}</div>
             <Link href="/messages" onClick={() => setOpenNotifications(false)} className="flex items-center justify-center gap-2 p-3 text-xs font-medium text-brand-600 hover:bg-canvas dark:hover:bg-navy-800"><CheckCheck className="h-3.5 w-3.5" /> Open message center</Link>
@@ -97,6 +110,7 @@ export function Topbar({ role, userName, userEmail, preferredCurrency = "MYR", o
         <div className="relative" ref={profileMenuRef}>
           <button
             type="button"
+            aria-label={studentWorkspace ? `${userName} account menu` : undefined}
             aria-expanded={openMenu}
             aria-controls="profile-menu"
             onClick={() => setOpenMenu((v) => !v)}
