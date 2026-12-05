@@ -23,6 +23,7 @@ export function DashboardAdRail({
   const [allItems, setAllItems] = useState(ads);
   const titleId = useId();
   const [index, setIndex] = useState(0);
+  const [controlsReady, setControlsReady] = useState(false);
   const [manageOpen, setManageOpen] = useState(false);
   const now = Date.now();
   const items = allItems.filter(
@@ -35,6 +36,7 @@ export function DashboardAdRail({
   useEffect(() => {
     setAllItems(ads);
     setIndex(0);
+    setControlsReady(true);
   }, [ads]);
 
   const ad = items[index];
@@ -63,9 +65,9 @@ export function DashboardAdRail({
         </div>
       </div>
       {items.length > 1 && <div className="student-ad-controls">
-        <button type="button" onClick={() => move(-1)} aria-label="Previous announcement"><ChevronLeft aria-hidden="true" className="size-5" /></button>
+        <button type="button" disabled={!controlsReady} onClick={() => move(-1)} aria-label="Previous announcement"><ChevronLeft aria-hidden="true" className="size-5" /></button>
         <span>{index + 1} of {items.length}</span>
-        <button type="button" onClick={() => move(1)} aria-label="Next announcement"><ChevronRight aria-hidden="true" className="size-5" /></button>
+        <button type="button" disabled={!controlsReady} onClick={() => move(1)} aria-label="Next announcement"><ChevronRight aria-hidden="true" className="size-5" /></button>
       </div>}
     </aside>
   );
