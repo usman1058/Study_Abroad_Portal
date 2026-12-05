@@ -246,7 +246,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
 
   return (
     <div className="space-y-6">
-      <header className="relative isolate overflow-hidden rounded-xl p-5 text-white sm:p-7 bg-navy-900">
+      <header data-admin-page-heading className="relative isolate overflow-hidden rounded-xl p-5 text-white sm:p-7 bg-navy-900">
         <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-16 -z-10 h-48 w-48 rounded-full bg-white/10 blur-3xl" />
         <p className="text-xs font-bold uppercase tracking-[.16em] text-blue-100">Document center · {user.role === "SUPER_ADMIN" ? "Admin review" : user.role === "MANAGER" ? "Manager review" : user.role === "AGENCY" ? "Agency workspace" : "Consultant workspace"}</p>
         <div className="mt-2 flex flex-wrap items-end justify-between gap-4"><div><h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Documents</h1><p className="mt-2 text-sm leading-6 text-blue-50">{scopeLabel}. Review student and partner files in one organized workspace.</p></div><span className="rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-sm font-bold">{pendingCount} pending review</span></div>

@@ -39,7 +39,7 @@ export default async function VisitorFormPage({ searchParams }: { searchParams: 
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div data-admin-page-heading className="flex flex-wrap items-center justify-between gap-3">
         <div>
         <h1 className="text-2xl font-bold">Visitor leads</h1>
           <p className="text-sm text-ink-muted">Capture, contact, and track enquiries. {total} total lead{total === 1 ? "" : "s"}.</p>

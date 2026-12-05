@@ -62,7 +62,7 @@ export default async function StudentDetailPage({ params }: PageProps) {
 
   return (
     <div className="min-w-0 space-y-6">
-      <div>
+      <div data-admin-page-heading>
         <h1 className="text-2xl font-bold">{student.role === "STUDENT" ? fullName(student) : `${fullName(student)} — ${student.role === "COUNSELOR" ? "Consultant" : roleOptionLabel(student.role)}`}</h1>
         <p className="text-sm text-ink-muted">
           {student.email} · {student.country ?? "—"} · {student.role.replace(/_/g, " ")} · profile {profileCompleteness(student)}% complete

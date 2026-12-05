@@ -72,12 +72,19 @@ const studentShortcuts = [
   { key: "messages", label: "Messages" },
 ];
 
-export function StudentQuickNav({ sections }: { sections: Section[] }) {
+const adminShortcuts = [
+  { key: "home", label: "Home" },
+  { key: "application", label: "Applications" },
+  { key: "users", label: "Users" },
+  { key: "messages", label: "Messages" },
+];
+
+export function WorkspaceQuickNav({ sections, admin = false }: { sections: Section[]; admin?: boolean }) {
   const pathname = usePathname();
   const { t } = useLang();
 
-  return <nav className="student-quick-nav lg:hidden" aria-label="Student shortcuts">
-    {studentShortcuts.map(({ key, label }) => {
+  return <nav className="student-quick-nav lg:hidden" aria-label={admin ? "Admin shortcuts" : "Student shortcuts"}>
+    {(admin ? adminShortcuts : studentShortcuts).map(({ key, label }) => {
       const section = sections.find((item) => item.key === key);
       if (!section) return null;
       const Icon = ICONS[section.icon] ?? FileText;
@@ -163,6 +170,7 @@ export function Sidebar({
               onClick={onClose}
               aria-current={active ? "page" : undefined}
               aria-label={t(section.label)}
+              title={collapsed ? t(section.label) : undefined}
               className={cn(
                 "flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition",
                 collapsed && "lg:justify-center lg:px-2",

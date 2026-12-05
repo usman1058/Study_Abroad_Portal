@@ -44,7 +44,7 @@ export default async function PartnerCommissionsPage({ searchParams }: { searchP
 
   return (
     <div className="space-y-6">
-      <div>
+      <div data-admin-page-heading>
         <h1 className="text-2xl font-bold">Partner Commissions</h1>
         <p className="text-sm text-ink-muted">
           {user.role === "SUPER_ADMIN" ? "Set and update the partner commission rate for each program." : "Commission rates are set by the portal owner."}

@@ -130,7 +130,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div data-admin-page-heading className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">Applications</h1>
           <p className="text-sm text-ink-muted">
@@ -148,6 +148,8 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
         }))}
       />
       </div>
+
+      {user.role === "SUPER_ADMIN" && <nav className="admin-section-nav" aria-label="Jump to application sections"><a href="#application-search">Search applications</a><a href="#applications-results">Go to results</a></nav>}
 
       <form action="/application" method="get" role="search" className="flex flex-wrap gap-2 rounded-xl border border-line p-3">
         {validStage && <input type="hidden" name="stage" value={validStage} />}
@@ -182,16 +184,16 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
       </div>
       </ResponsiveFilterPanel>
 
-      <Card>
+      <Card id="applications-results" tabIndex={-1}>
         <CardContent className="p-0">
           {total === 0 ? (
             <div className="space-y-2 py-12 text-center">
               <p className="text-sm text-ink-muted">
-                {validStage ? `No applications are at the “${stageLabel(validStage)}” stage.` : "No applications yet."}
+                {q ? "No applications match this search." : validStage ? `No applications are at the “${stageLabel(validStage)}” stage.` : "No applications yet."}
               </p>
-              {validStage ? (
-                <Link href="/application" className="inline-flex min-h-8 items-center text-sm font-medium text-brand-600 hover:underline">
-                  Show all stages
+              {validStage || q ? (
+                <Link href="/application" className="inline-flex min-h-11 items-center text-sm font-medium text-brand-600 hover:underline">
+                  Clear search and filters
                 </Link>
               ) : (
                 <p className="text-sm text-ink-muted">Use Create application above to add a case.</p>
@@ -220,8 +222,8 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
                 ))}
               </ul>
 
-              <div className="overflow-x-auto">
-                <table className="hidden w-full text-sm sm:table">
+              <div className="hidden overflow-x-auto sm:block" tabIndex={0} role="region" aria-label="Application pipeline table">
+                <table className="w-full text-sm">
                   <caption className="sr-only">Applications in your pipeline</caption>
                   <thead>
                     <tr className="border-b border-line text-left text-xs uppercase text-ink-muted dark:border-navy-700">

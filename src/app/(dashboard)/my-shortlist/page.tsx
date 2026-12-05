@@ -71,7 +71,7 @@ export default async function MyShortlistPage({ searchParams }: { searchParams: 
       </div>
 
       {!isStudent && <form action="/my-shortlist" className="flex flex-wrap items-end gap-3 rounded-xl border border-line p-4">
-        <label className="grid min-w-0 gap-1 text-sm font-medium">Student<select name="studentId" defaultValue={studentId ?? ""} required className="min-h-11 max-w-full rounded-lg border border-line bg-white px-3 dark:bg-navy-900"><option value="">Choose a student</option>{students.map(({ id, label }) => <option value={id} key={id}>{label}</option>)}</select></label>
+        <label className="grid min-w-0 max-w-full flex-1 basis-60 grid-cols-[minmax(0,1fr)] gap-1 text-sm font-medium">Student<select name="studentId" defaultValue={studentId ?? ""} required className="min-h-11 w-full min-w-0 rounded-lg border border-line bg-white px-3 dark:bg-navy-900"><option value="">Choose a student</option>{students.map(({ id, label }) => <option value={id} key={id}>{label}</option>)}</select></label>
         <button className="portal-primary" type="submit">View shortlist</button>
       </form>}
       {items.length === 0 ? (

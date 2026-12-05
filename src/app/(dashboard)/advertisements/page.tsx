@@ -29,7 +29,7 @@ export default async function AdvertisementsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
+      <div data-admin-page-heading>
         <h1 className="text-2xl font-bold tracking-tight">Advertisement management</h1>
         <p className="mt-1 text-sm text-ink-muted">
           Create announcements, offers, and deadlines for student and partner dashboards. Choose the Student audience to feature a campaign on the student homepage.

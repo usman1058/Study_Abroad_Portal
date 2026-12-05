@@ -96,7 +96,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
 
   return (
     <div className="min-w-0 space-y-6">
-      <header className="relative overflow-hidden rounded-xl border border-blue-100 p-5 dark:border-navy-700 sm:p-7 bg-white dark:bg-navy-900">
+      <header data-admin-page-heading className="relative overflow-hidden rounded-xl border border-blue-100 p-5 dark:border-navy-700 sm:p-7 bg-white dark:bg-navy-900">
         <div aria-hidden="true" className="absolute -right-10 -top-16 h-56 w-56 rounded-full bg-violet-300/20 blur-3xl" />
         <div className="relative flex flex-wrap items-end justify-between gap-5"><div className="max-w-2xl"><div className="mb-3 inline-flex items-center gap-2 rounded-full border border-blue-200 bg-white/80 px-3 py-1 text-xs font-bold uppercase tracking-wide text-blue-800 dark:border-blue-900 dark:bg-navy-900/80 dark:text-blue-200"><Users aria-hidden="true" className="h-3.5 w-3.5" /> Workspace access</div><h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Users</h1><p className="mt-2 max-w-xl text-sm leading-6 text-ink-muted">Manage people, account access, and approvals from one place. Search by name, email, ID, or company.</p></div><div className="flex items-center gap-3 rounded-2xl border border-white/80 bg-white/80 px-4 py-3 shadow-sm dark:border-navy-700 dark:bg-navy-900/80"><span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-blue-700 to-violet-700 text-white"><UserPlus aria-hidden="true" className="h-5 w-5" /></span><div><p className="text-xs font-medium text-ink-muted">Accounts in this view</p><p className="text-xl font-bold">{userCount}</p></div></div></div>
       </header>

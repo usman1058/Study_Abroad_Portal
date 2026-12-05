@@ -4,6 +4,10 @@ const ADMIN_PAGES: [string, RegExp][] = [
   ["/home", /Admissions overview/],
   ["/users", /^Users$/],
   ["/programs", /^Programs$/],
+  ["/universities", /^Universities$/],
+  ["/scholarships", /^Scholarships$/],
+  ["/advertisements", /^Advertisement management$/],
+  ["/blog", /^Blog studio$/i],
   ["/short-courses", /^Short courses$/],
   ["/search", /^Advanced search$/],
   ["/application", /^Applications$/],
@@ -45,6 +49,32 @@ test.describe("Admin dashboard (SUPER_ADMIN)", () => {
     await expect(page).toHaveURL(/\/home\/?$/);
     await expect(page.getByRole("heading", { level: 1, name: /Admissions overview/ })).toBeVisible();
     await expect(page.locator("[data-student-workspace]")).toHaveCount(0);
+  });
+
+  test("admin homepage exposes mobile shortcuts, keyboard access, and real dashboard counts", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/home");
+    await expect(page.getByRole("heading", { level: 1, name: "Admissions overview" })).toBeVisible();
+    await expect(page.locator(".admin-home-hero")).toHaveCSS("animation-name", "none");
+    await expect(page.getByRole("region", { name: "Key metrics" })).toBeVisible();
+    await expect(page.getByRole("list", { name: "New applications in the last six months" }).getByRole("listitem")).toHaveCount(6);
+    await expect(page.getByRole("link", { name: /Documents to verify/ })).toHaveAttribute("href", "/documents?docs=pending");
+    const nav = page.getByRole("navigation", { name: "Admin shortcuts" });
+    await expect(nav.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
+    const trigger = page.getByRole("button", { name: "Open navigation" });
+    await trigger.click();
+    await expect(page.getByRole("dialog", { name: "Workspace navigation" }).getByRole("link", { name: "Reports" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    await nav.getByRole("link", { name: "Applications" }).click();
+    await expect(nav.getByRole("link", { name: "Applications" })).toHaveAttribute("aria-current", "page");
+
+    await page.setViewportSize({ width: 320, height: 760 });
+    await page.goto("/my-shortlist");
+    await expect(page.getByRole("combobox", { name: "Student" })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   });
 
   test("programs can be selected and downloaded together in one PDF", async ({ page }) => {
@@ -158,7 +188,9 @@ test.describe("Admin dashboard (SUPER_ADMIN)", () => {
 
   test("main dashboard renders the application trend graph", async ({ page }) => {
     await page.goto("/home");
-    await expect(page.getByRole("img", { name: "Applications over the last six months" })).toBeVisible();
+    const trend = page.getByRole("list", { name: "New applications in the last six months" });
+    await expect(trend).toBeVisible();
+    await expect(trend.getByRole("listitem")).toHaveCount(6);
   });
 });
 

@@ -270,7 +270,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="space-y-6">
-      <div>
+      <div data-admin-page-heading>
         <h1 className="text-2xl font-bold">Payments</h1>
         <p className="text-sm text-ink-muted">Recorded payments across your students.</p>
       </div>
