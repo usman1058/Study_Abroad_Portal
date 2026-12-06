@@ -8,7 +8,7 @@ import { humanize } from "@/lib/utils";
 export default async function ProgramAnalyticsPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await currentUser(); if (!user) redirect("/");
   // Applicant names and stages are staff-only data.
-  if (user.role !== "SUPER_ADMIN" && user.role !== "MANAGER") redirect("/programs");
+  if (user.role !== "SUPER_ADMIN") redirect("/programs");
   const { id } = await params;
   const program = await prisma.program.findUnique({
     where: { id },

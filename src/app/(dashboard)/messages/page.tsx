@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import type { Prisma } from "@/generated/prisma/client";
+import type { Prisma, Role } from "@/generated/prisma/client";
 import { currentUser } from "@/lib/session";
 import { prisma } from "@/lib/db";
-import { studentScopeWhere } from "@/lib/permissions";
+import { workspaceContactScope } from "@/lib/permissions";
 import { MessageForm } from "@/components/message-form";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatDate, fullName, humanize } from "@/lib/utils";
@@ -30,12 +30,12 @@ export default async function MessagesPage({ searchParams }: { searchParams: Sea
   const [received, sent] = await Promise.all([
     prisma.message.groupBy({
       by: ["senderId"],
-      where: { recipientId: user.id, ...(studentMessageScope ? { senderId: studentMessageScope } : {}) },
+      where: { recipientId: user.id, ...(studentMessageScope ? { senderId: studentMessageScope } : { sender: workspaceContactScope(user) }) },
       _max: { createdAt: true },
     }),
     prisma.message.groupBy({
       by: ["recipientId"],
-      where: { senderId: user.id, ...(studentMessageScope ? { recipientId: studentMessageScope } : {}) },
+      where: { senderId: user.id, ...(studentMessageScope ? { recipientId: studentMessageScope } : { recipient: workspaceContactScope(user) }) },
       _max: { createdAt: true },
     }),
   ]);
@@ -63,13 +63,11 @@ export default async function MessagesPage({ searchParams }: { searchParams: Sea
 
   // Students get fixed support contacts. Other roles can discover people in
   // their permitted student scope, while Super Admins can contact any user.
-  let suggestions: { id: string; firstName: string; lastName: string; role: "SUPER_ADMIN" | "MANAGER" | "COUNSELOR" | "AGENCY" | "STUDENT" }[] = [];
+  let suggestions: { id: string; firstName: string; lastName: string; role: Role }[] = [];
   let suggestionTotal = 0;
   const search = q.trim();
   if (user.role !== "STUDENT") {
-    const suggestionFilter: Prisma.UserWhereInput = user.role === "SUPER_ADMIN"
-      ? { id: { not: user.id } }
-      : studentScopeWhere(user);
+    const suggestionFilter = workspaceContactScope(user);
     const searchWhere: Prisma.UserWhereInput = search
       ? {
           AND: [

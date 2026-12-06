@@ -19,7 +19,7 @@ const createSchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
-    const { error, user } = await requireUser();
+    const { error, user } = await requireUser({ staff: "applications:create" });
     if (error) return error;
 
     const body = await req.json();
@@ -73,18 +73,10 @@ export async function POST(req: NextRequest) {
     }
 
     await logAudit({ actorId: user.id, action: "create", entityType: "Application", entityId: application.id, after: { studentId, programId, submit: Boolean(parsed.data.submit) } });
-    const studentContacts = await prisma.user.findUnique({
-      where: { id: studentId },
-      select: { firstName: true, lastName: true, email: true, assignedCounselorId: true, createdById: true },
-    });
-    const recipients = new Set<string>();
-    for (const recipientId of [studentContacts?.assignedCounselorId, studentContacts?.createdById]) {
-      if (recipientId) recipients.add(recipientId);
-    }
-    const admins = await prisma.user.findMany({ where: { role: "SUPER_ADMIN" }, select: { id: true } });
-    for (const admin of admins) recipients.add(admin.id);
-    await Promise.all([...recipients].map((recipientId) => createNotification({
-      userId: recipientId,
+    const support = await getStudentSupportRecipients(studentId);
+    const studentContacts = support?.student;
+    await Promise.all((support?.recipients ?? []).map((recipient) => createNotification({
+      userId: recipient.id,
       type: "application",
       title: "Application processed",
       body: "A new application was created for " + (studentContacts ? studentContacts.firstName + " " + studentContacts.lastName : "a student") + ".",
@@ -98,7 +90,6 @@ export async function POST(req: NextRequest) {
         programName: program.name,
         universityName: program.university.name,
       });
-      const support = await getStudentSupportRecipients(studentId);
       if (support) {
         await Promise.all(support.recipients.map((recipient) => sendStaffApplicationSubmittedEmail(recipient.email, {
           studentName: support.studentName,

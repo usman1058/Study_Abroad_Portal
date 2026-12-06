@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/session";
 import { prisma } from "@/lib/db";
-import { studentScopeWhere } from "@/lib/permissions";
+import { studentScopeWhere, transactionScopeWhere } from "@/lib/permissions";
 import { TransactionForm } from "@/components/transaction-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -19,14 +19,9 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
   if (!user || user.role === "STUDENT") redirect("/");
 
   const studentScope = studentScopeWhere(user);
-  const where =
-    user.role === "AGENCY"
-      ? { OR: [{ relatedAgencyId: user.id }, { relatedStudent: studentScope }] }
-      : user.role === "SUPER_ADMIN" || user.role === "MANAGER"
-        ? {}
-        : { relatedStudent: studentScope };
+  const where = transactionScopeWhere(user);
   const agenciesWhere =
-    user.role === "AGENCY"
+    ["AGENCY", "MANAGER"].includes(user.role)
       ? { id: user.id }
       : user.role === "COUNSELOR"
         ? { id: { in: [] as string[] } }
@@ -82,7 +77,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
         </div>
         <TransactionForm
           allowedTypes={user.role === "SUPER_ADMIN" ? TRANSACTION_TYPES : TRANSACTION_TYPES.filter((entry) => entry !== "COMMISSION_PAYOUT" && entry !== "REFUND")}
-          requireRelation={user.role === "AGENCY" || user.role === "COUNSELOR"}
+          requireRelation={["AGENCY", "MANAGER"].includes(user.role) || user.role === "COUNSELOR"}
           students={students.map((s) => ({ id: s.id, label: `${s.firstName} ${s.lastName}` }))}
           agencies={agencies.map((a) => ({ id: a.id, label: `${a.companyName ?? `${a.firstName} ${a.lastName}`}` }))}
         />

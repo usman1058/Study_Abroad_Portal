@@ -6,7 +6,7 @@ import { BulkExportList } from "@/components/bulk-export-list";
 import { ShortlistToggle } from "@/components/shortlist-toggle";
 import { shortlistStudents } from "@/lib/shortlist-students";
 import { prisma } from "@/lib/db";
-import { studentScopeWhere } from "@/lib/permissions";
+import { studentScopeWhere, agencyConsultantScope } from "@/lib/permissions";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
@@ -60,12 +60,12 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
     ...(country ? { country: { equals: country, mode: "insensitive" } } : {}),
   };
   const consultantWhere: Prisma.UserWhereInput = {
-    role: "COUNSELOR",
-    ...(user.role === "AGENCY" ? { createdById: user.id } : {}),
+    ...agencyConsultantScope(user),
+
     ...(q ? { OR: [text("id"), text("firstName"), text("lastName"), text("email"), text("companyName")] } : {}),
   };
   const applicationWhere: Prisma.ApplicationWhereInput = {
-    ...(user.role === "SUPER_ADMIN" || user.role === "MANAGER" ? {} : { student: studentScopeWhere(user) }),
+    ...(user.role === "SUPER_ADMIN" ? {} : { student: studentScopeWhere(user) }),
     ...(validStatus ? { stage: validStatus } : {}),
     ...(q ? { OR: [text("id"), { student: { is: { OR: [text("id"), text("firstName"), text("lastName"), text("email")] } } }, { program: { is: { OR: [text("name"), { university: { name: { contains: q, mode: "insensitive" } } }] } } }] } : {}),
   };
@@ -82,7 +82,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
     searchable("short-courses") ? prisma.shortCourse.count({ where: shortCourseWhere }) : 0,
     searchable("students") ? prisma.user.findMany({ where: studentWhere, select: { id: true, firstName: true, lastName: true, email: true, country: true, assignedCounselor: { select: { id: true, firstName: true, lastName: true } } }, orderBy: [{ firstName: "asc" }, { lastName: "asc" }], take }) : [],
     searchable("students") ? prisma.user.count({ where: studentWhere }) : 0,
-    searchable("consultants") && user.role !== "COUNSELOR" ? prisma.user.findMany({ where: consultantWhere, select: { id: true, firstName: true, lastName: true, email: true, _count: { select: { assignedStudents: user.role === "AGENCY" ? { where: { role: "STUDENT", createdById: user.id } } : true } } }, orderBy: [{ firstName: "asc" }, { lastName: "asc" }], take }) : [],
+    searchable("consultants") && user.role !== "COUNSELOR" ? prisma.user.findMany({ where: consultantWhere, select: { id: true, firstName: true, lastName: true, email: true, _count: { select: { assignedStudents: user.role === "SUPER_ADMIN" ? true : { where: studentScopeWhere(user) } } } }, orderBy: [{ firstName: "asc" }, { lastName: "asc" }], take }) : [],
     searchable("consultants") && user.role !== "COUNSELOR" ? prisma.user.count({ where: consultantWhere }) : 0,
     searchable("applications") ? prisma.application.findMany({ where: applicationWhere, include: { student: { select: { id: true, firstName: true, lastName: true } }, program: { select: { id: true, name: true, university: { select: { name: true } } } } }, orderBy: { updatedAt: "desc" }, take }) : [],
     searchable("applications") ? prisma.application.count({ where: applicationWhere }) : 0,

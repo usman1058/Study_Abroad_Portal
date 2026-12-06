@@ -19,6 +19,7 @@ enum Role {
   COUNSELOR
   AGENCY
   STUDENT
+  PLATFORM_STAFF
 }
 
 enum ApplicationStage {
@@ -144,6 +145,11 @@ model User {
   createdById              String?
   createdBy                User?            @relation("CreatedUsers", fields: [createdById], references: [id], onDelete: SetNull)
   createdUsers             User[]           @relation("CreatedUsers")
+  agencyOwnerId            String?
+  agencyOwner              User?            @relation("AgencyMembers", fields: [agencyOwnerId], references: [id], onDelete: Restrict)
+  agencyMembers            User[]           @relation("AgencyMembers")
+  staffPermissions         String[]         @default([])
+  platformManaged          Boolean          @default(false)
   requestedCountryRequests CountryRequest[] @relation("RequestedCountryRequests")
   reviewedCountryRequests  CountryRequest[] @relation("ReviewedCountryRequests")
 
@@ -190,6 +196,7 @@ model User {
 
   @@index([role])
   @@index([createdById])
+  @@index([agencyOwnerId])
   @@index([assignedCounselorId])
 }
 

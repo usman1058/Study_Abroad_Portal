@@ -65,6 +65,12 @@ export async function proxy(request: NextRequest) {
   const token = await getToken({ req: request, secret: process.env.AUTH_SECRET, secureCookie });
   const role = token?.role as Role | undefined;
   const authed = Boolean(token?.id && role && token.credentialVersion);
+  if (authed && role === "PLATFORM_STAFF") {
+    if (["/staff-workspace", "/partner/login", "/forgot-password", "/reset-password"].includes(pathname) || pathname.startsWith("/invite/")) {
+      return continueRequest();
+    }
+    return redirectWithCsp(new URL("/staff-workspace", request.url));
+  }
 
   // Invite links are bearer credentials; the page validates token, expiry, and revocation.
   if (pathname.startsWith("/invite/")) return continueRequest();
@@ -156,5 +162,7 @@ export const config = {
     "/messages/:path*",
     "/payments/:path*",
     "/profile/:path*",
+    "/staff-workspace",
+    "/staff-management/:path*",
   ],
 };

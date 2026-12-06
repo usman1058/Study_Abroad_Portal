@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { ok, fail, requireUser, serverError } from "@/lib/api";
-import { canAccessStudent, studentScopeWhere } from "@/lib/permissions";
+import { canAccessStudent, transactionScopeWhere } from "@/lib/permissions";
 import { logAudit } from "@/lib/audit";
 import { parsePaginationParams, buildPaginatedQuery, paginateResults } from "@/lib/pagination";
 import { TransactionType } from "@/generated/prisma/client";
@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
     if (user.role !== "SUPER_ADMIN" && (data.type === "COMMISSION_PAYOUT" || data.type === "REFUND")) {
       return fail("Only a Super Admin can record commission payouts or refunds", 403);
     }
-    if (user.role === "AGENCY" && !data.relatedStudentId && !data.relatedApplicationId && !data.relatedAgencyId) {
+    if (["AGENCY", "MANAGER"].includes(user.role) && !data.relatedStudentId && !data.relatedApplicationId && !data.relatedAgencyId) {
       return fail("Agency transactions must be linked to one of your students, applications, or your agency", 422);
     }
     if (user.role === "COUNSELOR" && !data.relatedStudentId && !data.relatedApplicationId) {
@@ -69,7 +69,7 @@ export async function POST(req: NextRequest) {
       const student = await prisma.user.findUnique({ where: { id: application.studentId } });
       if (!student || !(await canAccessStudent(user, student))) return fail("Forbidden", 403);
     }
-    if (data.relatedAgencyId && user.role === "AGENCY") {
+    if (data.relatedAgencyId && ["AGENCY", "MANAGER"].includes(user.role)) {
       const agency = await prisma.user.findUnique({ where: { id: data.relatedAgencyId } });
       if (!agency || agency.role !== "AGENCY") return fail("Invalid agency", 404);
       if (agency.id !== user.id) return fail("You can only record transactions for your own agency", 403);
@@ -108,12 +108,7 @@ export async function GET(req: NextRequest) {
 
     const { cursor, limit } = parsePaginationParams(req, 50, 100);
 
-    const where =
-      user.role === "STUDENT"
-        ? { relatedStudentId: user.id }
-        : user.role === "AGENCY"
-          ? { OR: [{ relatedStudent: studentScopeWhere(user) }, { relatedAgencyId: user.id }] }
-          : { relatedStudent: studentScopeWhere(user) };
+    const where = transactionScopeWhere(user);
 
     const baseQuery = {
       where,

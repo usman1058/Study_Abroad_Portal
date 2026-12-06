@@ -8,17 +8,19 @@ import { logAudit, createNotification } from "@/lib/audit";
 import { APPLICATION_STAGE_ORDER } from "@/lib/constants";
 import { APPLICATION_STAGE_TRANSITIONS, DOC_GATED_APPLICATION_STAGES, hasVerifiedRequiredDocuments, isStartingApplication } from "@/lib/application-stages";
 import { sendApplicationStatusEmail } from "@/lib/mail";
+import { getStudentSupportRecipients } from "@/lib/student-notifications";
 
 type Params = { params: Promise<{ id: string }> };
 
 export async function DELETE(_req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
-    const { error, user } = await requireUser();
+    const { error, user } = await requireUser({ staff: "applications:delete" });
     if (error) return error;
-    if (user.role !== "STUDENT") return fail("Only a student can delete their own application", 403);
-    const application = await prisma.application.findFirst({ where: { id, studentId: user.id } });
+    if (user.role !== "STUDENT" && user.role !== "PLATFORM_STAFF") return fail("You cannot delete this application", 403);
+    const application = await prisma.application.findUnique({ where: { id }, include: { student: true } });
     if (!application) return fail("Application not found", 404);
+    if (!(await canAccessStudent(user, application.student))) return fail("Application not found", 404);
     await prisma.application.delete({ where: { id } });
     await logAudit({ actorId: user.id, action: "delete", entityType: "Application", entityId: id, before: { stage: application.stage, programId: application.programId } });
     return ok({ id });
@@ -34,7 +36,7 @@ const updateSchema = z.object({
 export async function PUT(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
-    const { error, user } = await requireUser();
+    const { error, user } = await requireUser({ staff: "applications:update" });
     if (error) return error;
     const application = await prisma.application.findUnique({
       where: { id },
@@ -76,11 +78,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
       const updatedStage = before === "DRAFT" || !programChanged ? before : "SUBMITTED";
       await logAudit({ actorId: user.id, action: "update", entityType: "Application", entityId: id, before: { stage: before, programId: application.programId }, after: { stage: updatedStage, programId } });
       if (programChanged) {
-        const recipients = new Set([application.student.assignedCounselorId, application.student.createdById].filter((recipientId): recipientId is string => Boolean(recipientId)));
-        const admins = await prisma.user.findMany({ where: { role: "SUPER_ADMIN" }, select: { id: true } });
-        for (const admin of admins) recipients.add(admin.id);
-        await Promise.all([...recipients].map((recipientId) => createNotification({
-          userId: recipientId,
+        const support = await getStudentSupportRecipients(user.id);
+        await Promise.all((support?.recipients ?? []).map((recipient) => createNotification({
+          userId: recipient.id,
           type: "application",
           title: "Application updated by student",
           body: `${application.student.firstName} ${application.student.lastName} changed the program for an application. It is ready for review.`,

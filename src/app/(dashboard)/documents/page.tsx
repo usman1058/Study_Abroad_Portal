@@ -4,8 +4,8 @@ import { currentUser } from "@/lib/session";
 import { prisma } from "@/lib/db";
 import {
   directDocumentStudentScopeWhere,
-  counselorOversightScopeWhere,
-  canAccessStudentDocuments,
+
+
 } from "@/lib/permissions";
 import { VerifyDocument } from "@/components/verify-document";
 import { UploadDocument } from "@/components/upload-document";
@@ -205,36 +205,15 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
     );
   }
 
-  const oversightScope = counselorOversightScopeWhere(user);
-  const [directStudents, oversightStudents] = await Promise.all([
-    prisma.user.findMany({
-      where: { ...directDocumentStudentScopeWhere(user), documents: { some: {} } },
-      include: documentInclude,
-      orderBy: { createdAt: "desc" },
-    }),
-    oversightScope
-      ? prisma.user.findMany({
-          where: { ...oversightScope, documents: { some: {} } },
-          include: {
-            ...documentInclude,
-            assignedCounselor: { select: { firstName: true, lastName: true } },
-          },
-          orderBy: { createdAt: "desc" },
-        })
-      : Promise.resolve([]),
-  ]);
-
-  const oversightIds = new Set(oversightStudents.map((student) => student.id));
-  const visibleDirect = [];
-  for (const student of directStudents) {
-    if (!oversightIds.has(student.id) && (await canAccessStudentDocuments(user, student))) visibleDirect.push(student);
-  }
-
-  const pendingCount = [...visibleDirect, ...oversightStudents].reduce(
+  const visibleDirect = await prisma.user.findMany({
+    where: { ...directDocumentStudentScopeWhere(user), documents: { some: {} } },
+    include: documentInclude,
+    orderBy: { createdAt: "desc" },
+  });
+  const pendingCount = visibleDirect.reduce(
     (count, student) => count + student.documents.filter((document) => document.status === "PENDING").length,
     0,
   );
-
   const scopeLabel =
     user.role === "SUPER_ADMIN"
       ? "All student documents"
@@ -284,7 +263,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
       </div>
       </ResponsiveFilterPanel>
 
-      {(user.role === "SUPER_ADMIN" || user.role === "MANAGER") && (
+      {user.role === "SUPER_ADMIN" && (
         <PartnerDocumentReview agencies={await prisma.user.findMany({
           // Retain verified/rejected files in this review history after portal approval.
           where: { role: "AGENCY", ...(focusAgencyId ? { id: focusAgencyId } : {}), partnerDocuments: { some: {} } },
@@ -311,15 +290,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
         <DocumentGroups title={user.role === "SUPER_ADMIN" ? "All student documents" : "Student document groups"} students={visibleDirect} onlyStatus={docsFilter} focusDocumentId={focusDocumentId} />
       </section>
 
-      {user.role === "MANAGER" && (
-        <section className="space-y-3">
-          <div>
-            <h2 className="text-lg font-semibold">Counselor activity and documents</h2>
-            <p className="text-sm text-ink-muted">Cases assigned to counselors you created.</p>
-          </div>
-          <DocumentGroups title="Managed counselor cases" students={oversightStudents} showCounselor onlyStatus={docsFilter} focusDocumentId={focusDocumentId} />
-        </section>
-      )}
+
     </div>
   );
 }

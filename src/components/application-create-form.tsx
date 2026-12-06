@@ -17,7 +17,7 @@ type Option = { id: string; label: string };
 
 type Feedback = { tone: "success" | "error"; text: string };
 
-export function ApplicationCreateForm({ students, initialStudentId = "", initialProgram }: { students: Option[]; initialStudentId?: string; initialProgram?: Option }) {
+export function ApplicationCreateForm({ students, initialStudentId = "", initialProgram, showShortlist = true }: { students: Option[]; initialStudentId?: string; initialProgram?: Option; showShortlist?: boolean }) {
   const router = useRouter();
   const [open, setOpen] = useState(Boolean(initialStudentId && initialProgram));
   // Deliberately starts empty: pre-selecting the first student meant "Add
@@ -118,7 +118,7 @@ export function ApplicationCreateForm({ students, initialStudentId = "", initial
             </div>
           </div>
 
-          <ShortlistedProgramSelect studentId={studentId} value={programId} onChange={(id, label) => { setProgramId(id); setProgramLabel(label); }} />
+          {showShortlist && <ShortlistedProgramSelect studentId={studentId} value={programId} onChange={(id, label) => { setProgramId(id); setProgramLabel(label); }} />}
           {submitNow && <Field label="Passport expiry date" hint={PASSPORT_EXPIRY_MESSAGE}><Input type="date" value={passportExpiry} onChange={(e) => setPassportExpiry(e.target.value)} /></Field>}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Field label="Submit now" hint="Leave unticked to keep the application as a draft.">

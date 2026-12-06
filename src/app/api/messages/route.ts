@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { ok, fail, requireUser, serverError } from "@/lib/api";
-import { canAccessStudent } from "@/lib/permissions";
+import { workspaceContactScope } from "@/lib/permissions";
 import { parsePaginationParams, buildPaginatedQuery, paginateResults } from "@/lib/pagination";
 import { idField } from "@/lib/validation";
 import { getStudentSupportContacts } from "@/lib/student-support-contacts";
@@ -31,12 +31,8 @@ export async function POST(req: NextRequest) {
       if (!contacts.some((contact) => contact.id === recipientId)) {
         return fail("You can only message your assigned consultant or Admin", 403);
       }
-    } else if (user.role !== "SUPER_ADMIN") {
-      // Staff can message students in their scope; staff collaboration remains allowed.
-      if (recipient.role === "STUDENT") {
-        const student = await prisma.user.findUnique({ where: { id: recipientId } });
-        if (!student || !(await canAccessStudent(user, student))) return fail("You do not have access to this student", 403);
-      }
+    } else if (!await prisma.user.findFirst({ where: { AND: [{ id: recipientId }, workspaceContactScope(user)] }, select: { id: true } })) {
+      return fail("This contact is outside your workspace.", 403);
     }
 
     const message = await prisma.message.create({
@@ -67,7 +63,7 @@ export async function GET(req: NextRequest) {
             { recipientId: user.id, senderId: { in: studentContactIds } },
           ],
         }
-      : { OR: [{ senderId: user.id }, { recipientId: user.id }] };
+      : { OR: [{ senderId: user.id, recipient: workspaceContactScope(user) }, { recipientId: user.id, sender: workspaceContactScope(user) }] };
 
     const baseQuery = {
       where,

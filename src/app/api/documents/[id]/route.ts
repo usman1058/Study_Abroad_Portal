@@ -17,7 +17,7 @@ const verifySchema = z.object({
 export async function GET(_req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
-    const { error, user } = await requireUser();
+    const { error, user } = await requireUser({ staff: "documents:read" });
     if (error) return error;
 
     const doc = await prisma.document.findUnique({ where: { id }, include: { owner: true } });
@@ -47,7 +47,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
 export async function PUT(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
-    const { error, user } = await requireUser();
+    const { error, user } = await requireUser({ staff: "documents:update" });
     if (error) return error;
     if (user.role === "STUDENT") return fail("Only agency staff can verify documents", 403);
 
@@ -100,7 +100,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
 export async function DELETE(_req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
-    const { error, user } = await requireUser();
+    const { error, user } = await requireUser({ staff: "documents:delete" });
     if (error) return error;
 
     const doc = await prisma.document.findUnique({ where: { id } });

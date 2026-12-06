@@ -91,7 +91,7 @@ export default async function ProgramDetailPage({ params }: PageProps) {
   if (program.intakeDates.length > 0) details.push({ label: "Open Intakes", value: program.intakeDates.map((d) => formatDate(d, { dateStyle: "medium" })).join(", ") });
   if (program.collegeRank) details.push({ label: "College Rank", value: program.collegeRank });
   if (program.minGpa != null) details.push({ label: "Minimum GPA", value: `${program.minGpa}%` });
-  if (user.role === "SUPER_ADMIN" || user.role === "MANAGER") details.push({ label: "Partner commission", value: `${toNum(program.commissionRate)}%` });
+  if (user.role === "SUPER_ADMIN") details.push({ label: "Partner commission", value: `${toNum(program.commissionRate)}%` });
 
   // Similar course suggestions, §6
   const similar = await prisma.program.findMany({

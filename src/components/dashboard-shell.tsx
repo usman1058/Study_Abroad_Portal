@@ -27,7 +27,7 @@ export function DashboardShell({ children, sections, role, userName, userEmail, 
   const navigationTrigger = useRef<HTMLButtonElement>(null);
   const studentWorkspace = role === "STUDENT";
   const adminWorkspace = role === "SUPER_ADMIN";
-  const staffWorkspace = role === "MANAGER" || role === "COUNSELOR";
+  const staffWorkspace = ["AGENCY", "MANAGER", "COUNSELOR"].includes(role);
   useEffect(() => {
     const desktop = window.matchMedia("(min-width: 1024px)");
     const closeOnDesktop = (event: MediaQueryListEvent) => {

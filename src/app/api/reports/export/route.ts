@@ -1,6 +1,6 @@
 import { requireUser } from "@/lib/api";
 import { prisma } from "@/lib/db";
-import { studentScopeWhere } from "@/lib/permissions";
+import { studentScopeWhere, transactionScopeWhere } from "@/lib/permissions";
 import type { Prisma } from "@/generated/prisma/client";
 
 const DATASETS = ["applications", "students", "transactions", "enrollments"] as const;
@@ -26,7 +26,7 @@ export async function GET(req: Request) {
   try {
     const { error, user } = await requireUser();
     if (error) return error;
-    if (user.role !== "SUPER_ADMIN" && user.role !== "MANAGER") return new Response("Forbidden", { status: 403 });
+    if (!["SUPER_ADMIN", "AGENCY", "MANAGER"].includes(user.role)) return new Response("Forbidden", { status: 403 });
 
     const params = new URL(req.url).searchParams;
     const dataset = DATASETS.includes(params.get("dataset") as Dataset) ? params.get("dataset") as Dataset : "applications";
@@ -35,25 +35,29 @@ export async function GET(req: Request) {
     const startDate = period === "all" ? undefined : new Date(Date.now() - Number(period) * 86400000);
     const dateFilter = startDate ? { gte: startDate } : undefined;
     const studentScope = studentScopeWhere(user);
+    const consultantColumns = (consultant: { firstName: string; lastName: string; email: string; agencyOwnerId: string | null } | null) =>
+      consultant && (user.role === "SUPER_ADMIN" || consultant.agencyOwnerId === user.id)
+        ? [`${consultant.firstName} ${consultant.lastName}`, consultant.email]
+        : ["Unassigned", ""];
 
     if (dataset === "applications") {
       const where: Prisma.ApplicationWhereInput = { student: studentScope, ...(dateFilter ? { createdAt: dateFilter } : {}) };
       const rows = await prisma.application.findMany({
         where,
-        include: { student: { select: { id: true, firstName: true, lastName: true, email: true, phone: true, country: true, createdAt: true, assignedCounselor: { select: { firstName: true, lastName: true, email: true } } } }, program: { select: { name: true, level: true, university: { select: { name: true, country: true } } } } },
+        include: { student: { select: { id: true, firstName: true, lastName: true, email: true, phone: true, country: true, createdAt: true, assignedCounselor: { select: { firstName: true, lastName: true, email: true, agencyOwnerId: true } } } }, program: { select: { name: true, level: true, university: { select: { name: true, country: true } } } } },
         orderBy: { createdAt: "asc" },
       });
-      return csvResponse(dataset, ["Application ID", "Stage", "Created", "Updated", "Student ID", "Student", "Email", "Phone", "Country", "Consultant", "Consultant email", "University", "University country", "Program", "Study level"], rows.map((app) => [app.id, app.stage, app.createdAt.toISOString(), app.updatedAt.toISOString(), app.student.id, `${app.student.firstName} ${app.student.lastName}`, app.student.email, app.student.phone, app.student.country, app.student.assignedCounselor ? `${app.student.assignedCounselor.firstName} ${app.student.assignedCounselor.lastName}` : "Admin", app.student.assignedCounselor?.email, app.program.university.name, app.program.university.country, app.program.name, app.program.level]));
+      return csvResponse(dataset, ["Application ID", "Stage", "Created", "Updated", "Student ID", "Student", "Email", "Phone", "Country", "Consultant", "Consultant email", "University", "University country", "Program", "Study level"], rows.map((app) => [app.id, app.stage, app.createdAt.toISOString(), app.updatedAt.toISOString(), app.student.id, `${app.student.firstName} ${app.student.lastName}`, app.student.email, app.student.phone, app.student.country, ...consultantColumns(app.student.assignedCounselor), app.program.university.name, app.program.university.country, app.program.name, app.program.level]));
     }
 
     if (dataset === "students") {
       const where: Prisma.UserWhereInput = { AND: [studentScope, ...(dateFilter ? [{ createdAt: dateFilter }] : [])] };
-      const rows = await prisma.user.findMany({ where, select: { id: true, firstName: true, lastName: true, email: true, phone: true, country: true, cityOfResidence: true, status: true, createdAt: true, assignedCounselor: { select: { firstName: true, lastName: true, email: true } } }, orderBy: [{ createdAt: "asc" }] });
-      return csvResponse(dataset, ["Student ID", "Name", "Email", "Phone", "Country", "City", "Account status", "Registered", "Consultant", "Consultant email"], rows.map((student) => [student.id, `${student.firstName} ${student.lastName}`, student.email, student.phone, student.country, student.cityOfResidence, student.status, student.createdAt.toISOString(), student.assignedCounselor ? `${student.assignedCounselor.firstName} ${student.assignedCounselor.lastName}` : "Admin", student.assignedCounselor?.email]));
+      const rows = await prisma.user.findMany({ where, select: { id: true, firstName: true, lastName: true, email: true, phone: true, country: true, cityOfResidence: true, status: true, createdAt: true, assignedCounselor: { select: { firstName: true, lastName: true, email: true, agencyOwnerId: true } } }, orderBy: [{ createdAt: "asc" }] });
+      return csvResponse(dataset, ["Student ID", "Name", "Email", "Phone", "Country", "City", "Account status", "Registered", "Consultant", "Consultant email"], rows.map((student) => [student.id, `${student.firstName} ${student.lastName}`, student.email, student.phone, student.country, student.cityOfResidence, student.status, student.createdAt.toISOString(), ...consultantColumns(student.assignedCounselor)]));
     }
 
     if (dataset === "transactions") {
-      const where: Prisma.TransactionWhereInput = { ...(user.role === "MANAGER" ? { relatedStudent: studentScope } : {}), ...(dateFilter ? { date: dateFilter } : {}) };
+      const where: Prisma.TransactionWhereInput = { ...transactionScopeWhere(user), ...(dateFilter ? { date: dateFilter } : {}) };
       const rows = await prisma.transaction.findMany({ where, select: { id: true, type: true, amount: true, currency: true, date: true, method: true, notes: true, relatedApplicationId: true, relatedStudent: { select: { id: true, firstName: true, lastName: true, email: true } } }, orderBy: { date: "asc" } });
       return csvResponse(dataset, ["Transaction ID", "Type", "Amount", "Currency", "Date", "Method", "Notes", "Student ID", "Student", "Student email", "Application ID"], rows.map((transaction) => [transaction.id, transaction.type, transaction.amount.toString(), transaction.currency, transaction.date.toISOString(), transaction.method, transaction.notes, transaction.relatedStudent?.id, transaction.relatedStudent ? `${transaction.relatedStudent.firstName} ${transaction.relatedStudent.lastName}` : "", transaction.relatedStudent?.email, transaction.relatedApplicationId]));
     }

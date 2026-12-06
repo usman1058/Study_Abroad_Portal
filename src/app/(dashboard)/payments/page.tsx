@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/session";
 import { prisma } from "@/lib/db";
-import { studentScopeWhere } from "@/lib/permissions";
+import { studentScopeWhere, transactionScopeWhere } from "@/lib/permissions";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { TRANSACTION_TYPES } from "@/lib/constants";
@@ -219,12 +219,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
 
   // Partner view — payments scoped to the actor's hierarchy.
   const studentScope = studentScopeWhere(user);
-  const scopeWhere =
-    user.role === "AGENCY"
-      ? { OR: [{ relatedStudent: studentScope }, { relatedAgencyId: user.id }] }
-      : user.role === "SUPER_ADMIN" || user.role === "MANAGER"
-        ? {}
-        : { relatedStudent: studentScope };
+  const scopeWhere = transactionScopeWhere(user);
 
   const typeFilter = TRANSACTION_TYPES.includes(typeParam ?? "") ? (typeParam as TransactionType) : undefined;
   const where = {

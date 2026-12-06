@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { createNotification } from "@/lib/audit";
 import { daysUntil } from "@/lib/utils";
+import { getStudentSupportRecipients } from "@/lib/student-notifications";
 
 // This route is public at the edge. A request header alone is forgeable, so a
 // configured secret is mandatory for both Vercel and local invocations.
@@ -42,8 +43,9 @@ export async function GET(req: NextRequest) {
     take: 50,
   });
   for (const app of staleApps) {
-    const student = await prisma.user.findUnique({ where: { id: app.studentId } });
-    const targetId = student?.assignedCounselorId ?? student?.createdById;
+    const support = await getStudentSupportRecipients(app.studentId);
+    const targetId = [support?.student.assignedCounselorId, support?.student.agencyOwnerId, support?.student.createdById]
+      .find((id) => id && support?.recipients.some((recipient) => recipient.id === id));
     if (!targetId) continue;
     try {
       if (await alreadyReminded(targetId, "system", "Application needs attention")) continue;

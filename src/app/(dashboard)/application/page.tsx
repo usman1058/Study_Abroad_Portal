@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { Plus } from "lucide-react";
 import { currentUser } from "@/lib/session";
 import { prisma } from "@/lib/db";
-import { studentScopeWhere } from "@/lib/permissions";
+import { studentScopeWhere, isAgencyOwner, agencyConsultantScope } from "@/lib/permissions";
 import { ApplicationCreateForm } from "@/components/application-create-form";
 import { APPLICATION_STAGES } from "@/lib/constants";
 import { Badge } from "@/components/ui/badge";
@@ -52,15 +52,15 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
   const validStage = APPLICATION_STAGES.some((s) => s.value === stage) ? (stage as ApplicationStage) : null;
   const sortKey = (Object.keys(SORTS) as (keyof typeof SORTS)[]).find((key) => key === sort) ?? "updated_desc";
 
-  const canFilterConsultant = user.role === "SUPER_ADMIN" || user.role === "MANAGER";
+  const canFilterConsultant = user.role === "SUPER_ADMIN" || isAgencyOwner(user.role);
   const selectedConsultant = canFilterConsultant && typeof rawConsultant === "string" && /^[\w-]{1,64}$/.test(rawConsultant) && rawConsultant !== "unassigned"
-    ? await prisma.user.findFirst({ where: { id: rawConsultant, role: "COUNSELOR" }, select: { id: true, firstName: true, lastName: true } })
+    ? await prisma.user.findFirst({ where: { id: rawConsultant, ...agencyConsultantScope(user) }, select: { id: true, firstName: true, lastName: true } })
     : null;
   const consultant = selectedConsultant?.id ?? (canFilterConsultant && rawConsultant === "unassigned" ? "unassigned" : "");
   const consultantLabel = selectedConsultant ? `${selectedConsultant.firstName} ${selectedConsultant.lastName}` : "Unassigned";
   const scope: Prisma.ApplicationWhereInput = consultant
     ? { student: { ...studentScopeWhere(user), assignedCounselorId: consultant === "unassigned" ? null : consultant } }
-    : canFilterConsultant ? {} : { student: studentScopeWhere(user) };
+    : user.role === "SUPER_ADMIN" ? {} : { student: studentScopeWhere(user) };
   const selectedWork = getCaseQueue(rawWork);
   const work = selectedWork?.key ?? (rawWork === "active" || rawWork === "recent-enrollments" ? rawWork : "");
   const workLabel = selectedWork?.label ?? (work === "active" ? "Active cases" : "Enrolled in the last 30 days");

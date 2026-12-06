@@ -2,9 +2,10 @@ import type { ApplicationStage, DocumentStatus, Role } from "@/generated/prisma/
 
 export const ROLE_LABELS: Record<Role, string> = {
   SUPER_ADMIN: "Super Admin",
-  MANAGER: "Manager",
+  MANAGER: "Agency Owner",
   COUNSELOR: "Counselor",
-  AGENCY: "Agency",
+  AGENCY: "Agency Owner",
+  PLATFORM_STAFF: "Platform Staff",
   STUDENT: "Student",
 };
 
@@ -24,6 +25,7 @@ export function roleOptionLabel(role: Role): string {
 export const ROLE_RANK: Record<Role, number> = {
   SUPER_ADMIN: 100,
   MANAGER: 60,
+  PLATFORM_STAFF: 0,
   AGENCY: 40,
   COUNSELOR: 30,
   STUDENT: 10,

@@ -48,6 +48,7 @@ export async function POST(req: NextRequest) {
         lastName,
         phone,
         status: "active",
+        platformManaged: true,
         assignedCounselorId: admin?.id ?? null,
       },
       select: { id: true, email: true },

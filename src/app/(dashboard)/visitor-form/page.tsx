@@ -14,7 +14,7 @@ const statuses = ["NEW", "CONTACTED", "CONVERTED", "CLOSED"] as const;
 
 export default async function VisitorFormPage({ searchParams }: { searchParams: Promise<{ status?: string; page?: string }> }) {
   const user = await currentUser();
-  if (!user || !["SUPER_ADMIN", "MANAGER"].includes(user.role)) redirect("/home");
+  if (!user || user.role !== "SUPER_ADMIN") redirect("/home");
 
   const params = await searchParams;
   const status = statuses.includes(params.status as typeof statuses[number]) ? params.status as typeof statuses[number] : "";

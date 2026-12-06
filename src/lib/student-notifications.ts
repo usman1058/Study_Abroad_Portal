@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { canAccessStudent } from "@/lib/permissions";
 
 /** Resolve only the student's direct owner, assigned counselor and admins. */
 export async function getStudentSupportRecipients(studentId: string) {
@@ -11,22 +12,26 @@ export async function getStudentSupportRecipients(studentId: string) {
       lastName: true,
       assignedCounselorId: true,
       createdById: true,
-      assignedCounselor: { select: { createdById: true } },
+      agencyOwnerId: true,
+      role: true,
     },
   });
   if (!student) return null;
 
   const ids = new Set<string>();
-  for (const id of [student.assignedCounselorId, student.createdById, student.assignedCounselor?.createdById]) {
+  for (const id of [student.assignedCounselorId, student.createdById, student.agencyOwnerId]) {
     if (id) ids.add(id);
   }
   const admins = await prisma.user.findMany({ where: { role: "SUPER_ADMIN", status: "active" }, select: { id: true } });
   for (const admin of admins) ids.add(admin.id);
 
-  const recipients = await prisma.user.findMany({
-    where: { id: { in: [...ids] }, status: "active" },
-    select: { id: true, email: true },
+  const candidates = await prisma.user.findMany({
+    where: { id: { in: [...ids] }, status: "active", role: { not: "PLATFORM_STAFF" } },
+    select: { id: true, email: true, role: true, agencyOwnerId: true },
   });
+  const recipients = (await Promise.all(candidates.map(async (candidate) =>
+    await canAccessStudent(candidate, student) ? { id: candidate.id, email: candidate.email } : null
+  ))).filter((candidate) => candidate !== null);
 
   return {
     student,

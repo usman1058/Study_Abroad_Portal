@@ -15,19 +15,19 @@ export type StudentSupportContact = {
 export async function getStudentSupportContacts(studentId: string): Promise<StudentSupportContact[]> {
   const student = await prisma.user.findUnique({
     where: { id: studentId },
-    select: { assignedCounselorId: true },
+    select: { assignedCounselorId: true, agencyOwnerId: true },
   });
   if (!student) return [];
 
   const assigned = student.assignedCounselorId
     ? await prisma.user.findUnique({
         where: { id: student.assignedCounselorId },
-        select: { id: true, firstName: true, lastName: true, role: true, status: true },
+        select: { id: true, firstName: true, lastName: true, role: true, status: true, agencyOwnerId: true },
       })
     : null;
 
   const contacts: StudentSupportContact[] = [];
-  if (assigned?.role === "COUNSELOR" && assigned.status === "active") {
+  if (assigned?.role === "COUNSELOR" && assigned.status === "active" && assigned.agencyOwnerId === student.agencyOwnerId) {
     contacts.push({ ...assigned, role: "COUNSELOR", label: "Consultant" });
   }
 

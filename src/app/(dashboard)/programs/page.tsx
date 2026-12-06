@@ -87,7 +87,7 @@ export default async function ProgramsPage({ searchParams }: { searchParams: Sea
     select: { programId: true },
   }) : [];
   const isSuperAdmin = user.role === "SUPER_ADMIN";
-  const canViewAnalytics = isSuperAdmin || user.role === "MANAGER";
+  const canViewAnalytics = isSuperAdmin;
   const me = isStudent
     ? await prisma.user.findUnique({
         where: { id: user.id },

@@ -3,10 +3,9 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { ok, fail, requireUser, serverError } from "@/lib/api";
-import { creatableRoles, canManageUser, studentScopeWhere } from "@/lib/permissions";
+import { creatableRoles, canManageUser, isAgencyOwner, ownerForNewMember, userDirectoryScope } from "@/lib/permissions";
 import { logAudit, createNotification } from "@/lib/audit";
 import { parsePaginationParams, buildPaginatedQuery, paginateResults } from "@/lib/pagination";
-import type { Role } from "@/generated/prisma/client";
 import { requiredName, emailField, passwordField, optionalText } from "@/lib/validation";
 import { sendCredentialsEmail, sendStaffNewStudentEmail } from "@/lib/mail";
 import { getStudentSupportRecipients } from "@/lib/student-notifications";
@@ -29,7 +28,7 @@ const createSchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
-    const { error, user } = await requireUser();
+    const { error, user } = await requireUser({ staff: "students:create" });
     if (error) return error;
     if (user.role === "STUDENT") return fail("Forbidden", 403);
 
@@ -37,8 +36,8 @@ export async function POST(req: NextRequest) {
     const parsed = createSchema.safeParse(body);
     if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Invalid input", 422);
 
-    const data = parsed.data;
-    const allowed = creatableRoles(user.role);
+    const data = { ...parsed.data, role: parsed.data.role === "MANAGER" ? "AGENCY" as const : parsed.data.role };
+    const allowed = user.role === "PLATFORM_STAFF" ? ["STUDENT"] : creatableRoles(user.role);
     if (!allowed.includes(data.role)) return fail("You cannot create users with this role", 403);
 
     const email = data.email.toLowerCase().trim();
@@ -48,27 +47,27 @@ export async function POST(req: NextRequest) {
     const actor = await prisma.user.findUnique({ where: { id: user.id } });
     if (!actor) return fail("Unauthorized", 401);
 
-    // Target must be below the actor in the hierarchy.
-    if (!(actor.role === "SUPER_ADMIN" && data.role === "SUPER_ADMIN") && !canManageUser(actor, { id: "placeholder", role: data.role })) {
+    if (user.role !== "PLATFORM_STAFF" && !(user.role === "SUPER_ADMIN" && data.role === "SUPER_ADMIN") && !canManageUser(actor, { id: "placeholder", role: data.role })) {
       return fail("You cannot create this role", 403);
     }
 
     let assignedCounselorId = data.assignedCounselorId || null;
+    if (user.role === "PLATFORM_STAFF" && assignedCounselorId) return fail("Platform staff cannot reassign students.", 403);
     if (data.role === "STUDENT" && !assignedCounselorId) {
       if (actor.role === "COUNSELOR") {
         assignedCounselorId = actor.id;
-      } else {
+      } else if (actor.role === "SUPER_ADMIN") {
         const admin = await prisma.user.findFirst({ where: { role: "SUPER_ADMIN" }, select: { id: true }, orderBy: { createdAt: "asc" } });
         assignedCounselorId = admin?.id ?? null;
       }
     }
     if (data.assignedCounselorId) {
       if (data.role !== "STUDENT") return fail("Only students can have an assigned counselor", 422);
-      const counselor = await prisma.user.findUnique({ where: { id: data.assignedCounselorId }, select: { id: true, role: true, createdById: true } });
-      if (!counselor || counselor.role !== "COUNSELOR") return fail("Invalid counselor", 422);
+      const counselor = await prisma.user.findUnique({ where: { id: data.assignedCounselorId }, select: { id: true, role: true, agencyOwnerId: true, status: true } });
+      if (!counselor || counselor.role !== "COUNSELOR" || counselor.status !== "active") return fail("Invalid counselor", 422);
       if (actor.role === "COUNSELOR" && counselor.id !== actor.id) return fail("Counselors may only assign students to themselves", 403);
       // An agency may only assign a student to one of its own application officers.
-      if (actor.role === "AGENCY" && counselor.createdById !== actor.id) return fail("Agencies may only assign their own application officers", 403);
+      if (counselor.agencyOwnerId !== ownerForNewMember(actor)) return fail("Choose a consultant from the same workspace", 403);
     }
 
     const passwordHash = await bcrypt.hash(data.password, 12);
@@ -86,6 +85,8 @@ export async function POST(req: NextRequest) {
         companyName: data.companyName || null,
         assignedCounselorId: assignedCounselorId || null,
         createdById: actor.id,
+        agencyOwnerId: ownerForNewMember(actor),
+        platformManaged: data.role === "STUDENT" && ownerForNewMember(actor) === null,
 
         status: "active",
       },
@@ -139,14 +140,7 @@ export async function GET(req: NextRequest) {
 
     const { cursor, limit } = parsePaginationParams(req, 50, 100);
 
-    const where =
-      user.role === "SUPER_ADMIN"
-        ? {}
-        : user.role === "MANAGER"
-          ? { role: { not: "SUPER_ADMIN" as const } }
-          : user.role === "AGENCY"
-            ? { role: { in: ["STUDENT", "COUNSELOR"] as Role[] }, createdById: user.id }
-            : studentScopeWhere(user);
+    const where = userDirectoryScope(user);
 
     const baseQuery = {
       where,

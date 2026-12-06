@@ -91,7 +91,7 @@ export function LoginForm({
       if (!role) throw new Error("Session is unavailable");
       setTwoFactorRequired(false);
       const fallback = role === "STUDENT" ? "/student-home" : "/home";
-      const destination = role === "SUPER_ADMIN" && !session.user.mfaVerified ? "/two-factor/setup" : safeNextPath(nextPath) ?? fallback;
+      const destination = role === "PLATFORM_STAFF" ? "/staff-workspace" : role === "SUPER_ADMIN" && !session.user.mfaVerified ? "/two-factor/setup" : safeNextPath(nextPath) ?? fallback;
       if (showWorkspaceLoading) {
         window.location.replace(destination);
         navigating = true;

@@ -3,13 +3,14 @@ import { currentUser } from "@/lib/session";
 import { prisma } from "@/lib/db";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatCurrency, formatDate, humanize } from "@/lib/utils";
+import { isAgencyOwner, studentScopeWhere } from "@/lib/permissions";
 
 export default async function UserAnalyticsPage({ params }: { params: Promise<{ id: string }> }) {
   const actor = await currentUser(); if (!actor) redirect("/");
   // Payment/application analytics are not visible to partner roles.
-  if (actor.role !== "SUPER_ADMIN" && actor.role !== "MANAGER") redirect("/users");
+  if (actor.role !== "SUPER_ADMIN" && !isAgencyOwner(actor.role)) redirect("/users");
   const { id } = await params;
-  const user = await prisma.user.findUnique({ where: { id }, include: { applications: { select: { stage: true, createdAt: true } }, studentTransactions: { select: { amount: true, type: true, currency: true, date: true } }, notifications: { select: { createdAt: true }, orderBy: { createdAt: "desc" }, take: 1 }, shortCourseEnrollments: { select: { status: true } } } });
+  const user = await prisma.user.findFirst({ where: { id, ...studentScopeWhere(actor) }, include: { applications: { select: { stage: true, createdAt: true } }, studentTransactions: { select: { amount: true, type: true, currency: true, date: true } }, notifications: { select: { createdAt: true }, orderBy: { createdAt: "desc" }, take: 1 }, shortCourseEnrollments: { select: { status: true } } } });
   if (!user) return <Card><CardContent className="p-8 text-center">User not found.</CardContent></Card>;
   if (user.role !== "STUDENT") return <Card><CardContent className="p-8 text-center text-ink-muted">Analytics are only available for students.</CardContent></Card>;
   const totals = new Map<string, number>();

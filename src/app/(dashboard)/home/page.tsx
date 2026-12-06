@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { currentUser } from "@/lib/session";
 import { prisma } from "@/lib/db";
-import { studentScopeWhere } from "@/lib/permissions";
+import { studentScopeWhere, isAgencyOwner } from "@/lib/permissions";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { APPLICATION_STAGES, ROLE_LABELS } from "@/lib/constants";
@@ -45,9 +45,9 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   });
   const studentScope = studentScopeWhere(user);
   const admin = user.role === "SUPER_ADMIN";
-  const redesignedStaff = user.role === "MANAGER" || user.role === "COUNSELOR";
-  const canManageUsers = user.role === "SUPER_ADMIN" || user.role === "MANAGER";
-  const canSeeReports = user.role === "SUPER_ADMIN" || user.role === "MANAGER";
+  const redesignedStaff = isAgencyOwner(user.role) || user.role === "COUNSELOR";
+  const canManageUsers = user.role === "SUPER_ADMIN" || isAgencyOwner(user.role);
+  const canSeeReports = user.role === "SUPER_ADMIN" || isAgencyOwner(user.role);
 
   const [leadsThisWeek, appsInProgress, pendingDocs, visaApps, recentApps, unreadNotifs, totalStudents, activePrograms, courseEnrollments, revenueByCurrencyRows, advertisements, stageStats] = await Promise.all([
     prisma.user.count({ where: { ...studentScope, createdAt: { gte: weekAgo } } }),
@@ -101,9 +101,9 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     ))}</ul>
   );
 
-  if (user.role === "MANAGER" || user.role === "COUNSELOR") {
+  if (isAgencyOwner(user.role) || user.role === "COUNSELOR") {
     const { queue, team } = await searchParams;
-    const manager = user.role === "MANAGER";
+    const manager = isAgencyOwner(user.role);
     const selectedQueue = getCaseQueue(queue) ?? CASE_QUEUES[0];
     const [reviewQueue, consultants, queueCounts, unassigned] = await Promise.all([
       prisma.application.findMany({
@@ -119,7 +119,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           _count: { select: { documents: { where: { status: "REJECTED" } } } },
         },
       }),
-      manager ? consultantWorkload(now) : [],
+      manager ? consultantWorkload(now, user.id) : [],
       Promise.all(CASE_QUEUES.map(async ({ key }) => [key, await prisma.application.count({
         where: { student: studentScope, ...caseQueueFilter(key, now) },
       })] as const)),
@@ -129,7 +129,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       } }) : 0,
     ]);
     return <StaffDashboard
-      role={user.role}
+      role={manager ? "AGENCY" : "COUNSELOR"}
       studentCount={totalStudents}
       newStudents={leadsThisWeek}
       activeApplications={appsInProgress}

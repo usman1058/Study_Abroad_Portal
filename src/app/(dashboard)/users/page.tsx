@@ -2,10 +2,10 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/session";
 import { prisma } from "@/lib/db";
-import { creatableRoles } from "@/lib/permissions";
+import { creatableRoles, isAgencyOwner, agencyConsultantScope, userDirectoryScope } from "@/lib/permissions";
 import { ROLE_LABELS, roleOptionLabel } from "@/lib/constants";
 import { UserForm } from "@/components/user-form";
-import { AdminCreator } from "@/components/admin-creator";
+
 import { InviteLinkForm } from "@/components/invite-link-form";
 import { DeleteButton } from "@/components/delete-button";
 import { ApproveButton } from "@/components/approve-button";
@@ -30,14 +30,15 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
   const accountCreationRoles = user.role === "SUPER_ADMIN" ? allowed.filter((role) => role !== "SUPER_ADMIN" && role !== "MANAGER") : allowed;
   const params = await searchParams;
   const q = (params.q ?? "").trim().slice(0, 100);
-  const visibleRoles: Role[] = user.role === "SUPER_ADMIN" ? ["SUPER_ADMIN", "MANAGER", "COUNSELOR", "AGENCY", "STUDENT"] : user.role === "MANAGER" ? ["MANAGER", "COUNSELOR", "AGENCY", "STUDENT"] : user.role === "AGENCY" ? ["COUNSELOR", "STUDENT"] : ["STUDENT"];
-  const roleFilter = visibleRoles.includes(params.role as Role) ? params.role : "";
+  const visibleRoles: Role[] = user.role === "SUPER_ADMIN" ? ["SUPER_ADMIN", "AGENCY", "COUNSELOR", "STUDENT"] : isAgencyOwner(user.role) ? ["COUNSELOR", "STUDENT"] : ["STUDENT"];
+  const requestedRole = params.role === "MANAGER" ? "AGENCY" : params.role;
+  const roleFilter = visibleRoles.includes(requestedRole as Role) ? requestedRole : "";
   const consultantsView = roleFilter === "COUNSELOR";
   const statusFilter = ["active", "pending", "inactive", "review"].includes(params.status ?? "") ? params.status : "";
   const parsedPage = Number(params.page);
   const requestedPage = Number.isSafeInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
   const searchWhere = q ? { OR: [{ id: { contains: q, mode: "insensitive" as const } }, { firstName: { contains: q, mode: "insensitive" as const } }, { lastName: { contains: q, mode: "insensitive" as const } }, { email: { contains: q, mode: "insensitive" as const } }, { companyName: { contains: q, mode: "insensitive" as const } }] } : {};
-  const baseWhere: Prisma.UserWhereInput = { AND: [visibleUserScope(user), searchWhere, ...(roleFilter ? [{ role: roleFilter as Role }] : [])] };
+  const baseWhere: Prisma.UserWhereInput = { AND: [userDirectoryScope(user), searchWhere, ...(roleFilter ? [{ role: roleFilter as Role }] : [])] };
   const needsReviewWhere: Prisma.UserWhereInput = { AND: [baseWhere, { OR: [
     { status: "pending" },
     { role: "AGENCY", partnerDocuments: { some: { status: { not: "VERIFIED" } } } },
@@ -45,10 +46,10 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
   const listWhere: Prisma.UserWhereInput = statusFilter === "review" ? needsReviewWhere : statusFilter ? { AND: [baseWhere, { status: statusFilter }] } : baseWhere;
 
   const [counselors, inviteLinks, inviteCount, userCount, activeCount, pendingCount, inactiveCount, reviewCount] = await Promise.all([
-    user.role === "AGENCY"
-      ? prisma.user.findMany({ where: { role: "COUNSELOR", createdById: user.id }, select: { id: true, firstName: true, lastName: true } })
-      : ["SUPER_ADMIN", "MANAGER"].includes(user.role)
-        ? prisma.user.findMany({ where: { role: "COUNSELOR" }, select: { id: true, firstName: true, lastName: true } })
+    isAgencyOwner(user.role)
+      ? prisma.user.findMany({ where: { ...agencyConsultantScope(user), status: "active" }, select: { id: true, firstName: true, lastName: true } })
+      : user.role === "SUPER_ADMIN"
+        ? prisma.user.findMany({ where: { role: "COUNSELOR", agencyOwnerId: null, status: "active" }, select: { id: true, firstName: true, lastName: true } })
         : Promise.resolve([]),
     prisma.inviteLink.findMany({
       where: { createdById: user.id },
@@ -66,12 +67,12 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
   const pageCount = Math.max(1, Math.ceil(userCount / USER_PAGE_SIZE));
   if (userCount > 0 && requestedPage > pageCount) redirect(`/users?${new URLSearchParams({ ...(q ? { q } : {}), ...(roleFilter ? { role: roleFilter } : {}), ...(statusFilter ? { status: statusFilter } : {}), ...(pageCount > 1 ? { page: String(pageCount) } : {}) })}`);
   const visibleUsers = await prisma.user.findMany({ where: listWhere, include: { partnerDocuments: { select: { type: true, status: true } } }, orderBy: [{ role: "asc" }, { firstName: "asc" }, { lastName: "asc" }], skip: (requestedPage - 1) * USER_PAGE_SIZE, take: USER_PAGE_SIZE });
-  const roleOrder: Role[] = ["SUPER_ADMIN", "MANAGER", "COUNSELOR", "AGENCY", "STUDENT"];
-  const roleSectionLabels: Record<Role, string> = { SUPER_ADMIN: "Administrators", MANAGER: "Managers", COUNSELOR: "Consultants", AGENCY: "Partner institutes", STUDENT: "Students" };
-  const userGroups = roleOrder.map((role) => ({ role, label: roleSectionLabels[role], users: visibleUsers.filter((record) => record.role === role) })).filter((group) => group.users.length > 0);
+  const roleOrder: Role[] = ["SUPER_ADMIN", "AGENCY", "COUNSELOR", "STUDENT"];
+  const roleSectionLabels: Record<Role, string> = { SUPER_ADMIN: "Administrators", MANAGER: "Managers", COUNSELOR: "Consultants", AGENCY: "Agency owners", STUDENT: "Students", PLATFORM_STAFF: "Platform staff" };
+  const userGroups = roleOrder.map((role) => ({ role, label: roleSectionLabels[role], users: visibleUsers.filter((record) => record.role === role || (role === "AGENCY" && record.role === "MANAGER")) })).filter((group) => group.users.length > 0);
   // Only students, super admins and managers have a detail page for non-student
   // accounts (for example an agency's application officer).
-  const canOpenDetail = (role: string) => role === "STUDENT" || user.role === "SUPER_ADMIN" || user.role === "MANAGER" || (user.role === "AGENCY" && role === "COUNSELOR");
+  const canOpenDetail = (role: string) => role === "STUDENT" || user.role === "SUPER_ADMIN" || (isAgencyOwner(user.role) && role === "COUNSELOR");
   const query = (page?: number) => {
     const next = new URLSearchParams();
     if (q) next.set("q", q);
@@ -102,6 +103,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
           <div className="min-w-0 max-w-2xl">
             <p className="mb-2 flex items-center gap-2 text-sm font-semibold text-ink-muted"><Users aria-hidden="true" className="size-4" /> Workspace access</p>
             <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{consultantsView ? "Consultant directory" : "Users"}</h1>
+            {user.role === "SUPER_ADMIN" && <Link href="/staff-management" className="portal-secondary mt-3">Manage platform staff</Link>}
             <p className="mt-2 max-w-xl text-sm leading-6 text-ink-muted">{consultantsView ? "Find a consultant by name, email, or company. Open their profile to see the students they manage." : "Manage people, account access, and approvals. Search by name, email, ID, or company."}</p>
             {consultantsView && <nav className="mt-3 flex flex-wrap gap-2" aria-label="Consultant directory shortcuts">
               <a href="#account-directory" className="portal-primary">Jump to consultants</a>
@@ -133,11 +135,11 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
         { value: "review", label: "Needs review", count: reviewCount },
       ].map((filter) => <Link key={filter.value || "all"} href={statusHref(filter.value)} aria-current={statusFilter === filter.value ? "page" : undefined} className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl border px-3 text-sm font-semibold ${statusFilter === filter.value ? "border-brand-400 bg-brand-50 text-brand-800 dark:border-brand-700 dark:bg-brand-900 dark:text-brand-200" : "border-line-strong bg-white text-ink-muted hover:bg-canvas dark:border-navy-700 dark:bg-navy-900"}`}><span>{filter.label}</span><span className="rounded-full bg-white/80 px-2 py-0.5 text-xs text-ink-muted dark:bg-navy-800">{filter.count}</span></Link>)}</nav></section>
 
-      {user.role === "SUPER_ADMIN" && <AdminCreator allowedRoles={allowed} />}
+
 
       {accountCreationRoles.length > 0 && <UserForm allowedRoles={accountCreationRoles} counselors={counselors.map((c) => ({ id: c.id, label: `${c.firstName} ${c.lastName}` }))} />}
 
-      <InviteLinkForm roles={allowed.filter((role) => role !== "AGENCY" && role !== "SUPER_ADMIN")} />
+      <InviteLinkForm roles={allowed.filter((role) => role !== "SUPER_ADMIN")} />
 
       <Card>
         <CardHeader>
@@ -197,7 +199,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
 type ListedUser = Prisma.UserGetPayload<{ include: { partnerDocuments: { select: { type: true; status: true } } } }>;
 
 function hasPartnerDocuments(user: ListedUser) {
-  return user.role === "AGENCY" && user.partnerDocuments.length > 0;
+  return isAgencyOwner(user.role) && user.partnerDocuments.length > 0;
 }
 
 function PartnerDocumentReviewButton({ user }: { user: ListedUser }) {
@@ -214,16 +216,6 @@ function UserAccountRows({ users, currentRole, allowedRoles, canOpenDetail }: { 
     <ul className="divide-y divide-line lg:hidden">{users.map((u) => <li key={u.id} className="space-y-2 py-4"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><CopyRecordId id={u.id} />{canOpenDetail(u.role) ? <Link href={`/users/${u.id}`} className="inline-flex min-h-7 items-center font-semibold hover:underline">{u.userTitle ? `${u.userTitle} ` : ""}{fullName(u)}</Link> : <span className="inline-flex min-h-7 items-center font-semibold">{u.userTitle ? `${u.userTitle} ` : ""}{fullName(u)}</span>}<p className="break-all text-xs text-ink-muted">{u.email}</p>{hasPartnerDocuments(u) && <div className="mt-2"><PartnerDocumentReviewButton user={u} /></div>}</div><Badge tone={u.role === "AGENCY" ? "brand" : u.role === "STUDENT" ? "green" : "slate"}>{roleOptionLabel(u.role)}</Badge></div><div className="flex flex-wrap items-center justify-between gap-2"><span className="text-xs text-ink-muted">{u.phone ?? "No phone"} · {u.status}</span><div className="flex flex-wrap gap-2">{u.status === "pending" && <ApproveButton userId={u.id} email={u.email} disabled={u.role === "AGENCY" && !partnerDocumentsReady(u)} />}{u.role !== "SUPER_ADMIN" && !(currentRole === "AGENCY" && u.role === "STUDENT") && allowedRoles.some((candidate) => candidate !== u.role) && <UserRoleEditor userId={u.id} role={u.role} allowedRoles={allowedRoles} />}<DeleteButton endpoint={`/api/users/${u.id}`} confirmText={`Delete ${u.email}?`} label="Delete" /></div></div></li>)}</ul>
     <div className="hidden min-w-0 max-w-full overflow-x-auto lg:block" tabIndex={0} role="region" aria-label="User accounts table"><table className="w-full text-sm"><thead><tr className="border-b border-line text-left text-xs uppercase text-ink-muted dark:border-navy-700"><th scope="col" className="pb-2 pr-4">ID</th><th scope="col" className="pb-2 pr-4">Name</th><th scope="col" className="pb-2 pr-4">Email</th><th scope="col" className="pb-2 pr-4">Role</th><th scope="col" className="pb-2 pr-4">Phone</th><th scope="col" className="pb-2 pr-4">Status</th><th scope="col" className="pb-2 pr-4">Created</th><th scope="col" className="pb-2 text-right">Actions</th></tr></thead><tbody className="divide-y divide-line dark:divide-navy-700">{users.map((u) => <tr key={u.id} className="hover:bg-canvas dark:hover:bg-navy-800/40"><td className="py-2.5 pr-4"><CopyRecordId id={u.id} /></td><td className="py-2.5 pr-4">{canOpenDetail(u.role) ? <Link href={`/users/${u.id}`} className="inline-flex min-h-7 items-center font-semibold hover:underline">{u.userTitle ? `${u.userTitle} ` : ""}{fullName(u)}</Link> : <span className="inline-flex min-h-7 items-center font-semibold">{u.userTitle ? `${u.userTitle} ` : ""}{fullName(u)}</span>}</td><td className="py-2.5 pr-4 text-ink-muted">{u.email}</td><td className="py-2.5 pr-4"><Badge tone={u.role === "AGENCY" ? "brand" : u.role === "STUDENT" ? "green" : "slate"}>{roleOptionLabel(u.role)}</Badge></td><td className="py-2.5 pr-4 text-ink-muted">{u.phone ?? "—"}</td><td className="py-2.5 pr-4"><Badge tone={u.status === "active" ? "green" : u.status === "pending" ? "amber" : "red"}>{u.status}</Badge></td><td className="py-2.5 pr-4 text-ink-muted">{formatDate(u.createdAt)}</td><td className="py-2.5 text-right"><div className="flex items-center justify-end gap-2">{hasPartnerDocuments(u) && <PartnerDocumentReviewButton user={u} />}{u.status === "pending" && <ApproveButton userId={u.id} email={u.email} disabled={u.role === "AGENCY" && !partnerDocumentsReady(u)} />}{u.role !== "SUPER_ADMIN" && !(currentRole === "AGENCY" && u.role === "STUDENT") && allowedRoles.some((candidate) => candidate !== u.role) && <UserRoleEditor userId={u.id} role={u.role} allowedRoles={allowedRoles} />}<DeleteButton endpoint={`/api/users/${u.id}`} confirmText={`Delete ${u.email}?`} label="Delete" /></div></td></tr>)}</tbody></table></div>
   </>;
-}
-
-function visibleUserScope(user: { id: string; role: string }): Prisma.UserWhereInput {
-  if (user.role === "SUPER_ADMIN" || user.role === "MANAGER") {
-    return user.role === "SUPER_ADMIN" ? {} : { role: { not: "SUPER_ADMIN" } };
-  }
-  if (user.role === "AGENCY") {
-    return { role: { in: ["STUDENT", "COUNSELOR"] }, createdById: user.id };
-  }
-  return { role: "STUDENT", assignedCounselorId: user.id };
 }
 
 function partnerDocumentsReady(user: { partnerDocuments: { type: string; status: string }[] }): boolean {

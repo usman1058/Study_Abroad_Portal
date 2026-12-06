@@ -9,7 +9,7 @@ export async function GET() {
   try {
     const { error, user } = await requireUser();
     if (error) return error;
-    if (user.role !== "SUPER_ADMIN" && user.role !== "MANAGER" && user.role !== "COUNSELOR") return fail("Country requests are not available for this account.", 403);
+    if (user.role !== "SUPER_ADMIN" && !["AGENCY", "MANAGER"].includes(user.role) && user.role !== "COUNSELOR") return fail("Country requests are not available for this account.", 403);
     const requests = await prisma.countryRequest.findMany({
       where: user.role === "SUPER_ADMIN" ? undefined : { requesterId: user.id },
       include: { requester: { select: { id: true, firstName: true, lastName: true, email: true, role: true } } },
@@ -24,7 +24,7 @@ export async function POST(request: Request) {
   try {
     const { error, user } = await requireUser();
     if (error) return error;
-    if (user.role !== "MANAGER" && user.role !== "COUNSELOR") return fail("Only managers and consultants can request a destination country.", 403);
+    if (!["AGENCY", "MANAGER"].includes(user.role) && user.role !== "COUNSELOR") return fail("Only managers and consultants can request a destination country.", 403);
     const parsed = z.object({ country: z.string().trim().min(2).max(80), reason: z.string().trim().max(500).optional() }).safeParse(await request.json());
     if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Country request is invalid.", 422);
     const country = parsed.data.country.replace(/\s+/g, " ");

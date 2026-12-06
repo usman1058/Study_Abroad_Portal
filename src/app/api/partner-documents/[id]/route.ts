@@ -7,7 +7,7 @@ import { readStoredFile, StorageError } from "@/lib/storage";
 type Params = { params: Promise<{ id: string }> };
 
 function canReview(role: string): boolean {
-  return role === "SUPER_ADMIN" || role === "MANAGER";
+  return role === "SUPER_ADMIN";
 }
 
 export async function GET(_req: NextRequest, { params }: Params) {

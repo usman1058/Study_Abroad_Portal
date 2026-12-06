@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { Role } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { ok, fail, requireUser, serverError } from "@/lib/api";
-import { canAccessStudent, creatableRoles } from "@/lib/permissions";
+import { canAccessStudent, creatableRoles, ownerForNewMember } from "@/lib/permissions";
 import { createNotification, logAudit } from "@/lib/audit";
 import { emailField, futureExpiry, requiredName } from "@/lib/validation";
 import { roleOptionLabel } from "@/lib/constants";
@@ -16,7 +16,7 @@ import { createPasswordResetToken } from "@/lib/password-reset";
 
 const accountInviteSchema = z.object({
   email: emailField(),
-  role: z.enum(["MANAGER", "COUNSELOR", "STUDENT"]),
+  role: z.enum(["MANAGER", "AGENCY", "COUNSELOR", "STUDENT"]).transform((role) => role === "MANAGER" ? "AGENCY" as const : role),
   firstName: requiredName(80),
   lastName: requiredName(80),
   expiresAt: futureExpiry(90),
@@ -32,7 +32,7 @@ const legacyGuestInviteSchema = z.object({
 });
 
 function allowedInviteRoles(role: Role): Role[] {
-  return creatableRoles(role).filter((candidate) => candidate === "MANAGER" || candidate === "COUNSELOR" || candidate === "STUDENT");
+  return creatableRoles(role).filter((candidate) => candidate === "AGENCY" || candidate === "COUNSELOR" || candidate === "STUDENT");
 }
 
 function baseUrl(): string {
@@ -64,7 +64,7 @@ export async function POST(req: NextRequest) {
       const assignedCounselorId = data.role === "STUDENT"
         ? user.role === "COUNSELOR"
           ? user.id
-          : (await prisma.user.findFirst({ where: { role: "SUPER_ADMIN" }, select: { id: true }, orderBy: { createdAt: "asc" } }))?.id ?? null
+          : user.role === "SUPER_ADMIN" ? user.id : null
         : null;
 
       const created = await prisma.$transaction(async (tx) => {
@@ -78,7 +78,8 @@ export async function POST(req: NextRequest) {
             lastName: data.lastName,
             status: "active",
             createdById: user.id,
-            assignedCounselorId,
+            assignedCounselorId, agencyOwnerId: ownerForNewMember(user),
+            platformManaged: data.role === "STUDENT" && ownerForNewMember(user) === null,
           },
           select: { id: true, role: true, email: true },
         });

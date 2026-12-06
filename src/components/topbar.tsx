@@ -13,13 +13,13 @@ import { CurrencySwitcher } from "@/components/currency";
 export function Topbar({ role, userName, userEmail, preferredCurrency = "MYR", onOpenNavigation, navigationTrigger, navigationOpen }: { role: Role; userName: string; userEmail: string; preferredCurrency?: string; onOpenNavigation?: () => void; navigationTrigger?: Ref<HTMLButtonElement>; navigationOpen?: boolean }) {
   const studentWorkspace = role === "STUDENT";
   const adminWorkspace = role === "SUPER_ADMIN";
-  const redesignedWorkspace = studentWorkspace || adminWorkspace || role === "MANAGER" || role === "COUNSELOR";
+  const redesignedWorkspace = studentWorkspace || adminWorkspace || ["AGENCY", "MANAGER", "COUNSELOR"].includes(role);
   const workspaceTitle = {
     STUDENT: "Student workspace",
     SUPER_ADMIN: "Admin workspace",
-    MANAGER: "Manager workspace",
+    MANAGER: "Agency owner workspace",
     COUNSELOR: "Consultant workspace",
-    AGENCY: "Partner workspace",
+    AGENCY: "Agency owner workspace", PLATFORM_STAFF: "Platform staff",
   }[role];
   const { theme, toggle } = useTheme();
   const { t } = useLang();

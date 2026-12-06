@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { Award, BookOpen, Building2, FileCheck2, FileText, GraduationCap, Users, Wallet } from "lucide-react";
 import { currentUser } from "@/lib/session";
 import { prisma } from "@/lib/db";
-import { studentScopeWhere } from "@/lib/permissions";
+import { studentScopeWhere, transactionScopeWhere } from "@/lib/permissions";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { formatCurrency, formatDate, humanize, toNum } from "@/lib/utils";
@@ -15,7 +15,7 @@ const STAGES: ApplicationStage[] = ["DRAFT", "SUBMITTED", "UNDER_REVIEW", "OFFER
 
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ period?: string }> }) {
   const user = await currentUser();
-  if (!user || (user.role !== "SUPER_ADMIN" && user.role !== "MANAGER")) redirect("/");
+  if (!user || (!["SUPER_ADMIN", "AGENCY", "MANAGER"].includes(user.role))) redirect("/");
   const params = await searchParams;
   const period = ["30", "90", "365", "all"].includes(params.period ?? "") ? params.period! : "30";
   const now = new Date();
@@ -26,7 +26,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const allScopedStudents: Prisma.UserWhereInput = studentScope;
   const applicationWhere: Prisma.ApplicationWhereInput = { student: studentScope, ...(dateFilter ? { createdAt: dateFilter } : {}) };
   const transactionWhere: Prisma.TransactionWhereInput = {
-    ...(user.role === "MANAGER" ? { relatedStudent: studentScope } : {}),
+    ...transactionScopeWhere(user),
     ...(dateFilter ? { date: dateFilter } : {}),
   };
   const enrollmentWhere: Prisma.ShortCourseEnrollmentWhereInput = {
@@ -57,8 +57,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     prisma.application.findMany({ where: trendWhere, select: { createdAt: true }, orderBy: { createdAt: "desc" }, take: 10000 }),
     prisma.application.groupBy({ by: ["programId"], where: applicationWhere, _count: { _all: true }, orderBy: { _count: { programId: "desc" } }, take: 8 }),
     prisma.application.findMany({ where: applicationWhere, select: { id: true, stage: true, createdAt: true, student: { select: { firstName: true, lastName: true, email: true } }, program: { select: { name: true, university: { select: { name: true } } } } }, orderBy: { createdAt: "desc" }, take: 10 }),
-    prisma.user.count({ where: { role: "AGENCY" } }),
-    prisma.user.count({ where: { role: "AGENCY", status: "pending" } }),
+    user.role === "SUPER_ADMIN" ? prisma.user.count({ where: { role: "AGENCY" } }) : 0,
+    user.role === "SUPER_ADMIN" ? prisma.user.count({ where: { role: "AGENCY", status: "pending" } }) : 0,
   ]);
   const topProgramRows = await prisma.program.findMany({ where: { id: { in: topPrograms.map((row) => row.programId) } }, select: { id: true, name: true, university: { select: { name: true } } } });
   const topProgramMap = new Map(topProgramRows.map((program) => [program.id, program]));
@@ -102,7 +102,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       <Metric icon={BookOpen} label="Active short courses" value={activeCourses} detail={`${enrollments} enrollments in period`} />
       <Metric icon={FileCheck2} label="Student documents" value={documents} detail="Uploaded in selected period" />
       <Metric icon={Wallet} label="Recorded transactions" value={transactions.reduce((sum, row) => sum + row._count._all, 0)} detail={`${paymentSummary.length} currencies`} />
-      <Metric icon={Building2} label="Partner institutions" value={partnerCount} detail={`${pendingPartnerCount} pending approval`} />
+      {user.role === "SUPER_ADMIN" && <Metric icon={Building2} label="Partner institutions" value={partnerCount} detail={`${pendingPartnerCount} pending approval`} />}
     </section>
 
     <section className="grid gap-6 xl:grid-cols-2">

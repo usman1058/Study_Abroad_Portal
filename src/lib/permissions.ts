@@ -1,5 +1,6 @@
 import type { Prisma, Role, User } from "@/generated/prisma/client";
 import { ROLE_RANK } from "@/lib/constants";
+import { prisma } from "@/lib/db";
 
 export type Section = {
   key: string;
@@ -11,6 +12,7 @@ export type Section = {
 
 export const SECTIONS: Section[] = [
   { key: "home", label: "Home", href: "/home", icon: "home", roles: ["SUPER_ADMIN", "MANAGER", "COUNSELOR", "AGENCY", "STUDENT"] },
+  { key: "staff-management", label: "Platform staff", href: "/staff-management", icon: "network", roles: ["SUPER_ADMIN"] },
   { key: "advertisements", label: "Advertisements", href: "/advertisements", icon: "megaphone", roles: ["SUPER_ADMIN"] },
   { key: "blog", label: "Blog", href: "/blog", icon: "newspaper", roles: ["SUPER_ADMIN"] },
   { key: "my-applications", label: "My Applications", href: "/my-applications", icon: "file", roles: ["STUDENT"] },
@@ -25,8 +27,8 @@ export const SECTIONS: Section[] = [
   { key: "partner-commissions", label: "Partner Commissions", href: "/partner-commissions", icon: "percent", roles: ["SUPER_ADMIN", "MANAGER", "AGENCY"] },
   { key: "transaction", label: "Transaction", href: "/transaction", icon: "wallet", roles: ["SUPER_ADMIN", "MANAGER", "AGENCY"] },
   { key: "documents", label: "Documents", href: "/documents", icon: "shield", roles: ["SUPER_ADMIN", "MANAGER", "COUNSELOR", "AGENCY", "STUDENT"] },
-  { key: "reports", label: "Reports", href: "/reports", icon: "chart", roles: ["SUPER_ADMIN", "MANAGER"] },
-  { key: "visitor-form", label: "Visitor Form", href: "/visitor-form", icon: "form", roles: ["SUPER_ADMIN", "MANAGER"] },
+  { key: "reports", label: "Reports", href: "/reports", icon: "chart", roles: ["SUPER_ADMIN", "MANAGER", "AGENCY"] },
+  { key: "visitor-form", label: "Visitor Form", href: "/visitor-form", icon: "form", roles: ["SUPER_ADMIN"] },
   { key: "my-shortlist", label: "Shortlists", href: "/my-shortlist", icon: "star", roles: ["STUDENT", "AGENCY", "COUNSELOR", "MANAGER", "SUPER_ADMIN"] },
   { key: "messages", label: "Messages", href: "/messages", icon: "message", roles: ["SUPER_ADMIN", "MANAGER", "COUNSELOR", "AGENCY", "STUDENT"] },
   { key: "payments", label: "Payments", href: "/payments", icon: "credit", roles: ["SUPER_ADMIN", "MANAGER", "COUNSELOR", "AGENCY"] },
@@ -41,89 +43,104 @@ export function sectionsForRole(role: Role): Section[] {
   );
 }
 
-export function canManageUser(actor: Pick<User, "id" | "role">, target: Pick<User, "id" | "role">): boolean {
-  if (target.role === "SUPER_ADMIN") return false;
+type Actor = Pick<User, "id" | "role"> & Partial<Pick<User, "agencyOwnerId">>;
+
+export function isAgencyOwner(role: Role) {
+  return role === "AGENCY" || role === "MANAGER";
+}
+
+export function ownerForNewMember(actor: Actor) {
+  return isAgencyOwner(actor.role) ? actor.id : actor.role === "COUNSELOR" ? actor.agencyOwnerId ?? null : null;
+}
+
+export function agencyConsultantScope(actor: Actor): Prisma.UserWhereInput {
+  return { role: "COUNSELOR", ...(actor.role === "SUPER_ADMIN" ? {} : { agencyOwnerId: actor.id }) };
+}
+
+export function userDirectoryScope(actor: Actor): Prisma.UserWhereInput {
+  if (actor.role === "SUPER_ADMIN") return { role: { not: "PLATFORM_STAFF" } };
+  if (isAgencyOwner(actor.role)) return { role: { in: ["STUDENT", "COUNSELOR"] }, agencyOwnerId: actor.id };
+  return studentScopeWhere(actor);
+}
+
+export function canManageUser(actor: Actor, target: Pick<User, "id" | "role">): boolean {
+  if (target.role === "SUPER_ADMIN" || target.role === "PLATFORM_STAFF" || actor.role === "PLATFORM_STAFF") return false;
   if (actor.role === "SUPER_ADMIN") return true;
-  // Agencies own their own staff (application officers / consultants) and the
-  // students they registered, but nothing above them in the hierarchy.
-  if (actor.role === "AGENCY") return target.role === "STUDENT" || target.role === "COUNSELOR";
+  if (isAgencyOwner(actor.role)) return target.role === "STUDENT" || target.role === "COUNSELOR";
   return ROLE_RANK[actor.role] > ROLE_RANK[target.role];
 }
 
-export async function canManageExistingUser(
-  actor: Pick<User, "id" | "role">,
-  target: Pick<User, "id" | "role" | "createdById" | "assignedCounselorId">,
-): Promise<boolean> {
-  if (target.role === "SUPER_ADMIN") return false;
+export async function canManageExistingUser(actor: Actor, target: Pick<User, "id" | "role"> & Partial<Pick<User, "createdById" | "assignedCounselorId">>): Promise<boolean> {
+  if (!canManageUser(actor, target)) return false;
   if (actor.role === "SUPER_ADMIN") return true;
-  if (actor.role === "MANAGER") return canManageUser(actor, target);
-  if (actor.role === "AGENCY") {
-    return target.createdById === actor.id && (target.role === "STUDENT" || target.role === "COUNSELOR");
-  }
   if (target.role === "STUDENT") return canAccessStudent(actor, target);
-  return false;
+  return isAgencyOwner(actor.role) && Boolean(await prisma.user.findFirst({
+    where: { id: target.id, ...agencyConsultantScope(actor) },
+    select: { id: true },
+  }));
 }
 
 export function creatableRoles(actor: Role): Role[] {
   switch (actor) {
-    case "SUPER_ADMIN":
-      return ["SUPER_ADMIN", "MANAGER", "AGENCY", "COUNSELOR", "STUDENT"];
+    case "SUPER_ADMIN": return ["SUPER_ADMIN", "AGENCY", "COUNSELOR", "STUDENT"];
     case "MANAGER":
-      return ["AGENCY", "COUNSELOR", "STUDENT"];
-    // Agencies add application officers/consultants and the students they
-    // manage. A student can be assigned to one of the agency's consultants.
-    case "AGENCY":
-      return ["COUNSELOR", "STUDENT"];
-    case "COUNSELOR":
-      return ["STUDENT"];
-    default:
-      return [];
+    case "AGENCY": return ["COUNSELOR", "STUDENT"];
+    case "COUNSELOR": return ["STUDENT"];
+    default: return [];
   }
 }
 
-export async function canAccessStudent(
-  actor: Pick<User, "id" | "role">,
-  student: Pick<User, "id" | "role" | "createdById" | "assignedCounselorId">,
-): Promise<boolean> {
-  if (actor.role === "SUPER_ADMIN" || actor.role === "MANAGER") return true;
-  if (student.id === actor.id) return true;
-  // Counselor access follows the explicit assignment, not who created the
-  // student. This keeps each consultant's applications and student data apart.
-  if (actor.role === "COUNSELOR") return student.assignedCounselorId === actor.id;
-  if (actor.role === "AGENCY") return student.createdById === actor.id;
-  return false;
+export function platformStudentScope(): Prisma.UserWhereInput {
+  return { role: "STUDENT", agencyOwnerId: null, platformManaged: true };
 }
 
-export function studentScopeWhere(actor: Pick<User, "id" | "role">): Prisma.UserWhereInput {
-  if (actor.role === "SUPER_ADMIN" || actor.role === "MANAGER") return { role: "STUDENT" };
-  // Keep list and dashboard queries aligned with the same assignment rule
-  // enforced by canAccessStudent and document authorization.
-  if (actor.role === "COUNSELOR") return { role: "STUDENT", assignedCounselorId: actor.id };
-  if (actor.role === "AGENCY") return { role: "STUDENT", createdById: actor.id };
+export function studentScopeWhere(actor: Actor): Prisma.UserWhereInput {
+  if (actor.role === "SUPER_ADMIN") return { role: "STUDENT" };
+  if (actor.role === "PLATFORM_STAFF") return platformStudentScope();
+  if (isAgencyOwner(actor.role)) return { role: "STUDENT", agencyOwnerId: actor.id };
+  if (actor.role === "COUNSELOR") return { role: "STUDENT", assignedCounselorId: actor.id, agencyOwnerId: actor.agencyOwnerId ?? null };
   return { role: "STUDENT", id: actor.id };
 }
 
-export function directDocumentStudentScopeWhere(actor: Pick<User, "id" | "role">): Prisma.UserWhereInput {
-  if (actor.role === "SUPER_ADMIN" || actor.role === "MANAGER") return { role: "STUDENT" };
-  if (actor.role === "AGENCY") return { role: "STUDENT", createdById: actor.id };
-  if (actor.role === "COUNSELOR") return { role: "STUDENT", assignedCounselorId: actor.id };
-  return { role: "STUDENT", id: actor.id };
-}
-
-export async function canAccessStudentDocuments(
-  actor: Pick<User, "id" | "role">,
-  student: Pick<User, "id" | "role" | "createdById" | "assignedCounselorId">,
-): Promise<boolean> {
+export async function canAccessStudent(actor: Actor, student: Pick<User, "id" | "role"> & Partial<Pick<User, "createdById" | "assignedCounselorId">>): Promise<boolean> {
   if (student.role !== "STUDENT") return false;
-  if (student.id === actor.id) return true;
-  if (actor.role === "SUPER_ADMIN" || actor.role === "MANAGER") return true;
-  if (actor.role === "AGENCY") return student.createdById === actor.id;
-  return actor.role === "COUNSELOR" && student.assignedCounselorId === actor.id;
+  if (actor.role === "SUPER_ADMIN" || student.id === actor.id) return true;
+  if (actor.role === "STUDENT") return false;
+  return Boolean(await prisma.user.findFirst({ where: { ...studentScopeWhere(actor), id: student.id }, select: { id: true } }));
 }
 
-export function counselorOversightScopeWhere(actor: Pick<User, "id" | "role">): Prisma.UserWhereInput | null {
-  if (actor.role !== "MANAGER") return null;
-  return { role: "STUDENT", assignedCounselor: { createdById: actor.id } };
+export const directDocumentStudentScopeWhere = studentScopeWhere;
+export const canAccessStudentDocuments = canAccessStudent;
+
+export function transactionScopeWhere(actor: Actor): Prisma.TransactionWhereInput {
+  if (actor.role === "SUPER_ADMIN") return {};
+  const student = studentScopeWhere(actor);
+  const owner = ownerForNewMember(actor);
+  return {
+    AND: [
+      isAgencyOwner(actor.role)
+        ? { OR: [{ relatedStudent: student }, { relatedAgencyId: actor.id }, { relatedApplication: { student } }] }
+        : { relatedStudent: student },
+      { OR: [{ relatedStudentId: null }, { relatedStudent: student }] },
+      { OR: [{ relatedApplicationId: null }, { relatedApplication: { student } }] },
+      ...(actor.role === "STUDENT" ? [] : [
+        { OR: [{ relatedAgencyId: null }, ...(owner ? [{ relatedAgencyId: owner }] : [])] },
+      ]),
+    ],
+  };
+}
+
+export function workspaceContactScope(actor: Actor): Prisma.UserWhereInput {
+  if (actor.role === "SUPER_ADMIN") return { id: { not: actor.id }, role: { not: "PLATFORM_STAFF" } };
+  const owner = ownerForNewMember(actor);
+  return {
+    id: { not: actor.id },
+    OR: [
+      studentScopeWhere(actor),
+      { role: "SUPER_ADMIN" },
+      ...(owner ? [{ id: owner, role: { in: ["AGENCY", "MANAGER"] as Role[] } }, { role: "COUNSELOR" as const, agencyOwnerId: owner }] : []),
+    ],
+  };
 }
 
 export function isPartnerRole(role: Role): boolean {

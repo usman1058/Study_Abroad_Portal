@@ -101,7 +101,7 @@ export default async function SettingsPage() {
         <CardContent className="p-6 sm:p-7"><PortalSettingsForm initial={portalSettings} /></CardContent>
       </Card>}
 
-      {(user.role === "SUPER_ADMIN" || user.role === "MANAGER" || user.role === "COUNSELOR") && <Card id="country-requests">
+      {(user.role === "SUPER_ADMIN" || ["AGENCY", "MANAGER"].includes(user.role) || user.role === "COUNSELOR") && <Card id="country-requests">
         <CardHeader className="p-6 pb-0 sm:p-7 sm:pb-0">
           <CardTitle className="text-xl">{user.role === "SUPER_ADMIN" ? "Destination countries" : "Country requests"}</CardTitle>
           <p className="mt-1 text-sm text-ink-muted">{user.role === "SUPER_ADMIN" ? "Manage supported destinations and review requests from your team." : "Request a destination that is not currently available in the portal."}</p>

@@ -23,6 +23,7 @@ const ROLE_ICONS: Record<Role, React.ElementType> = {
   COUNSELOR: UserCheck,
   MANAGER: UserPlus,
   SUPER_ADMIN: UserPlus,
+  PLATFORM_STAFF: UserPlus,
 };
 
 export function SidebarUserCreate({ allowedRoles, counselors }: SidebarUserCreateProps) {

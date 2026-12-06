@@ -130,7 +130,7 @@ export async function POST(req: NextRequest) {
     }
 
     const admins = await prisma.user.findMany({
-      where: { role: { in: ["SUPER_ADMIN", "MANAGER"] } },
+      where: { role: "SUPER_ADMIN" },
       select: { id: true },
     });
     if (admins.length > 0) {

@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { currentUser } from "@/lib/session";
 import { prisma } from "@/lib/db";
-import { canAccessStudent, canAccessStudentDocuments, canManageExistingUser, creatableRoles } from "@/lib/permissions";
+import { canAccessStudent, canAccessStudentDocuments, canManageExistingUser, creatableRoles, isAgencyOwner, studentScopeWhere } from "@/lib/permissions";
 import { profileCompleteness } from "@/lib/queries";
 import { ShortlistBuilder } from "@/components/shortlist-builder";
 import { ShortlistToggle } from "@/components/shortlist-toggle";
@@ -12,6 +12,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { formatDate, fullName, humanize } from "@/lib/utils";
 import { roleOptionLabel } from "@/lib/constants";
+import { AccountAssignment } from "@/components/account-assignment";
 
 export const metadata = { title: "Student" };
 
@@ -28,7 +29,8 @@ export default async function StudentDetailPage({ params }: PageProps) {
       applications: { include: { program: { include: { university: true } } }, orderBy: { createdAt: "desc" } },
       documents: { orderBy: { uploadedAt: "desc" } },
       shortlists: { include: { items: { include: { program: { include: { university: true } } }, orderBy: { position: "asc" } } } },
-      assignedCounselor: { select: { id: true, role: true, firstName: true, lastName: true, email: true } },
+      agencyOwner: { select: { id: true, role: true, firstName: true, lastName: true, email: true } },
+      assignedCounselor: { select: { id: true, agencyOwnerId: true, role: true, firstName: true, lastName: true, email: true } },
       createdBy: { select: { id: true, role: true, firstName: true, lastName: true, email: true } },
     },
   });
@@ -41,13 +43,19 @@ export default async function StudentDetailPage({ params }: PageProps) {
     ? await canAccessStudent(user, student)
     : student.id === user.id || await canManageExistingUser(user, student);
   if (!canView) redirect("/users");
+  const [owners, eligibleConsultants] = await Promise.all([
+    user.role === "SUPER_ADMIN" && ["STUDENT", "COUNSELOR"].includes(student.role)
+      ? prisma.user.findMany({ where: { role: { in: ["AGENCY", "MANAGER"] }, OR: [{ status: "active" }, { id: student.agencyOwnerId ?? "" }] }, orderBy: { companyName: "asc" }, select: { id: true, companyName: true, firstName: true, lastName: true } }) : [],
+    student.role === "STUDENT" && (user.role === "SUPER_ADMIN" || isAgencyOwner(user.role))
+      ? prisma.user.findMany({ where: { role: "COUNSELOR", agencyOwnerId: student.agencyOwnerId, OR: [{ status: "active" }, { id: student.assignedCounselorId ?? "" }] }, orderBy: { firstName: "asc" }, select: { id: true, firstName: true, lastName: true } }) : [],
+  ]);
 
   const managedStudents = student.role === "COUNSELOR"
     ? await prisma.user.findMany({
-        where: user.role === "AGENCY"
-          ? { role: "STUDENT", createdById: user.id, assignedCounselorId: student.id }
+        where: isAgencyOwner(user.role)
+          ? { ...studentScopeWhere(user), assignedCounselorId: student.id }
           : user.role === "COUNSELOR"
-            ? { role: "STUDENT", assignedCounselorId: student.id }
+            ? { role: "STUDENT", assignedCounselorId: student.id, agencyOwnerId: student.agencyOwnerId }
             : { role: "STUDENT", OR: [{ assignedCounselorId: student.id }, { createdById: student.id }] },
         select: { id: true, firstName: true, lastName: true, email: true, status: true, country: true, createdAt: true },
         orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
@@ -56,7 +64,9 @@ export default async function StudentDetailPage({ params }: PageProps) {
 
   const canViewDocuments = await canAccessStudentDocuments(user, student);
   const allowedRoles = creatableRoles(user.role);
-  const studentManager = student.assignedCounselor ?? student.createdBy;
+  const platformAdmin = user.role === "SUPER_ADMIN";
+  const assignedConsultant = student.assignedCounselor && (platformAdmin || student.assignedCounselor.agencyOwnerId === student.agencyOwnerId) ? student.assignedCounselor : null;
+  const studentManager = assignedConsultant ?? student.agencyOwner ?? (platformAdmin ? student.createdBy : null);
 
   const shortlist = student.shortlists[0];
   const shortlistItems = shortlist?.items ?? [];
@@ -66,11 +76,15 @@ export default async function StudentDetailPage({ params }: PageProps) {
       <div data-admin-page-heading>
         <h1 className="text-2xl font-bold">{student.role === "STUDENT" ? fullName(student) : `${fullName(student)} — ${student.role === "COUNSELOR" ? "Consultant" : roleOptionLabel(student.role)}`}</h1>
         <p className="text-sm text-ink-muted">
-          {student.email} · {student.country ?? "—"} · {student.role.replace(/_/g, " ")} · profile {profileCompleteness(student)}% complete
+          {student.email} · {student.country ?? "—"} · {roleOptionLabel(student.role)} · profile {profileCompleteness(student)}% complete
         </p>
         <p className="break-all text-xs text-ink-muted">{student.role === "STUDENT" ? "Student" : roleOptionLabel(student.role)} ID {student.id}</p>
-        <div className="mt-3 flex flex-wrap gap-2">{user.role === "SUPER_ADMIN" && student.role !== "SUPER_ADMIN" && <UserRoleEditor userId={student.id} role={student.role} allowedRoles={allowedRoles} />}{student.phone && <a href={`https://wa.me/${student.phone.replace(/\D/g, "")}`} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center rounded-lg border border-emerald-300 px-3 text-xs font-medium text-emerald-700 hover:bg-emerald-50">WhatsApp</a>}{(user.role === "SUPER_ADMIN" || user.role === "MANAGER") && student.role === "STUDENT" && <a href={`/users/${student.id}/analytics`} className="inline-flex h-8 items-center rounded-lg bg-brand-600 px-3 text-xs font-medium text-white hover:bg-brand-700">More Details</a>}</div>
+        <div className="mt-3 flex flex-wrap gap-2">{user.role === "SUPER_ADMIN" && student.role !== "SUPER_ADMIN" && <UserRoleEditor userId={student.id} role={student.role} allowedRoles={allowedRoles} />}{student.phone && <a href={`https://wa.me/${student.phone.replace(/\D/g, "")}`} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center rounded-lg border border-emerald-300 px-3 text-xs font-medium text-emerald-700 hover:bg-emerald-50">WhatsApp</a>}{(user.role === "SUPER_ADMIN" || isAgencyOwner(user.role)) && student.role === "STUDENT" && <a href={`/users/${student.id}/analytics`} className="inline-flex h-8 items-center rounded-lg bg-brand-600 px-3 text-xs font-medium text-white hover:bg-brand-700">More Details</a>}</div>
       </div>
+      {(user.role === "SUPER_ADMIN" && ["STUDENT", "COUNSELOR"].includes(student.role) || student.role === "STUDENT" && isAgencyOwner(user.role)) && <section aria-label="Account assignments" className="grid gap-3 sm:grid-cols-2">
+        {user.role === "SUPER_ADMIN" && <AccountAssignment key={student.agencyOwnerId ?? "no-owner"} id={student.id} field="agencyOwnerId" value={student.agencyOwnerId} options={owners.map((owner) => ({ id: owner.id, label: owner.companyName || fullName(owner) }))} />}
+        {student.role === "STUDENT" && <AccountAssignment key={student.assignedCounselorId ?? "no-consultant"} id={student.id} field="assignedCounselorId" value={eligibleConsultants.some(({ id }) => id === student.assignedCounselorId) ? student.assignedCounselorId : null} options={eligibleConsultants.map((consultant) => ({ id: consultant.id, label: fullName(consultant) }))} />}
+      </section>}
 
       <div className="grid min-w-0 gap-6 lg:grid-cols-3">
         <div className="min-w-0 space-y-6 lg:col-span-2">
@@ -81,7 +95,7 @@ export default async function StudentDetailPage({ params }: PageProps) {
                 {studentManager ? (
                   <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-canvas-subtle/60 p-4 dark:border-navy-700 dark:bg-navy-800/50">
                     <div className="min-w-0">
-                      <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{student.assignedCounselor ? "Managed by" : "Account owner"}</p>
+                      <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{assignedConsultant ? "Managed by" : "Account owner"}</p>
                       {studentManager.role === "SUPER_ADMIN" && user.role !== "SUPER_ADMIN" ? (
                         <p className="mt-1 font-semibold">{fullName(studentManager)} · Admin</p>
                       ) : (
@@ -94,7 +108,7 @@ export default async function StudentDetailPage({ params }: PageProps) {
                 ) : (
                   <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">No consultant or admin is assigned to this student yet.</p>
                 )}
-                {student.createdBy && student.createdBy.id !== student.assignedCounselorId && <p className="text-sm text-ink-muted">Account created by <span className="font-medium text-ink dark:text-white">{fullName(student.createdBy)}</span> · {roleOptionLabel(student.createdBy.role)}</p>}
+                {platformAdmin && student.createdBy && student.createdBy.id !== student.assignedCounselorId && <p className="text-sm text-ink-muted">Account created by <span className="font-medium text-ink dark:text-white">{fullName(student.createdBy)}</span> · {roleOptionLabel(student.createdBy.role)}</p>}
               </CardContent>
             </Card>
           )}

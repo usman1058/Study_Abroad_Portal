@@ -15,7 +15,7 @@ const PICKER_LIMIT = 40;
  */
 export async function GET(req: NextRequest) {
   try {
-    const { error } = await requireUser();
+    const { error } = await requireUser({ staff: "applications:create" });
     if (error) return error;
 
     const params = req.nextUrl.searchParams;

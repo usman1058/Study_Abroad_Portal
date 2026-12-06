@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { formatDate, formatCurrency, fullName } from "@/lib/utils";
 import { roleOptionLabel } from "@/lib/constants";
 import type { Role } from "@/generated/prisma/client";
+import { canAccessStudent } from "@/lib/permissions";
 
 export const metadata = { title: "Guest Access", robots: { index: false, follow: false } };
 
@@ -21,11 +22,11 @@ export default async function InvitePage({ params }: PageProps) {
     where: { token },
     include: {
       student: true,
-      createdBy: { select: { firstName: true, lastName: true, email: true, phone: true } },
+      createdBy: { select: { id: true, role: true, status: true, agencyOwnerId: true, firstName: true, lastName: true, email: true, phone: true } },
     },
   });
 
-  if (!link || link.revoked || new Date(link.expiresAt) < new Date()) {
+  if (!link || link.revoked || new Date(link.expiresAt) < new Date() || link.createdBy.status !== "active") {
     notFound();
   }
 
@@ -70,7 +71,7 @@ export default async function InvitePage({ params }: PageProps) {
   });
 
   const student = link.student;
-  if (!student) notFound();
+  if (!student || !(await canAccessStudent(link.createdBy, student))) notFound();
 
   const [applications, documents, shortlist, transactions] = await Promise.all([
     sections.includes("applications")

@@ -85,11 +85,11 @@ export function WorkspaceQuickNav({ sections, role }: { sections: Section[]; rol
 
   const shortcuts = role === "STUDENT" ? studentShortcuts : adminShortcuts.map((item) => {
     if (item.key !== "users") return item;
-    if (role === "MANAGER") return { key: "users", label: "People" };
+    if ((role === "MANAGER" || role === "AGENCY")) return { key: "users", label: "People" };
     if (role === "COUNSELOR") return { key: "documents", label: "Documents" };
     return item;
   });
-  const label = role === "STUDENT" ? "Student shortcuts" : role === "SUPER_ADMIN" ? "Admin shortcuts" : role === "MANAGER" ? "Manager shortcuts" : "Consultant shortcuts";
+  const label = role === "STUDENT" ? "Student shortcuts" : role === "SUPER_ADMIN" ? "Admin shortcuts" : (role === "MANAGER" || role === "AGENCY") ? "Agency owner shortcuts" : "Consultant shortcuts";
   return <nav className="student-quick-nav lg:hidden" aria-label={label}>
     {shortcuts.map(({ key, label }) => {
       const section = sections.find((item) => item.key === key);
@@ -137,7 +137,7 @@ export function Sidebar({
   }, []);
 
 
-  const staff = role === "MANAGER" || role === "COUNSELOR";
+  const staff = ["AGENCY", "MANAGER", "COUNSELOR"].includes(role);
   const groups = (role === "STUDENT" ? [
     { label: "", keys: ["home", "my-applications", "documents", "messages"] },
     { label: "Explore", keys: ["programs", "scholarships", "short-courses", "my-shortlist"] },
@@ -147,7 +147,7 @@ export function Sidebar({
     { label: "Cases", keys: ["application", ...(staff ? ["users"] : []), "documents", "messages", "visitor-form"] },
     { label: "Catalog", keys: ["programs", "universities", "scholarships", "short-courses", "search", "my-shortlist"] },
     { label: "Finance", keys: ["payments", "transaction", "partner-commissions", "reports"] },
-    { label: staff ? "Account" : "Administration", keys: [...(staff ? [] : ["users"]), "blog", "advertisements", "profile", "settings"] },
+    { label: staff ? "Account" : "Administration", keys: [...(staff ? [] : ["users", "staff-management"]), "blog", "advertisements", "profile", "settings"] },
   ]).map(({ label, keys }) => ({
     label,
     items: keys.flatMap((key) => sections.filter((section) => section.key === key)),
@@ -171,7 +171,7 @@ export function Sidebar({
             {items.map((section) => {
           const Icon = ICONS[section.icon] ?? FileText;
           const active = pathname === section.href || pathname.startsWith(`${section.href}/`);
-          const label = staff && section.key === "users" ? (role === "MANAGER" ? "People" : "My students") : section.label;
+          const label = staff && section.key === "users" ? ((role === "MANAGER" || role === "AGENCY") ? "People" : "My students") : section.label;
           return (
             <Link
               key={section.key}

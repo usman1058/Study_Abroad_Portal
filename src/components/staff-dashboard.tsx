@@ -31,7 +31,7 @@ type Consultant = {
 };
 
 type Props = {
-  role: "MANAGER" | "COUNSELOR";
+  role: "AGENCY" | "COUNSELOR";
   activeApplications: number;
   pendingDocuments: number;
   studentCount: number;
@@ -49,7 +49,7 @@ type Props = {
 };
 
 export function StaffDashboard(props: Props) {
-  const manager = props.role === "MANAGER";
+  const manager = props.role === "AGENCY";
   const studentsHref = "/users?role=STUDENT";
   const metrics = [
     { label: manager ? "Students across the team" : "My assigned students", value: props.studentCount, href: studentsHref, icon: Users, detail: `${props.newStudents} new in the last 7 days` },
@@ -74,8 +74,8 @@ export function StaffDashboard(props: Props) {
   return <div className={styles.dashboard}>
     <header className={styles.hero}>
       <div>
-        <p className={styles.kicker}>{manager ? "Manager workspace" : "Consultant workspace"}</p>
-        <h1>{manager ? "Admissions operations" : "My student caseload"}</h1>
+        <p className={styles.kicker}>{manager ? "Agency owner workspace" : "Consultant workspace"}</p>
+        <h1>{manager ? "Agency admissions" : "My student caseload"}</h1>
         <p className={styles.intro}>{manager ? "Monitor the admissions pipeline, coordinate consultants, and see which cases need attention." : "Review new submissions, check student documents, and keep your assigned cases moving."}</p>
         <div className={styles.heroActions}>
           <a className="portal-primary" href={manager ? "#staff-team" : "#staff-review"}>{manager ? "Review the team’s workload" : "Open my work queue"} <ArrowRight aria-hidden="true" size={16} /></a>

@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { isStorageRef, readStoredFile, StorageError } from "@/lib/storage";
+import { canAccessStudent } from "@/lib/permissions";
 
 type Params = { params: Promise<{ token: string; id: string }> };
 
@@ -16,9 +17,9 @@ export async function GET(_req: NextRequest, { params }: Params) {
 
   const link = await prisma.inviteLink.findUnique({
     where: { token },
-    select: { studentId: true, revoked: true, expiresAt: true, permissionSet: true },
+    select: { studentId: true, student: { select: { id: true, role: true } }, createdBy: { select: { id: true, role: true, agencyOwnerId: true, status: true } }, revoked: true, expiresAt: true, permissionSet: true },
   });
-  if (!link || link.revoked || link.expiresAt < new Date()) {
+  if (!link || link.revoked || link.expiresAt < new Date() || link.createdBy.status !== "active" || !link.student || !(await canAccessStudent(link.createdBy, link.student))) {
     return new Response("Not found", { status: 404 });
   }
 

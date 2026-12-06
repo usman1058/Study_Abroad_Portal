@@ -59,20 +59,16 @@ export async function POST(_req: NextRequest, { params }: Params) {
         programName: program.name,
         universityName: program.university.name,
       });
-      const staffIds = new Set<string>();
-      for (const sid of [student?.assignedCounselorId, student?.createdById]) {
-        if (sid) staffIds.add(sid);
-      }
-      for (const staffId of staffIds) {
+      const support = await getStudentSupportRecipients(user.id);
+      for (const recipient of support?.recipients ?? []) {
         createNotification({
-          userId: staffId,
+          userId: recipient.id,
           type: "application",
           title: "Student submitted an application",
           body: `${program ? `${program.university.name} — ${program.name}` : "A program"} is awaiting review.`,
           data: { applicationId: id },
         }).catch(() => {});
       }
-      const support = await getStudentSupportRecipients(user.id);
       if (support && program) {
         await Promise.all(support.recipients.map((recipient) => sendStaffApplicationSubmittedEmail(recipient.email, {
           studentName: support.studentName,
