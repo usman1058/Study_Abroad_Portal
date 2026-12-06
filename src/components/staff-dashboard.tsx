@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowRight, ArrowUpRight, BarChart3, ClipboardList, FileCheck2, MessageSquare, Search, Star, Users, Clock3, type LucideIcon } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BarChart3, ClipboardList, FileCheck2, MessageSquare, Search, Star, Users, Clock3, GraduationCap, type LucideIcon } from "lucide-react";
 import { APPLICATION_STAGES } from "@/lib/constants";
 import { formatDate, fullName } from "@/lib/utils";
 import type { ApplicationStage } from "@/generated/prisma/client";
@@ -51,6 +51,13 @@ type Props = {
 export function StaffDashboard(props: Props) {
   const manager = props.role === "AGENCY";
   const studentsHref = "/users?role=STUDENT";
+  const applicationTotal = [...props.stageCounts.values()].reduce((total, count) => total + count, 0);
+  const priorities = [
+    { label: "New submissions", value: props.queueCounts.get("new") ?? 0, href: "/application?work=new", icon: ClipboardList },
+    manager
+      ? { label: "Cases to assign", value: props.unassigned, href: "/application?consultant=unassigned&work=active", icon: Users }
+      : { label: "Documents to verify", value: props.pendingDocuments, href: "/documents?docs=pending", icon: FileCheck2 },
+  ];
   const metrics = [
     { label: manager ? "Students across the team" : "My assigned students", value: props.studentCount, href: studentsHref, icon: Users, detail: `${props.newStudents} new in the last 7 days` },
     { label: "Applications in progress", value: props.activeApplications, href: "/application", icon: ClipboardList },
@@ -72,31 +79,36 @@ export function StaffDashboard(props: Props) {
       ];
 
   return <div className={styles.dashboard}>
-    <header className={styles.hero}>
+    <header className={`admin-home-hero ${styles.hero}`}>
       <div>
-        <p className={styles.kicker}>{manager ? "Agency owner workspace" : "Consultant workspace"}</p>
+        <p className="admin-home-kicker">{manager ? "Agency owner workspace" : "Consultant workspace"}</p>
         <h1>{manager ? "Agency admissions" : "My student caseload"}</h1>
-        <p className={styles.intro}>{manager ? "Monitor the admissions pipeline, coordinate consultants, and see which cases need attention." : "Review new submissions, check student documents, and keep your assigned cases moving."}</p>
+        <p className="admin-home-subtitle">{manager ? "See where applications stand, balance consultant workloads, and assign cases that need an owner." : "Review new submissions, verify documents, and follow up with your assigned students."}</p>
         <div className={styles.heroActions}>
-          <a className="portal-primary" href={manager ? "#staff-team" : "#staff-review"}>{manager ? "Review the team’s workload" : "Open my work queue"} <ArrowRight aria-hidden="true" size={16} /></a>
-          <Link className="portal-secondary" href={manager ? "/reports" : studentsHref}>{manager ? "View reports" : "Find my students"}</Link>
+          <a className="admin-hero-action" href={manager ? "#staff-team" : "#staff-review"}>{manager ? "Review team workload" : "Open my work queue"} <ArrowRight aria-hidden="true" size={16} /></a>
+          <Link className={styles.heroSecondary} href={manager ? "/reports" : studentsHref}>{manager ? "View reports" : "Find my students"}</Link>
         </div>
       </div>
-      <form className={styles.search} action="/application" role="search" aria-label="Find an application">
-        <label htmlFor="staff-dashboard-query">Find an application</label>
-        <div>
-          <input id="staff-dashboard-query" name="q" type="search" maxLength={120} placeholder="Student, program, or ID" />
-          <button type="submit" className="portal-primary"><Search aria-hidden="true" size={17} /><span className="sr-only">Search applications</span></button>
-        </div>
-        <Link href="/search">Advanced search <ArrowUpRight aria-hidden="true" size={14} /></Link>
-      </form>
+      <section className={styles.priorities} aria-labelledby="staff-priorities">
+        <h2 id="staff-priorities">{manager ? "Team priorities" : "My priorities"}</h2>
+        <ul>{priorities.map(({ label, value, href, icon: Icon }) => <li key={href}>
+          <Link href={href}><Icon aria-hidden="true" size={17} /><span>{label}</span><strong>{value.toLocaleString("en")}</strong><ArrowUpRight aria-hidden="true" size={15} /></Link>
+        </li>)}</ul>
+      </section>
     </header>
 
-    <nav className="admin-section-nav" aria-label="Jump to dashboard sections">
-      <a href="#staff-overview">Overview</a><a href="#staff-review">Review queue</a>
-      {manager && <a href="#staff-team">Consultants</a>}
-      <a href="#staff-pipeline">Pipeline</a><a href="#staff-activity">Recent activity</a>
-    </nav>
+    <div className={styles.commandBar}>
+      <nav className="admin-section-nav" aria-label="Jump to dashboard sections">
+        <a href="#staff-overview">Overview</a><a href="#staff-review">Review queue</a>
+        {manager && <a href="#staff-team">Consultants</a>}
+        <a href="#staff-pipeline">Pipeline</a><a href="#staff-activity">Recent activity</a>
+      </nav>
+      <form className={styles.search} action="/application" role="search" aria-label="Find an application">
+        <label className="sr-only" htmlFor="staff-dashboard-query">Find an application by student, program, or ID</label>
+        <input id="staff-dashboard-query" name="q" type="search" maxLength={120} placeholder="Student, program, or ID" />
+        <button type="submit" className="portal-primary"><Search aria-hidden="true" size={17} /><span className="sr-only">Search applications</span></button>
+      </form>
+    </div>
 
     <section aria-labelledby="staff-overview" className={styles.reveal}>
       <h2 id="staff-overview" tabIndex={-1} className={styles.title}>At a glance</h2>
@@ -137,10 +149,17 @@ export function StaffDashboard(props: Props) {
       </div>
 
       <div className={styles.stack}>
-        <Panel id="staff-pipeline" title="Application pipeline">
-          <ul className={styles.stages}>{APPLICATION_STAGES.map(({ label, value }) => <li key={value}>
-            <Link href={`/application?stage=${value}`}><span>{label}</span><strong>{props.stageCounts.get(value) ?? 0}</strong></Link>
-          </li>)}</ul>
+        <Panel id="staff-pipeline" title="Application pipeline" icon={GraduationCap}>
+          <p className={styles.muted}>{applicationTotal.toLocaleString("en")} {applicationTotal === 1 ? "application" : "applications"} across all stages</p>
+          <ul className={styles.stages}>{APPLICATION_STAGES.map(({ label, value }) => {
+            const count = props.stageCounts.get(value) ?? 0;
+            return <li key={value}>
+              <Link href={`/application?stage=${value}`}>
+                <span>{label}</span><strong>{count.toLocaleString("en")}</strong>
+                <meter aria-hidden="true" tabIndex={-1} max={Math.max(1, applicationTotal)} value={count} />
+              </Link>
+            </li>;
+          })}</ul>
         </Panel>
         <Panel title="Workspace tools"><ul className={styles.tools}>
           {tools.map((tool) => <li key={tool.href}><ToolLink {...tool} /></li>)}
@@ -184,10 +203,10 @@ function TeamWorkload({ consultants, current, queue }: { consultants: Consultant
   </Panel>;
 }
 
-function Panel({ title, id, link, children }: { title: string; id?: string; link?: { href: string; label: string }; children: ReactNode }) {
+function Panel({ title, id, link, icon: Icon, children }: { title: string; id?: string; link?: { href: string; label: string }; icon?: LucideIcon; children: ReactNode }) {
   return <section aria-labelledby={id} aria-label={id ? undefined : title} className={styles.panel}>
     <div className={styles.panelHead}>
-      <h2 id={id} tabIndex={id ? -1 : undefined} className={styles.title}>{title}</h2>
+      <h2 id={id} tabIndex={id ? -1 : undefined} className={styles.title}>{Icon && <Icon aria-hidden="true" size={20} />}{title}</h2>
       {link && <Link href={link.href}>{link.label} <ArrowUpRight aria-hidden="true" size={14} /></Link>}
     </div>
     {children}

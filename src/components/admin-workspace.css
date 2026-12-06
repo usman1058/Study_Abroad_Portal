@@ -7,6 +7,15 @@
 }
 :is([data-admin-workspace], [data-staff-workspace]) :is([data-admin-page-heading], [data-student-page-heading]) p:is(.text-blue-50, .text-blue-100, .text-blue-200, .text-white\/80) { color: var(--color-ink-muted); }
 .dark [data-admin-workspace] :is([data-admin-page-heading], [data-student-page-heading]) p.dark\:text-blue-300 { color: var(--color-brand-200); }
+[data-staff-workspace] .portal-main :is([data-admin-page-heading], [data-student-page-heading]) {
+  --staff-masthead-line: #28543a14;
+  border-inline-start: .23rem solid var(--color-brand-600);
+  background: repeating-radial-gradient(circle at 100% -9rem, transparent 0 1.15rem, var(--staff-masthead-line) 1.15rem calc(1.15rem + 1px)), var(--workspace-heading-bg);
+  box-shadow: 0 5px 18px #193b290b;
+}
+.dark [data-staff-workspace] .portal-main :is([data-admin-page-heading], [data-student-page-heading]) { --staff-masthead-line: #d0eed217; }
+[data-staff-workspace] .portal-main :is([data-admin-page-heading], [data-student-page-heading]) > * { min-width: 0; }
+[data-staff-workspace] .portal-main :is([data-admin-page-heading], [data-student-page-heading]) a:is(.text-white, .text-blue-100) { color: var(--color-ink); border-color: var(--color-line-strong); }
 [data-admin-workspace] .portal-main h1 { text-wrap: pretty; }
 [data-admin-workspace] .portal-main :is([tabindex="-1"], [data-student-target]) { scroll-margin-top: 5rem; }
 [data-admin-workspace] .portal-main [role="region"][tabindex="0"]:focus-visible { outline: 2px solid var(--workspace-focus, var(--cmu-action)); outline-offset: 3px; }
@@ -71,7 +80,7 @@
   html:has([data-admin-workspace="shell"]) { scroll-padding-block-end: calc(var(--workspace-nav-height) + .5rem); }
 }
 @media (prefers-reduced-motion: no-preference) {
-  :is(.admin-home-hero, .admin-dashboard-grid, [data-admin-workspace] [data-admin-page-heading]) { animation: admin-section-enter .35s ease-out both; }
+  :is(.admin-home-hero, .admin-dashboard-grid, [data-admin-workspace] [data-admin-page-heading], [data-staff-workspace] [data-admin-page-heading], [data-staff-workspace] [data-student-page-heading]) { animation: admin-section-enter .35s ease-out both; }
   @keyframes admin-section-enter { from { opacity: .68; translate: 0 5px; } to { opacity: 1; translate: 0 0; } }
 }
 @media (prefers-reduced-motion: reduce) {

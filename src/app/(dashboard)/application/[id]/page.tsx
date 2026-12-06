@@ -91,7 +91,7 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
 
   return (
     <div className="space-y-6">
-      <div>
+      <header data-admin-page-heading={user.role !== "SUPER_ADMIN" ? "" : undefined}>
         <Link href="/application" className="inline-flex min-h-8 items-center text-sm text-brand-600 hover:underline">
           ← Applications
         </Link>
@@ -113,7 +113,7 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
           </div>
           <Badge tone={STAGE_TONE[application.stage] ?? "slate"}>{stageLabel(application.stage)}</Badge>
         </div>
-      </div>
+      </header>
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="min-w-0 space-y-6 lg:col-span-2">
