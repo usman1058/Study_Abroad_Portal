@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { FileUp } from "lucide-react";
 import { uploadWithProgress } from "@/lib/upload-progress";
 import { UploadProgress } from "@/components/ui/upload-progress";
 import { Button } from "@/components/ui/button";
@@ -36,6 +37,7 @@ export function UploadDocument({
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [fileName, setFileName] = useState("");
   const { maxUploadSizeMB, maxUploadSizeBytes } = useUploadLimit();
 
   async function submit(e: React.FormEvent) {
@@ -74,6 +76,7 @@ export function UploadDocument({
         return;
       }
       fileRef.current!.value = "";
+      setFileName("");
       setDone(true);
       router.refresh();
     } catch (caught) {
@@ -102,10 +105,12 @@ export function UploadDocument({
           ))}
         </Select>
       </Field>
-      {notice && <p role="status" className="rounded-lg bg-blue-50 px-3 py-2 text-sm text-blue-800 sm:col-span-2">{notice}</p>}
-      <Field label="File" hint={`Maximum file size: ${formatUploadSizeMB(maxUploadSizeMB)}. JPG/PNG images are optimized as WebP; PDF, WebP and Word files keep their format.`} className="sm:col-span-2">
-        <Input ref={fileRef} type="file" disabled={busy} accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx" onChange={(event) => {
+      {notice && <p role="status" className="rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-800 dark:bg-brand-900/40 dark:text-brand-200 sm:col-span-2">{notice}</p>}
+      <Field label="File" hint={`PDF, JPG, PNG, WebP, or Word. Maximum upload size: ${formatUploadSizeMB(maxUploadSizeMB)}.`} className="min-w-0 rounded-xl border border-dashed border-line-strong bg-canvas-subtle p-3 sm:col-span-2">
+        <Input ref={fileRef} type="file" disabled={busy} accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx" className="min-w-0 overflow-hidden" onChange={(event) => {
           const selected = event.target.files?.[0];
+          setFileName(selected?.name ?? "");
+          setDone(false);
           setNotice(null);
           setError(selected && selected.size > maxUploadSizeBytes && !canConvertImageToWebP(selected)
             ? `This file is too large. Choose a file no larger than ${formatUploadSizeMB(maxUploadSizeMB)}. PDF and Word files cannot be automatically compressed.`
@@ -114,10 +119,11 @@ export function UploadDocument({
             setNotice(`This image will be resized/compressed to WebP before upload (maximum ${formatUploadSizeMB(maxUploadSizeMB)}).`);
           }
         }} />
+        {fileName && <span className="block break-all text-xs text-ink-muted">Selected: {fileName}</span>}
       </Field>
       <div className="sm:col-span-2">
         {busy && <UploadProgress fraction={fraction} />}
-        <Button type="submit" disabled={busy}>{busy ? "Uploading…" : submitLabel}</Button>
+        <Button type="submit" disabled={busy} className="w-full sm:w-auto"><FileUp aria-hidden="true" className="size-4" />{busy ? "Uploading…" : submitLabel}</Button>
       </div>
     </form>
   );

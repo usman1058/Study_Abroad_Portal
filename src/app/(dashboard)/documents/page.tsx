@@ -2,12 +2,8 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { currentUser } from "@/lib/session";
 import { prisma } from "@/lib/db";
-import {
-  directDocumentStudentScopeWhere,
-
-
-} from "@/lib/permissions";
-import { VerifyDocument } from "@/components/verify-document";
+import { directDocumentStudentScopeWhere, isAgencyOwner } from "@/lib/permissions";
+import { ArrowRight, FileCheck2, FileUp, Files, ShieldCheck } from "lucide-react";
 import { UploadDocument } from "@/components/upload-document";
 import { ReuploadDocument } from "@/components/reupload-document";
 import { VerifyPartnerDocument } from "@/components/verify-partner-document";
@@ -16,14 +12,13 @@ import { Badge } from "@/components/ui/badge";
 import { formatDate, fullName, humanize } from "@/lib/utils";
 import { DocumentGroups } from "@/components/document-groups";
 import { DocumentThumbnail } from "@/components/document-thumbnail";
-import { ResponsiveFilterPanel } from "@/components/responsive-filter-panel";
 
 export const metadata = { title: "Documents" };
 
 const STATUS_HELP: Record<"PENDING" | "VERIFIED" | "REJECTED", string> = {
   VERIFIED: "Checked and accepted.",
   PENDING: "Waiting for review.",
-  REJECTED: "Needs replacing — see the reason above.",
+  REJECTED: "Upload a replacement so the team can review it again.",
 };
 
 function daysUntil(date: Date | null): number | null {
@@ -41,7 +36,7 @@ const documentInclude = {
       expiresAt: true,
       uploadedAt: true,
       verifiedBy: { select: { firstName: true, lastName: true } },
-      application: { include: { program: true } },
+      application: { select: { program: { select: { name: true } } } },
     },
     orderBy: { uploadedAt: "desc" as const },
   },
@@ -94,22 +89,21 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
 
     return (
       <div className="space-y-6">
-        <header data-student-page-heading className="relative isolate overflow-hidden rounded-xl p-5 text-white sm:p-7 bg-navy-900">
-          <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-16 -z-10 h-48 w-48 rounded-full bg-white/10 blur-3xl" />
-          <p className="text-xs font-bold uppercase tracking-[.16em] text-blue-100">Student workspace · Documents</p>
-          <h1 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl">My documents</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-blue-50">Upload passports, transcripts, and test results. Review decisions and replace rejected files here.</p>
-          <div className="mt-4 flex flex-wrap gap-2 text-xs font-semibold">
-            <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1.5">{documents.length} total</span>
-            <span className="rounded-full border border-amber-200/30 bg-amber-300/15 px-3 py-1.5">{pending} pending</span>
-            <span className="rounded-full border border-rose-200/30 bg-rose-300/15 px-3 py-1.5">{rejected} to replace</span>
-          </div>
-          <div className="student-context-links"><a href="#upload-document">Upload a document</a><a href="#document-list">Review uploads</a></div>
-        </header>
+        <DocumentHeading title="My documents" description="Upload files, check their review status, and replace anything that needs attention.">
+          <a href="#upload-document" className="admin-hero-action"><FileUp className="size-4" aria-hidden="true" /> Upload a document</a>
+          <a href="#document-list" className="admin-hero-action">Review uploads <ArrowRight className="size-4" aria-hidden="true" /></a>
+        </DocumentHeading>
 
-        <Card id="upload-document" data-student-target>
+        <DocumentStatusNav filter={docsFilter} counts={{ all: documents.length, pending, rejected, verified: documents.length - pending - rejected }} />
+        {focusDocumentId && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-canvas p-3 text-sm">
+          <p>Showing the document from your notification.</p><Link href="/documents#document-list" className="portal-secondary">Show all documents</Link>
+        </div>}
+
+        <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(18rem,1fr)_minmax(0,1.5fr)]">
+        <Card id="upload-document" className="scroll-mt-24" data-student-target>
           <CardHeader>
-            <CardTitle>Upload a document</CardTitle>
+            <h2 className="flex items-center gap-2 text-lg font-semibold"><FileUp aria-hidden="true" className="size-5 text-brand-700 dark:text-brand-200" /> Upload a document</h2>
+            <p className="mt-1 text-sm text-ink-muted">Choose the document type and link it to an application if needed.</p>
           </CardHeader>
           <CardContent>
             <UploadDocument
@@ -118,38 +112,13 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
           </CardContent>
         </Card>
 
-        <ResponsiveFilterPanel title="Document status" activeCount={docsFilter === "all" ? 0 : 1}>
-        <nav aria-label="Filter my documents" className="flex flex-nowrap gap-2 overflow-x-auto pb-1">
-          {[
-            { value: "all", label: "All documents" },
-            { value: "pending", label: "Pending" },
-            { value: "verified", label: "Verified" },
-            { value: "rejected", label: "Rejected" },
-          ].map((filter) => (
-            <Link
-              key={filter.value}
-              href={filter.value === "all" ? "/documents" : `/documents?docs=${filter.value}`}
-              aria-current={docsFilter === filter.value ? "page" : undefined}
-              className={
-                "inline-flex min-h-9 shrink-0 items-center rounded-full border px-3 text-sm font-medium " +
-                (docsFilter === filter.value
-                  ? "border-brand-400 bg-brand-50 text-brand-700 dark:border-brand-600 dark:bg-brand-900/40 dark:text-brand-200"
-                  : "border-line-strong text-ink-muted hover:bg-canvas dark:border-navy-700 dark:hover:bg-navy-800")
-              }
-            >
-              {filter.label}
-            </Link>
-          ))}
-        </nav>
-        </ResponsiveFilterPanel>
-
-        <Card id="document-list" data-student-target>
+        <Card id="document-list" className="scroll-mt-24" data-student-target>
           <CardHeader>
-            <CardTitle>Your documents</CardTitle>
+            <h2 className="flex items-center gap-2 text-lg font-semibold"><Files aria-hidden="true" className="size-5 text-brand-700 dark:text-brand-200" /> Your documents</h2>
           </CardHeader>
           <CardContent>
             {documents.length === 0 ? (
-              <p className="py-8 text-center text-sm text-ink-muted">No documents yet. Upload your passport to get started.</p>
+              <p className="py-8 text-center text-sm text-ink-muted">No documents yet. Upload a file when you’re ready to get started.</p>
             ) : filteredDocuments.length === 0 ? (
               <div className="py-8 text-center text-sm text-ink-muted"><p>No documents match this filter.</p><Link className="portal-secondary mt-3" href="/documents#document-list">Show all documents</Link></div>
             ) : (
@@ -157,11 +126,11 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
                 {filteredDocuments.map((document) => {
                   const expiry = daysUntil(document.expiresAt);
                   return (
-                  <li key={document.id} id={`document-${document.id}`} className={`flex flex-wrap items-center justify-between gap-3 py-3 ${document.id === focusDocumentId ? "rounded-lg bg-amber-50 p-3 dark:bg-amber-900/20" : ""}`}>
+                  <li key={document.id} id={`document-${document.id}`} className={`grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 py-4 sm:grid-cols-[auto_minmax(0,1fr)_auto] ${document.id === focusDocumentId ? "rounded-lg bg-amber-50 p-3 dark:bg-amber-900/20" : ""}`}>
                     <DocumentThumbnail href={`/api/documents/${document.id}`} label={humanize(document.type)} />
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium">{humanize(document.type)}</p>
-                      <p className="truncate text-xs text-ink-muted">
+                      <p className="text-sm font-semibold">{humanize(document.type)}</p>
+                      <p className="break-words text-xs text-ink-muted">
                         {document.application ? "For " + document.application.program.name : "General"} · uploaded {formatDate(document.uploadedAt)}
                         {document.expiresAt && <span> · expires {formatDate(document.expiresAt)}</span>}
                       </p>
@@ -178,7 +147,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
                         <p className="text-xs text-red-600">Rejected: {document.rejectionReason}</p>
                       )}
                       <div className="mt-1 flex flex-wrap items-center gap-3">
-                        <a href={"/api/documents/" + document.id} target="_blank" rel="noreferrer" className="inline-flex min-h-6 items-center text-xs text-brand-600 hover:underline">
+                        <a href={"/api/documents/" + document.id} target="_blank" rel="noreferrer" className="portal-secondary">
                           Open file
                         </a>
                         {document.status === "REJECTED" && (
@@ -191,9 +160,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
                         )}
                       </div>
                     </div>
-                    <Badge tone={document.status === "VERIFIED" ? "green" : document.status === "REJECTED" ? "red" : "amber"}>
-                      {humanize(document.status)}
-                    </Badge>
+                    <div className="col-start-2 sm:col-start-3"><Badge tone={document.status === "VERIFIED" ? "green" : document.status === "REJECTED" ? "red" : "amber"}>{humanize(document.status)}</Badge></div>
                   </li>
                   );
                 })}
@@ -201,67 +168,48 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
             )}
           </CardContent>
         </Card>
+        </div>
       </div>
     );
   }
 
-  const visibleDirect = await prisma.user.findMany({
-    where: { ...directDocumentStudentScopeWhere(user), documents: { some: {} } },
-    include: documentInclude,
-    orderBy: { createdAt: "desc" },
-  });
-  const pendingCount = visibleDirect.reduce(
-    (count, student) => count + student.documents.filter((document) => document.status === "PENDING").length,
-    0,
-  );
-  const scopeLabel =
-    user.role === "SUPER_ADMIN"
-      ? "All student documents"
-      : user.role === "MANAGER"
-        ? "Documents for students you manage"
-        : user.role === "AGENCY"
-          ? "Documents for students you registered"
-          : "Documents for students assigned to you";
+  const studentScope = directDocumentStudentScopeWhere(user);
+  const fileWhere = {
+    ...(focusDocumentId ? { id: focusDocumentId } : {}),
+    ...(docsFilter === "all" ? {} : { status: docsFilter.toUpperCase() as "PENDING" | "VERIFIED" | "REJECTED" }),
+  };
+  const [visibleDirect, studentCounts, partnerCounts] = await Promise.all([
+    prisma.user.findMany({
+      where: { ...studentScope, documents: { some: fileWhere } },
+      select: { id: true, firstName: true, lastName: true, documents: { ...documentInclude.documents, where: fileWhere } },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.document.groupBy({ by: ["status"], where: { owner: studentScope }, _count: { _all: true } }),
+    user.role === "SUPER_ADMIN" ? prisma.partnerDocument.groupBy({
+      by: ["status"], where: { agency: { role: "AGENCY" } }, _count: { _all: true },
+    }) : [],
+  ]);
+  const count = (status: string) => [...studentCounts, ...partnerCounts].reduce((total, item) => total + (item.status === status ? item._count._all : 0), 0);
+  const pending = count("PENDING");
+  const verified = count("VERIFIED");
+  const rejected = count("REJECTED");
 
   return (
     <div className="space-y-6">
-      <header data-admin-page-heading className="relative isolate overflow-hidden rounded-xl p-5 text-white sm:p-7 bg-navy-900">
-        <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-16 -z-10 h-48 w-48 rounded-full bg-white/10 blur-3xl" />
-        <p className="text-xs font-bold uppercase tracking-[.16em] text-blue-100">Document center · {user.role === "SUPER_ADMIN" ? "Admin review" : user.role === "MANAGER" ? "Manager review" : user.role === "AGENCY" ? "Agency workspace" : "Consultant workspace"}</p>
-        <div className="mt-2 flex flex-wrap items-end justify-between gap-4"><div><h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Documents</h1><p className="mt-2 text-sm leading-6 text-blue-50">{scopeLabel}. Review student and partner files in one organized workspace.</p></div><span className="rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-sm font-bold">{pendingCount} pending review</span></div>
-      </header>
+      <DocumentHeading title="Documents" description={user.role === "SUPER_ADMIN" ? "Review student uploads and partner registration files." : isAgencyOwner(user.role) ? "Review uploads for students in your agency." : "Review uploads for the students assigned to you."}>
+        <a href="#student-documents" className="admin-hero-action"><FileCheck2 className="size-4" aria-hidden="true" /> Student documents</a>
+        {user.role === "SUPER_ADMIN" && <a href="#partner-institutions" className="admin-hero-action"><ShieldCheck className="size-4" aria-hidden="true" /> Partner documents</a>}
+      </DocumentHeading>
 
-      <ResponsiveFilterPanel title="Document status" activeCount={docsFilter === "all" ? 0 : 1}>
-      <div className="flex flex-nowrap gap-2 overflow-x-auto pb-1" role="group" aria-label="Document filter">
-        <Link
-          href={partnerDocumentsHref("all", focusAgencyId)}
-          aria-current={docsFilter === "all" ? "page" : undefined}
-          className={
-            "inline-flex min-h-9 shrink-0 items-center rounded-full border px-3 py-1 text-sm font-medium " +
-            (docsFilter !== "pending"
-              ? "border-brand-400 bg-brand-50 text-brand-700 dark:border-brand-600 dark:bg-brand-900/40 dark:text-brand-200"
-              : "border-line-strong text-ink-muted hover:bg-canvas dark:border-navy-700 dark:text-slate-300 dark:hover:bg-navy-800")
-          }
-        >
-          All documents
-        </Link>
-        {(["pending", "verified", "rejected"] as const).map((status) => (
-          <Link
-            key={status}
-            href={partnerDocumentsHref(status, focusAgencyId)}
-            aria-current={docsFilter === status ? "page" : undefined}
-            className={
-              "inline-flex min-h-9 shrink-0 items-center rounded-full border px-3 py-1 text-sm font-medium " +
-              (docsFilter === status
-                ? "border-brand-400 bg-brand-50 text-brand-700 dark:border-brand-600 dark:bg-brand-900/40 dark:text-brand-200"
-                : "border-line-strong text-ink-muted hover:bg-canvas dark:border-navy-700 dark:text-slate-300 dark:hover:bg-navy-800")
-            }
-          >
-            {status === "pending" ? "Needs review" : status === "verified" ? "Approved history" : "Rejected"}
-          </Link>
-        ))}
+      <DocumentStatusNav filter={docsFilter} agencyId={focusAgencyId} counts={{ all: pending + verified + rejected, pending, verified, rejected }} />
+      {(focusDocumentId || focusAgencyId) && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-canvas p-3 text-sm">
+        <p>{focusDocumentId ? "Showing a specific document." : "Showing a specific partner."}</p>
+        <Link href={partnerDocumentsHref(docsFilter, "")} className="portal-secondary">Clear selection</Link>
+      </div>}
+
+      <div id="student-documents" className="scroll-mt-24">
+        <DocumentGroups key={docsFilter + focusDocumentId} title="Student documents" students={visibleDirect} focusDocumentId={focusDocumentId} />
       </div>
-      </ResponsiveFilterPanel>
 
       {user.role === "SUPER_ADMIN" && (
         <PartnerDocumentReview agencies={await prisma.user.findMany({
@@ -282,106 +230,39 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
         })} onlyStatus={docsFilter} focusAgencyId={focusAgencyId} />
       )}
 
-      <section className="space-y-3">
-        <div>
-          <h2 className="text-lg font-semibold">Student documents</h2>
-          <p className="text-sm text-ink-muted">Student files grouped by student and review status.</p>
-        </div>
-        <DocumentGroups title={user.role === "SUPER_ADMIN" ? "All student documents" : "Student document groups"} students={visibleDirect} onlyStatus={docsFilter} focusDocumentId={focusDocumentId} />
-      </section>
-
 
     </div>
   );
 }
 
-function DocumentGroup({
-  title,
-  students,
-  showCounselor = false,
-  onlyStatus = "all",
-}: {
-  title: string;
-  students: Array<{
-    id: string;
-    firstName: string;
-    lastName: string;
-    documents: Array<{
-      id: string;
-      type: Parameters<typeof humanize>[0];
-      status: "PENDING" | "VERIFIED" | "REJECTED";
-      rejectionReason: string | null;
-      expiresAt: Date | null;
-      uploadedAt: Date;
-      verifiedBy: { firstName: string; lastName: string } | null;
-      application: { program: { name: string } } | null;
-    }>;
-    assignedCounselor?: { firstName: string; lastName: string } | null;
-  }>;
-  showCounselor?: boolean;
-  onlyStatus?: string;
-}) {
-  if (students.length === 0) {
-    return <Card><CardContent className="py-8 text-center text-sm text-ink-muted">No students with documents.</CardContent></Card>;
-  }
-
-  const filtered = students
-    .map((student) => ({
-      ...student,
-      documents: [...student.documents]
-        .filter((document) => onlyStatus === "all" || document.status.toLowerCase() === onlyStatus)
-        // Pending first: those are the only rows with an action.
-        .sort((a, b) => Number(b.status === "PENDING") - Number(a.status === "PENDING")),
-    }))
-    .filter((student) => student.documents.length > 0);
-
-  if (filtered.length === 0) {
-    return <Card><CardContent className="py-8 text-center text-sm text-ink-muted">No documents match this filter.</CardContent></Card>;
-  }
-
-  return (
-    <div className="space-y-4">
-      {filtered.map((student) => (
-        <Card key={student.id} className="overflow-hidden border-line/90 shadow-sm transition hover:border-brand-200 hover:shadow-md dark:border-navy-700">
-          <CardHeader className="border-b border-line bg-gradient-to-r from-blue-50/80 via-white to-violet-50/70 py-4 dark:border-navy-700 dark:from-blue-950/30 dark:via-navy-900 dark:to-violet-950/30">
-            <CardTitle>
-              {fullName(student)}
-              <span className="ml-2 text-xs font-normal text-ink-muted">
-                {student.documents.filter((document) => document.status === "VERIFIED").length}/{student.documents.length} verified
-              </span>
-              {showCounselor && student.assignedCounselor && (
-                <span className="ml-2 text-xs font-normal text-brand-600">
-                  · {fullName(student.assignedCounselor)}
-                </span>
-              )}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ul className="divide-y divide-line dark:divide-navy-700">
-              {student.documents.map((document) => (
-                <li key={document.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                  <DocumentThumbnail href={`/api/documents/${document.id}`} label={humanize(document.type)} />
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium">{humanize(document.type)}</p>
-                    <p className="truncate text-xs text-ink-muted">
-                      {document.application ? "For " + document.application.program.name : "General"} · uploaded {formatDate(document.uploadedAt)}
-                      {document.rejectionReason && <span className="text-red-600"> · {document.rejectionReason}</span>}
-                      {document.expiresAt && <span> · expires {formatDate(document.expiresAt)}</span>}
-                    </p>
-                    <a href={"/api/documents/" + document.id} target="_blank" rel="noreferrer" className="inline-flex min-h-6 items-center text-xs text-brand-600 hover:underline">Open file</a>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Badge tone={document.status === "VERIFIED" ? "green" : document.status === "REJECTED" ? "red" : "amber"}>{humanize(document.status)}</Badge>
-                    {document.status !== "VERIFIED" && <VerifyDocument documentId={document.id} />}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </CardContent>
-        </Card>
-      ))}
+function DocumentHeading({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
+  return <header className="admin-home-hero">
+    <div>
+      <h1>{title}</h1>
+      <p className="admin-home-subtitle">{description}</p>
+      <nav aria-label="Document shortcuts" className="flex flex-wrap gap-x-2">{children}</nav>
     </div>
-  );
+  </header>;
+}
+
+function DocumentStatusNav({ filter, counts, agencyId = "" }: {
+  filter: string;
+  counts: Record<"all" | "pending" | "verified" | "rejected", number>;
+  agencyId?: string;
+}) {
+  const filters = [
+    { value: "all", label: "All documents" },
+    { value: "pending", label: "Pending review" },
+    { value: "verified", label: "Verified" },
+    { value: "rejected", label: "Needs replacement" },
+  ] as const;
+  return <nav aria-label="Document status" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+    {filters.map(({ value, label }) => <Link key={value} href={partnerDocumentsHref(value, agencyId)}
+      aria-current={filter === value ? "page" : undefined}
+      className={`min-w-0 rounded-xl border p-3 text-sm font-semibold transition-colors hover:border-brand-500 ${filter === value ? "border-brand-600 bg-brand-50 text-brand-800 dark:bg-brand-900/60 dark:text-brand-100" : "border-line bg-white dark:bg-navy-900"}`}>
+      <strong className="block text-xl tabular-nums">{counts[value]}</strong><span>{label}</span>
+    </Link>)}
+  </nav>;
 }
 
 function PartnerDocumentReview({
@@ -438,14 +319,14 @@ function PartnerDocumentReview({
           <CardContent>
             <ul className="divide-y divide-line dark:divide-navy-700">
               {agency.partnerDocuments.map((document) => (
-                <li key={document.id} className="flex items-center gap-3 py-2.5">
+                <li key={document.id} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 py-3 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
                   <DocumentThumbnail href={`/api/partner-documents/${document.id}`} label={document.originalName} />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1"><p className="text-sm font-medium">{humanize(document.type)}</p><Badge tone={document.status === "VERIFIED" ? "green" : document.status === "REJECTED" ? "red" : "amber"}>{humanize(document.status)}</Badge></div>
-                    <p className="truncate text-xs text-ink-muted" title={document.originalName}>{document.originalName} · {formatDate(document.uploadedAt)}</p>
+                    <p className="break-all text-xs text-ink-muted">{document.originalName} · {formatDate(document.uploadedAt)}</p>
                     {document.status === "VERIFIED" && document.verifiedBy && <p className="text-xs text-emerald-700 dark:text-emerald-300">Approved by {fullName(document.verifiedBy)}</p>}
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="col-start-2 sm:col-start-3">
                     {document.status === "PENDING" && <VerifyPartnerDocument documentId={document.id} />}
                   </div>
                 </li>
