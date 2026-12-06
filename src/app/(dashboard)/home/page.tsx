@@ -10,6 +10,7 @@ import {
   ClipboardList,
   FileCheck2,
   GraduationCap,
+  LifeBuoy,
   MessageSquare,
   ShieldCheck,
   TrendingUp,
@@ -160,7 +161,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       </header>
 
       <nav className="admin-section-nav" aria-label="Jump to dashboard sections">
-        <a href="#dashboard-metrics-heading">Key metrics</a><a href="#attention-heading">Needs attention</a><a href="#pipeline-heading">Application stages</a><a href="#admin-tools">Workspace tools</a>
+        <a href="#dashboard-metrics-heading">Key metrics</a><a href="#admin-support-tickets">Support tickets</a><a href="#attention-heading">Needs attention</a><a href="#pipeline-heading">Application stages</a><a href="#admin-tools">Workspace tools</a>
       </nav>
 
       <section aria-labelledby="dashboard-metrics-heading" className="space-y-3">
@@ -172,6 +173,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           <MetricCard label="Visa-stage cases" value={visaApps} hint="Applications at the visa stage" icon={GraduationCap} tone="brand" href="/application?stage=VISA" />
         </div>
       </section>
+
+      <AdminSupportQueue />
 
       <div className="admin-dashboard-grid">
         <Card>
@@ -321,4 +324,47 @@ function TrendChart({ points }: { points: { label: string; value: number }[] }) 
 
 function EmptyState({ text, href, label }: { text: string; href: string; label: string }) {
   return <div className="rounded-xl border border-dashed border-line-strong px-4 py-8 text-center dark:border-navy-700"><CheckCircle2 className="mx-auto h-6 w-6 text-slate-400" /><p className="mx-auto mt-2 max-w-xs text-sm text-ink-muted">{text}</p><Link href={href} className="mt-3 inline-flex text-sm font-semibold text-brand-600 hover:underline">{label}</Link></div>;
+}
+
+async function AdminSupportQueue() {
+  const [counts, tickets] = await Promise.all([
+    prisma.supportTicket.groupBy({
+      by: ["status"], where: { status: { in: ["open", "waiting"] } }, _count: { _all: true },
+    }),
+    prisma.supportTicket.findMany({
+      where: { status: { in: ["open", "waiting"] } },
+      orderBy: [{ status: "asc" }, { updatedAt: "desc" }, { id: "desc" }], take: 5,
+      select: { id: true, subject: true, category: true, status: true, updatedAt: true },
+    }),
+  ]);
+  const countFor = (status: string) => counts.find((entry) => entry.status === status)?._count._all ?? 0;
+
+  return <section aria-labelledby="admin-support-tickets">
+    <Card>
+      <CardHeader>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="admin-support-tickets" tabIndex={-1} className="flex items-center gap-2 text-lg font-semibold">
+            <LifeBuoy aria-hidden="true" className="size-5 text-brand-700 dark:text-brand-200" /> Support tickets
+          </h2>
+          <Link href="/support" className="portal-secondary">Open support queue <ArrowUpRight aria-hidden="true" className="size-4" /></Link>
+        </div>
+      </CardHeader>
+      <CardContent className="grid gap-4 lg:grid-cols-[minmax(12rem,1fr)_minmax(0,2fr)]">
+        <div className="grid content-start gap-2 sm:grid-cols-2 lg:grid-cols-1">
+          <Link href="/support?status=open" className="admin-queue-link"><span>New or needs a reply</span><strong>{countFor("open")}</strong></Link>
+          <Link href="/support?status=waiting" className="admin-queue-link"><span>Pending requester reply</span><strong>{countFor("waiting")}</strong></Link>
+        </div>
+        {tickets.length > 0 ? <ul className="min-w-0 divide-y divide-line">
+          {tickets.map((ticket) => <li key={ticket.id}>
+            <Link href={`/support?ticket=${encodeURIComponent(ticket.id)}#ticket-detail`} className="flex min-h-11 flex-wrap items-center justify-between gap-2 rounded-lg px-2 py-2 hover:bg-canvas-subtle">
+              <span className="min-w-0 flex-1"><strong className="block break-words text-sm">{ticket.subject}</strong>
+                <span className="text-xs text-ink-muted">{ticket.category} · {formatDate(ticket.updatedAt)}</span>
+              </span>
+              <Badge tone={ticket.status === "open" ? "brand" : "amber"}>{ticket.status === "open" ? "Needs reply" : "Waiting for requester"}</Badge>
+            </Link>
+          </li>)}
+        </ul> : <p className="self-center text-sm text-ink-muted">No new or pending tickets.</p>}
+      </CardContent>
+    </Card>
+  </section>;
 }

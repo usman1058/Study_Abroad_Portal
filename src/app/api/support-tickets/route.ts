@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { TICKET_CATEGORIES, ticketViewer } from "@/lib/support-tickets";
 import { getPlatformChatAdmin } from "@/lib/student-support-contacts";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { sendSupportTicketUpdateEmail } from "@/lib/mail";
 
 const id = z.string().min(1).max(64);
 const body = z.string().trim().min(1).max(5000);
@@ -42,10 +43,14 @@ export async function POST(request: Request) {
     }
 
     const scope = { id: data.id, ...(user.isSupport ? {} : { requesterId: user.id }) };
-    const ticket = await prisma.supportTicket.findFirst({ where: scope, select: { requesterId: true, status: true } });
+    const ticket = await prisma.supportTicket.findFirst({
+      where: scope,
+      select: { requesterId: true, status: true, requester: { select: { email: true, firstName: true, role: true } } },
+    });
     if (!ticket) return fail("Ticket not found.", 404);
     const fromSupport = user.isSupport && ticket.requesterId !== user.id;
     if (data.action === "resolve" && !fromSupport) return fail("Only support can resolve this ticket.", 403);
+    if (data.action === "resolve" && ticket.status === "resolved") return fail("This ticket is already resolved.", 409);
     if (data.action === "reply" && ticket.status === "resolved") return fail("Reopen the ticket before replying.", 409);
     if (data.action === "reopen" && ticket.status !== "resolved") return fail("This ticket is already open.", 409);
     const status = data.action === "resolve" ? "resolved" : data.action === "reply" && fromSupport ? "waiting" : "open";
@@ -65,7 +70,20 @@ export async function POST(request: Request) {
       }
       return true;
     });
-    return saved ? ok({ id: data.id }) : fail("The ticket changed. Refresh it and try again.", 409);
+    if (!saved) return fail("The ticket changed. Refresh it and try again.", 409);
+    if (fromSupport && (data.action === "reply" || data.action === "resolve")) {
+      const delivery = await sendSupportTicketUpdateEmail(ticket.requester.email, {
+        firstName: ticket.requester.firstName,
+        ticketId: data.id,
+        event: data.action === "reply" ? "reply" : "resolved",
+        student: ticket.requester.role === "STUDENT",
+      }).catch(() => {
+        console.error("[support] ticket email could not be delivered");
+        return "logged" as const;
+      });
+      return ok({ id: data.id, emailSent: delivery === "sent" });
+    }
+    return ok({ id: data.id });
   } catch (error) {
     return serverError(error);
   }

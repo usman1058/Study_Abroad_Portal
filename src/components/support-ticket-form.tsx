@@ -14,6 +14,7 @@ export function SupportTicketForm({ action, id, categories = [] }: {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const label = { create: "Submit ticket", reply: "Send reply", resolve: "Mark resolved", reopen: "Reopen ticket" }[action];
   const hasMessage = action === "create" || action === "reply";
 
@@ -23,6 +24,7 @@ export function SupportTicketForm({ action, id, categories = [] }: {
     const form = event.currentTarget;
     setBusy(true);
     setError("");
+    setNotice("");
     try {
       const response = await fetch("/api/support-tickets", {
         method: "POST",
@@ -32,6 +34,7 @@ export function SupportTicketForm({ action, id, categories = [] }: {
       const result = await response.json();
       if (!response.ok) { setError(result.error ?? "Could not update the ticket."); return; }
       form.reset();
+      if (result.data.emailSent === false) setNotice("The ticket was updated, but the notification email could not be sent.");
       if (action === "create") router.push("/support?ticket=" + encodeURIComponent(result.data.id));
       else router.refresh();
     } catch {
@@ -53,6 +56,7 @@ export function SupportTicketForm({ action, id, categories = [] }: {
         placeholder={action === "create" ? "Include the page, what you were trying to do, and what happened." : undefined} />
     </Field>}
     {error && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{error}</p>}
+    {notice && <p role="status" className="text-sm text-ink-muted">{notice}</p>}
     <Button type="submit" variant={hasMessage ? "primary" : "outline"} disabled={busy}>{busy ? "Saving…" : label}</Button>
   </form>;
 }

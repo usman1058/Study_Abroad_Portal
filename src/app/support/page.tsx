@@ -95,10 +95,9 @@ export default async function SupportPage({ searchParams }: {
                 <p className="mt-2 whitespace-pre-wrap break-words text-sm">{reply.body}</p>
               </li>
             ))}</ol>
-            {selected.status === "resolved" ? <SupportTicketForm key={selected.id + "-reopen"} action="reopen" id={selected.id} /> : <>
-              <SupportTicketForm key={selected.id + "-reply"} action="reply" id={selected.id} />
-              {agentView && <SupportTicketForm key={selected.id + "-resolve"} action="resolve" id={selected.id} />}
-            </>}
+            {selected.status !== "resolved" && <SupportTicketForm key={selected.id + "-reply"} action="reply" id={selected.id} />}
+            {(agentView || selected.status === "resolved") && <SupportTicketForm key={selected.id + "-status"}
+              action={selected.status === "resolved" ? "reopen" : "resolve"} id={selected.id} />}
           </> : <>
             <h2 id="ticket-heading" className="text-xl font-bold">{params.ticket ? "Ticket unavailable" : user.isSupport ? "Open a ticket from the queue" : "Submit a support ticket"}</h2>
             {params.ticket ? <p className="text-sm text-ink-muted">This ticket is unavailable. Select a ticket from your list.</p>

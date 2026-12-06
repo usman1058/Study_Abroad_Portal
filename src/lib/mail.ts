@@ -304,3 +304,23 @@ export async function sendCountryRequestDecisionEmail(to: string, { country, sta
   const approved = status === "APPROVED";
   return sendMail(to, `Country request ${approved ? "approved" : "declined"} · ${country}`, [`Your request to add ${country} was ${approved ? "approved" : "declined"}.`, ...(note ? [`Admin note: ${note}`] : []), `Open settings: ${url}`, `— ${COMPANY_NAME}`].join("\n"), emailHtml({ heading: `Country request ${approved ? "approved" : "declined"}`, preheader: `${country} was ${approved ? "added to" : "not added to"} working destinations.`, body: `<p>Your request to add <strong>${escapeHtml(country)}</strong> was ${approved ? "approved and the destination is now available" : "declined"}.</p>${note ? `<p><strong>Admin note:</strong> ${escapeHtml(note)}</p>` : ""}`, buttonLabel: "Open settings", buttonUrl: url }));
 }
+
+export async function sendSupportTicketUpdateEmail(to: string, {
+  firstName, ticketId, event, student,
+}: {
+  firstName: string; ticketId: string; event: "reply" | "resolved"; student: boolean;
+}): Promise<"sent" | "logged"> {
+  const heading = event === "reply" ? "Support replied to your ticket" : "Your support ticket was resolved";
+  const detail = event === "reply"
+    ? "Sign in to read the reply and send any follow-up."
+    : "Sign in to review the resolution. You can reopen the ticket if you still need help.";
+  const url = new URL("/support", appUrl());
+  url.searchParams.set("ticket", ticketId);
+  if (student) url.searchParams.set("audience", "student");
+  return sendMail(to, heading, [
+    `Hi ${firstName},`, "", heading + ".", detail, "", `Open your ticket: ${url}`, `— ${COMPANY_NAME}`,
+  ].join("\n"), emailHtml({
+    heading, preheader: detail, body: `<p>Hi ${escapeHtml(firstName)},</p><p>${detail}</p>`,
+    buttonLabel: "View support ticket", buttonUrl: url.toString(),
+  }));
+}

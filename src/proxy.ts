@@ -105,6 +105,14 @@ export async function proxy(request: NextRequest) {
   }
 
   if (!authed) {
+    if (pathname === "/support") {
+      const login = new URL(request.nextUrl.searchParams.get("audience") === "student" ? "/student/login" : "/partner/login", request.url);
+      const ticket = request.nextUrl.searchParams.get("ticket");
+      const next = new URL("/support", request.url);
+      if (ticket && ticket.length <= 64) next.searchParams.set("ticket", ticket);
+      login.searchParams.set("next", next.pathname + next.search);
+      return redirectWithCsp(login);
+    }
     return redirectWithCsp(new URL("/", request.url));
   }
 
