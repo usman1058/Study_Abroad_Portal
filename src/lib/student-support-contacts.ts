@@ -4,18 +4,24 @@ export type StudentSupportContact = {
   id: string;
   firstName: string;
   lastName: string;
-  role: "COUNSELOR" | "SUPER_ADMIN";
-  label: "Consultant" | "Admin";
+  role: "COUNSELOR" | "SUPER_ADMIN" | "AGENCY" | "MANAGER";
+  label: "Consultant" | "Admin" | "Agency Owner";
 };
 
-/**
- * Student chat is intentionally limited to the assigned consultant and one
- * active Super Admin. Agency ownership does not make the agency a chat contact.
- */
+export async function getPlatformChatAdmin() {
+  return prisma.user.findFirst({
+    where: { role: "SUPER_ADMIN", status: "active" },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    select: { id: true, firstName: true, lastName: true, role: true },
+  });
+}
+
 export async function getStudentSupportContacts(studentId: string): Promise<StudentSupportContact[]> {
   const student = await prisma.user.findUnique({
     where: { id: studentId },
-    select: { assignedCounselorId: true, agencyOwnerId: true },
+    select: { assignedCounselorId: true, agencyOwnerId: true, agencyOwner: {
+      select: { id: true, firstName: true, lastName: true, role: true, status: true },
+    } },
   });
   if (!student) return [];
 
@@ -30,15 +36,15 @@ export async function getStudentSupportContacts(studentId: string): Promise<Stud
   if (assigned?.role === "COUNSELOR" && assigned.status === "active" && assigned.agencyOwnerId === student.agencyOwnerId) {
     contacts.push({ ...assigned, role: "COUNSELOR", label: "Consultant" });
   }
+  const owner = student.agencyOwner;
+  if (owner?.status === "active" && (owner.role === "AGENCY" || owner.role === "MANAGER")) {
+    contacts.push({ id: owner.id, firstName: owner.firstName, lastName: owner.lastName, role: owner.role, label: "Agency Owner" });
+  }
 
   const admin =
     assigned?.role === "SUPER_ADMIN" && assigned.status === "active"
       ? assigned
-      : await prisma.user.findFirst({
-          where: { role: "SUPER_ADMIN", status: "active" },
-          orderBy: { createdAt: "asc" },
-          select: { id: true, firstName: true, lastName: true, role: true },
-        });
+      : await getPlatformChatAdmin();
 
   if (admin && !contacts.some((contact) => contact.id === admin.id)) {
     contacts.push({ ...admin, role: "SUPER_ADMIN", label: "Admin" });

@@ -31,6 +31,7 @@ export const SECTIONS: Section[] = [
   { key: "visitor-form", label: "Visitor Form", href: "/visitor-form", icon: "form", roles: ["SUPER_ADMIN"] },
   { key: "my-shortlist", label: "Shortlists", href: "/my-shortlist", icon: "star", roles: ["STUDENT", "AGENCY", "COUNSELOR", "MANAGER", "SUPER_ADMIN"] },
   { key: "messages", label: "Messages", href: "/messages", icon: "message", roles: ["SUPER_ADMIN", "MANAGER", "COUNSELOR", "AGENCY", "STUDENT"] },
+  { key: "support", label: "Support tickets", href: "/support", icon: "message", roles: ["SUPER_ADMIN", "MANAGER", "COUNSELOR", "AGENCY", "STUDENT"] },
   { key: "payments", label: "Payments", href: "/payments", icon: "credit", roles: ["SUPER_ADMIN", "MANAGER", "COUNSELOR", "AGENCY"] },
   { key: "profile", label: "Profile", href: "/profile", icon: "user", roles: ["SUPER_ADMIN", "MANAGER", "COUNSELOR", "AGENCY", "STUDENT"] },
   { key: "settings", label: "Settings", href: "/settings", icon: "settings", roles: ["SUPER_ADMIN", "MANAGER", "COUNSELOR", "AGENCY", "STUDENT"] },

@@ -32,7 +32,8 @@ export function Topbar({ role, userName, userEmail, preferredCurrency = "MYR", o
 
   function notificationHref(n: (typeof notifications)[number]) {
     if (n.data?.href?.startsWith("/") && !n.data.href.startsWith("//")) return n.data.href;
-    const data = n.data as (typeof n.data & { applicationId?: string; documentId?: string; studentId?: string }) | null;
+    const data = n.data as (typeof n.data & { applicationId?: string; documentId?: string; studentId?: string; ticketId?: string }) | null;
+    if (data?.ticketId) return `/support?ticket=${encodeURIComponent(data.ticketId)}`;
     if (data?.applicationId) return role === "STUDENT" ? `/my-applications/${encodeURIComponent(data.applicationId)}` : `/application/${encodeURIComponent(data.applicationId)}`;
     if (data?.documentId) return `/documents?document=${encodeURIComponent(data.documentId)}`;
     if (data?.studentId) return `/users/${encodeURIComponent(data.studentId)}`;

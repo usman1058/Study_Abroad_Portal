@@ -184,6 +184,8 @@ model User {
   programViews                 ProgramView[]
   messagesSent                 Message[]                @relation("MessagesSent")
   messagesReceived             Message[]                @relation("MessagesReceived")
+  supportTickets               SupportTicket[]
+  supportReplies               SupportReply[]
   notifications                Notification[]
   createdInviteLinks           InviteLink[]             @relation("CreatedInviteLinks")
   scopedStudentInvites         InviteLink[]             @relation("ScopedStudentInvites")
@@ -693,4 +695,32 @@ model PortalSetting {
   key       String   @id
   value     String
   updatedAt DateTime @updatedAt
+}
+
+model SupportTicket {
+  id          String         @id @default(cuid())
+  requesterId String
+  requester   User           @relation(fields: [requesterId], references: [id], onDelete: Cascade)
+  subject     String
+  category    String
+  status      String         @default("open")
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  replies     SupportReply[]
+
+  @@index([requesterId, updatedAt])
+  @@index([status, updatedAt])
+}
+
+model SupportReply {
+  id        String        @id @default(cuid())
+  ticketId  String
+  ticket    SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  authorId  String?
+  author    User?         @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  fromSupport Boolean     @default(false)
+  body      String
+  createdAt DateTime      @default(now())
+
+  @@index([ticketId, createdAt])
 }

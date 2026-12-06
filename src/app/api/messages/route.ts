@@ -5,7 +5,7 @@ import { ok, fail, requireUser, serverError } from "@/lib/api";
 import { workspaceContactScope } from "@/lib/permissions";
 import { parsePaginationParams, buildPaginatedQuery, paginateResults } from "@/lib/pagination";
 import { idField } from "@/lib/validation";
-import { getStudentSupportContacts } from "@/lib/student-support-contacts";
+import { getPlatformChatAdmin, getStudentSupportContacts } from "@/lib/student-support-contacts";
 
 const createSchema = z.object({
   recipientId: idField(),
@@ -29,10 +29,14 @@ export async function POST(req: NextRequest) {
     if (user.role === "STUDENT") {
       const contacts = await getStudentSupportContacts(user.id);
       if (!contacts.some((contact) => contact.id === recipientId)) {
-        return fail("You can only message your assigned consultant or Admin", 403);
+        return fail("Choose a contact from your support team.", 403);
       }
     } else if (!await prisma.user.findFirst({ where: { AND: [{ id: recipientId }, workspaceContactScope(user)] }, select: { id: true } })) {
       return fail("This contact is outside your workspace.", 403);
+    }
+    if (user.role !== "SUPER_ADMIN" && user.role !== "STUDENT" && recipient.role === "SUPER_ADMIN" &&
+        recipient.id !== (await getPlatformChatAdmin())?.id) {
+      return fail("Open Talk with the admin to message CheckMyUni Support.", 403);
     }
 
     const message = await prisma.message.create({

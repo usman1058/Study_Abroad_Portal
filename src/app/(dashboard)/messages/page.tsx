@@ -3,11 +3,11 @@ import { redirect } from "next/navigation";
 import type { Prisma, Role } from "@/generated/prisma/client";
 import { currentUser } from "@/lib/session";
 import { prisma } from "@/lib/db";
-import { workspaceContactScope } from "@/lib/permissions";
+import { isAgencyOwner, studentScopeWhere, workspaceContactScope } from "@/lib/permissions";
 import { MessageForm } from "@/components/message-form";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatDate, fullName, humanize } from "@/lib/utils";
-import { getStudentSupportContacts } from "@/lib/student-support-contacts";
+import { getPlatformChatAdmin, getStudentSupportContacts } from "@/lib/student-support-contacts";
 
 export const metadata = { title: "Messages" };
 
@@ -20,6 +20,8 @@ export default async function MessagesPage({ searchParams }: { searchParams: Sea
   const user = await currentUser();
   if (!user) redirect("/");
   const { with: withId = "", q = "", before = "" } = await searchParams;
+  const partnerView = user.role !== "STUDENT" && user.role !== "SUPER_ADMIN";
+  const chatAdmin = partnerView ? await getPlatformChatAdmin() : null;
   const supportContacts = user.role === "STUDENT" ? await getStudentSupportContacts(user.id) : [];
   const supportContactIds = supportContacts.map((contact) => contact.id);
   const studentMessageScope = user.role === "STUDENT"
@@ -59,6 +61,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Sea
 
   const conversations = partners
     .map((person) => ({ ...person, lastAt: lastAt.get(person.id)! }))
+    .filter((person) => !partnerView || person.role !== "SUPER_ADMIN")
     .sort((a, b) => b.lastAt.getTime() - a.lastAt.getTime());
 
   // Students get fixed support contacts. Other roles can discover people in
@@ -67,7 +70,12 @@ export default async function MessagesPage({ searchParams }: { searchParams: Sea
   let suggestionTotal = 0;
   const search = q.trim();
   if (user.role !== "STUDENT") {
-    const suggestionFilter = workspaceContactScope(user);
+    const suggestionFilter: Prisma.UserWhereInput = { AND: [
+      workspaceContactScope(user),
+      { status: "active", id: { notIn: [...lastAt.keys()] } },
+      ...(partnerView ? [{ role: { not: "SUPER_ADMIN" as const } }] : []),
+      ...(isAgencyOwner(user.role) && !search ? [studentScopeWhere(user)] : []),
+    ] };
     const searchWhere: Prisma.UserWhereInput = search
       ? {
           AND: [
@@ -96,28 +104,32 @@ export default async function MessagesPage({ searchParams }: { searchParams: Sea
     suggestionTotal = total;
   }
 
-  const partnerIds = new Set(partners.map((person) => person.id));
-  suggestions = suggestions.filter((person) => !partnerIds.has(person.id));
-
   const permittedIds = new Set([
     ...conversations.map((conversation) => conversation.id),
     ...suggestions.map((person) => person.id),
     ...supportContactIds,
+    ...(chatAdmin ? [chatAdmin.id] : []),
   ]);
-  const selectedId = withId && permittedIds.has(withId)
-    ? withId
+  const requestedId = chatAdmin && (withId === "support" || partners.some((person) => person.id === withId && person.role === "SUPER_ADMIN")) ? chatAdmin.id : withId;
+  const selectedId = requestedId && permittedIds.has(requestedId)
+    ? requestedId
     : conversations[0]?.id ?? supportContactIds[0] ?? suggestions[0]?.id ?? "";
   const selectedUser =
     partners.find((person) => person.id === selectedId) ??
     suggestions.find((person) => person.id === selectedId) ??
     supportContacts.find((person) => person.id === selectedId) ??
+    (chatAdmin?.id === selectedId ? chatAdmin : null) ??
     null;
+
+  const selectedSupport = Boolean(chatAdmin && selectedId === chatAdmin.id);
+  const inbound = selectedSupport ? { sender: { role: "SUPER_ADMIN" as const } } : { senderId: selectedId };
+  const outbound = selectedSupport ? { recipient: { role: "SUPER_ADMIN" as const } } : { recipientId: selectedId };
 
   // Opening a conversation marks it read. This is a user-visible state change
   // (the sender sees their message was read), unlike analytics-style tracking.
   if (selectedId && !before) {
     await prisma.message.updateMany({
-      where: { recipientId: user.id, senderId: selectedId, readAt: null },
+      where: { recipientId: user.id, ...inbound, readAt: null },
       data: { readAt: new Date() },
     });
   }
@@ -125,8 +137,8 @@ export default async function MessagesPage({ searchParams }: { searchParams: Sea
   const threadFilter: Prisma.MessageWhereInput = selectedId
     ? {
         OR: [
-          { senderId: user.id, recipientId: selectedId },
-          { senderId: selectedId, recipientId: user.id },
+          { senderId: user.id, ...outbound },
+          { ...inbound, recipientId: user.id },
         ],
       }
     : { id: "__none__" };
@@ -159,8 +171,9 @@ export default async function MessagesPage({ searchParams }: { searchParams: Sea
   const thread = threadRows.slice(0, THREAD_PAGE).reverse();
   const unread = new Map(unreadRows.map((row) => [row.senderId, row._count._all]));
   const isStudent = user.role === "STUDENT";
-  const isSupport = (person: { role: string }) => isStudent && person.role === "SUPER_ADMIN";
+  const isSupport = (person: { role: string }) => (isStudent || partnerView) && person.role === "SUPER_ADMIN";
 
+  const supportUnread = partners.filter(isSupport).reduce((sum, person) => sum + (unread.get(person.id) ?? 0), 0);
   const subtitle =
     user.role === "SUPER_ADMIN"
       ? "Message any student, counselor, manager, agency, or administrator."
@@ -168,7 +181,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Sea
         ? supportContacts.some((contact) => contact.label === "Consultant")
           ? "Ask your study advisor about your application, or message CheckMyUni Support for help with your account."
           : "Message CheckMyUni Support for help with your application or account."
-        : "Conversations with your students.";
+        : "Message students in your workspace or contact CheckMyUni Support.";
 
   return (
     <div className="space-y-6">
@@ -225,7 +238,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Sea
                         }
                       >
                         <span>{isSupport(contact) ? "CheckMyUni Support" : fullName(contact)}</span>
-                        <span className="text-xs font-normal opacity-85">{isSupport(contact) ? "Account and portal help" : "Your study advisor"}</span>
+                        <span className="text-xs font-normal opacity-85">{isSupport(contact) ? "Account and portal help" : contact.label === "Agency Owner" ? "Your agency" : "Your study advisor"}</span>
                       </Link>
                     ))}
                   </nav>
@@ -236,7 +249,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Sea
             {suggestions.length > 0 && (
               <div className="mb-2 border-b border-line px-1 pb-2 dark:border-navy-700">
                 <h3 className="px-1 py-2 text-xs font-semibold uppercase tracking-wide text-ink-muted">
-                  {search ? "Other contacts" : "Start a conversation"}
+                  {search ? "Other contacts" : isAgencyOwner(user.role) ? "Your students" : "Start a conversation"}
                 </h3>
                 <ul>
                   {suggestions.map((person) => (
@@ -267,7 +280,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Sea
                   ? "No conversations yet. Choose a contact to send the first message."
                   : user.role === "STUDENT"
                     ? "No contacts yet. Your assigned counselor will appear here once your account is linked."
-                    : "No conversations yet."}
+                    : isAgencyOwner(user.role) ? "Students you add will appear here automatically." : "No conversations yet."}
               </p>
             ) : (
               <ul aria-label="Conversations">
@@ -309,10 +322,16 @@ export default async function MessagesPage({ searchParams }: { searchParams: Sea
                 })}
               </ul>
             )}
+            <div className="mt-3 grid gap-2 border-t border-line pt-3">
+              {chatAdmin && <Link href="/messages?with=support#student-message-thread" aria-current={selectedSupport ? "page" : undefined} className="portal-primary w-full">
+                Talk with the admin{supportUnread > 0 && <span aria-label={`${supportUnread} unread`}>· {supportUnread}</span>}
+              </Link>}
+              <Link className="portal-secondary w-full" href="/support">Support tickets</Link>
+            </div>
           </CardContent>
         </Card>
 
-        <Card id={user.role === "STUDENT" ? "student-message-thread" : undefined} data-student-target={user.role === "STUDENT" || undefined} className="min-w-0 overflow-hidden shadow-sm lg:col-span-2">
+        <Card id="student-message-thread" data-student-target={user.role === "STUDENT" || undefined} className="min-w-0 overflow-hidden shadow-sm lg:col-span-2">
           <CardContent className="p-0">
             {!selectedId ? (
               <p className="py-12 text-center text-sm text-ink-muted">Select a conversation.</p>
@@ -324,7 +343,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Sea
                   </h2>
                   {selectedUser && (
                     <p className="text-xs text-ink-muted">
-                      {isSupport(selectedUser) ? "Account and portal help" : isStudent ? "Study advisor" : humanize(selectedUser.role)}
+                      {isSupport(selectedUser) ? "Account and portal help" : isStudent ? (isAgencyOwner(selectedUser.role) ? "Your agency" : "Study advisor") : humanize(selectedUser.role)}
                       {unread.get(selectedId) ? ` · ${unread.get(selectedId)} unread` : ""}
                     </p>
                   )}

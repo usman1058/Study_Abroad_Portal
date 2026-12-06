@@ -141,10 +141,10 @@ export function Sidebar({
   const groups = (role === "STUDENT" ? [
     { label: "", keys: ["home", "my-applications", "documents", "messages"] },
     { label: "Explore", keys: ["programs", "scholarships", "short-courses", "my-shortlist"] },
-    { label: "Account", keys: ["apply", "profile", "settings"] },
+    { label: "Account", keys: ["apply", "support", "profile", "settings"] },
   ] : [
     { label: "", keys: ["home"] },
-    { label: "Cases", keys: ["application", ...(staff ? ["users"] : []), "documents", "messages", "visitor-form"] },
+    { label: "Cases", keys: ["application", ...(staff ? ["users"] : []), "documents", "messages", "support", "visitor-form"] },
     { label: "Catalog", keys: ["programs", "universities", "scholarships", "short-courses", "search", "my-shortlist"] },
     { label: "Finance", keys: ["payments", "transaction", "partner-commissions", "reports"] },
     { label: staff ? "Account" : "Administration", keys: [...(staff ? [] : ["users", "staff-management"]), "blog", "advertisements", "profile", "settings"] },

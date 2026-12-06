@@ -66,7 +66,7 @@ export async function proxy(request: NextRequest) {
   const role = token?.role as Role | undefined;
   const authed = Boolean(token?.id && role && token.credentialVersion);
   if (authed && role === "PLATFORM_STAFF") {
-    if (["/staff-workspace", "/partner/login", "/forgot-password", "/reset-password"].includes(pathname) || pathname.startsWith("/invite/")) {
+    if (["/staff-workspace", "/support", "/partner/login", "/forgot-password", "/reset-password"].includes(pathname) || pathname.startsWith("/invite/")) {
       return continueRequest();
     }
     return redirectWithCsp(new URL("/staff-workspace", request.url));
@@ -164,6 +164,7 @@ export const config = {
     "/student-home/:path*",
     "/apply/:path*",
     "/messages/:path*",
+    "/support",
     "/payments/:path*",
     "/profile/:path*",
     "/staff-workspace",

@@ -33,7 +33,7 @@ export default async function PlatformStaffWorkspace({ searchParams }: { searchP
     <div className="mx-auto max-w-5xl space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-line bg-canvas p-5">
         <div><p className="text-sm font-semibold text-ink-muted">CheckMyUni · Platform staff</p><h1 className="mt-1 text-3xl font-bold">Staff workspace</h1><p className="mt-1 text-sm text-ink-muted">Signed in as {user.name}</p></div>
-        <StaffSignOut />
+        <div className="flex flex-wrap gap-2"><Link href="/support" className="portal-secondary">Support tickets</Link><StaffSignOut /></div>
       </header>
       {sections.length > 0 && <nav aria-label="Staff sections" className="flex flex-wrap gap-2">
         {sections.map(({ key, label }) => <Link key={key} href={`?section=${key}`} aria-current={key === section?.key ? "page" : undefined} className={key === section?.key ? "portal-primary" : "portal-secondary"}>{label}</Link>)}
