@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db";
 import { TICKET_CATEGORIES, ticketViewer } from "@/lib/support-tickets";
 import { getPlatformChatAdmin } from "@/lib/student-support-contacts";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { sendSupportTicketUpdateEmail } from "@/lib/mail";
+import { sendSupportTicketActivityEmail, sendSupportTicketUpdateEmail } from "@/lib/mail";
 
 const id = z.string().min(1).max(64);
 const body = z.string().trim().min(1).max(5000);
@@ -14,6 +14,15 @@ const update = z.discriminatedUnion("action", [
   z.object({ action: z.literal("resolve"), id }),
   z.object({ action: z.literal("reopen"), id }),
 ]);
+
+async function ticketEmailResult(delivery: Promise<"sent" | "logged">) {
+  try {
+    return { emailSent: await delivery === "sent" };
+  } catch {
+    console.error("[support] ticket email could not be delivered");
+    return { emailSent: false };
+  }
+}
 
 export async function POST(request: Request) {
   try {
@@ -39,7 +48,10 @@ export async function POST(request: Request) {
         } });
         return created;
       });
-      return ok(ticket, { status: 201 });
+      const email = assignedAdmin && assignedAdmin.id !== user.id
+        ? await ticketEmailResult(sendSupportTicketActivityEmail(assignedAdmin.email, ticket.id, "created"))
+        : {};
+      return ok({ ...ticket, ...email }, { status: 201 });
     }
 
     const scope = { id: data.id, ...(user.isSupport ? {} : { requesterId: user.id }) };
@@ -53,6 +65,7 @@ export async function POST(request: Request) {
     if (data.action === "resolve" && ticket.status === "resolved") return fail("This ticket is already resolved.", 409);
     if (data.action === "reply" && ticket.status === "resolved") return fail("Reopen the ticket before replying.", 409);
     if (data.action === "reopen" && ticket.status !== "resolved") return fail("This ticket is already open.", 409);
+    const assignedAdmin = data.action === "reply" && !fromSupport ? await getPlatformChatAdmin() : null;
     const status = data.action === "resolve" ? "resolved" : data.action === "reply" && fromSupport ? "waiting" : "open";
 
     const saved = await prisma.$transaction(async (tx) => {
@@ -72,16 +85,17 @@ export async function POST(request: Request) {
     });
     if (!saved) return fail("The ticket changed. Refresh it and try again.", 409);
     if (fromSupport && (data.action === "reply" || data.action === "resolve")) {
-      const delivery = await sendSupportTicketUpdateEmail(ticket.requester.email, {
+      const email = await ticketEmailResult(sendSupportTicketUpdateEmail(ticket.requester.email, {
         firstName: ticket.requester.firstName,
         ticketId: data.id,
         event: data.action === "reply" ? "reply" : "resolved",
         student: ticket.requester.role === "STUDENT",
-      }).catch(() => {
-        console.error("[support] ticket email could not be delivered");
-        return "logged" as const;
-      });
-      return ok({ id: data.id, emailSent: delivery === "sent" });
+      }));
+      return ok({ id: data.id, ...email });
+    }
+    if (assignedAdmin && assignedAdmin.id !== user.id) {
+      const email = await ticketEmailResult(sendSupportTicketActivityEmail(assignedAdmin.email, data.id, "reply"));
+      return ok({ id: data.id, ...email });
     }
     return ok({ id: data.id });
   } catch (error) {

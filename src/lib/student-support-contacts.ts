@@ -12,7 +12,7 @@ export async function getPlatformChatAdmin() {
   return prisma.user.findFirst({
     where: { role: "SUPER_ADMIN", status: "active" },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    select: { id: true, firstName: true, lastName: true, role: true },
+    select: { id: true, firstName: true, lastName: true, role: true, email: true },
   });
 }
 
@@ -47,7 +47,7 @@ export async function getStudentSupportContacts(studentId: string): Promise<Stud
       : await getPlatformChatAdmin();
 
   if (admin && !contacts.some((contact) => contact.id === admin.id)) {
-    contacts.push({ ...admin, role: "SUPER_ADMIN", label: "Admin" });
+    contacts.push({ id: admin.id, firstName: admin.firstName, lastName: admin.lastName, role: "SUPER_ADMIN", label: "Admin" });
   }
 
   return contacts;

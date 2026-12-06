@@ -324,3 +324,14 @@ export async function sendSupportTicketUpdateEmail(to: string, {
     buttonLabel: "View support ticket", buttonUrl: url.toString(),
   }));
 }
+
+export async function sendSupportTicketActivityEmail(to: string, ticketId: string, event: "created" | "reply") {
+  const heading = event === "created" ? "New CheckMyUni support ticket" : "New reply on a CheckMyUni support ticket";
+  const detail = event === "created"
+    ? "A requester opened a support ticket. Open the ticket to review and reply."
+    : "A requester replied to an existing ticket. Open the ticket to review their reply.";
+  const url = new URL("/support", appUrl());
+  url.searchParams.set("ticket", ticketId);
+  return sendMail(to, heading, [detail, "", `Open support ticket: ${url}`, `— ${COMPANY_NAME}`].join("\n"),
+    emailHtml({ heading, preheader: detail, body: `<p>${detail}</p>`, buttonLabel: "Open support ticket", buttonUrl: url.toString() }));
+}
