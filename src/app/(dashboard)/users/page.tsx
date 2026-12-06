@@ -32,6 +32,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
   const q = (params.q ?? "").trim().slice(0, 100);
   const visibleRoles: Role[] = user.role === "SUPER_ADMIN" ? ["SUPER_ADMIN", "MANAGER", "COUNSELOR", "AGENCY", "STUDENT"] : user.role === "MANAGER" ? ["MANAGER", "COUNSELOR", "AGENCY", "STUDENT"] : user.role === "AGENCY" ? ["COUNSELOR", "STUDENT"] : ["STUDENT"];
   const roleFilter = visibleRoles.includes(params.role as Role) ? params.role : "";
+  const consultantsView = roleFilter === "COUNSELOR";
   const statusFilter = ["active", "pending", "inactive", "review"].includes(params.status ?? "") ? params.status : "";
   const parsedPage = Number(params.page);
   const requestedPage = Number.isSafeInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
@@ -96,9 +97,19 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
 
   return (
     <div className="min-w-0 space-y-6">
-      <header data-admin-page-heading className="relative overflow-hidden rounded-xl border border-blue-100 p-5 dark:border-navy-700 sm:p-7 bg-white dark:bg-navy-900">
-        <div aria-hidden="true" className="absolute -right-10 -top-16 h-56 w-56 rounded-full bg-violet-300/20 blur-3xl" />
-        <div className="relative flex flex-wrap items-end justify-between gap-5"><div className="max-w-2xl"><div className="mb-3 inline-flex items-center gap-2 rounded-full border border-blue-200 bg-white/80 px-3 py-1 text-xs font-bold uppercase tracking-wide text-blue-800 dark:border-blue-900 dark:bg-navy-900/80 dark:text-blue-200"><Users aria-hidden="true" className="h-3.5 w-3.5" /> Workspace access</div><h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Users</h1><p className="mt-2 max-w-xl text-sm leading-6 text-ink-muted">Manage people, account access, and approvals from one place. Search by name, email, ID, or company.</p></div><div className="flex items-center gap-3 rounded-2xl border border-white/80 bg-white/80 px-4 py-3 shadow-sm dark:border-navy-700 dark:bg-navy-900/80"><span className="grid h-10 w-10 place-items-center rounded-xl bg-brand-700 hover:bg-brand-800 text-white"><UserPlus aria-hidden="true" className="h-5 w-5" /></span><div><p className="text-xs font-medium text-ink-muted">Accounts in this view</p><p className="text-xl font-bold">{userCount}</p></div></div></div>
+      <header data-admin-page-heading className="rounded-xl border border-line bg-canvas-subtle p-5 dark:border-navy-700 dark:bg-navy-900 sm:p-7">
+        <div className="flex flex-wrap items-start justify-between gap-5">
+          <div className="min-w-0 max-w-2xl">
+            <p className="mb-2 flex items-center gap-2 text-sm font-semibold text-ink-muted"><Users aria-hidden="true" className="size-4" /> Workspace access</p>
+            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{consultantsView ? "Consultant directory" : "Users"}</h1>
+            <p className="mt-2 max-w-xl text-sm leading-6 text-ink-muted">{consultantsView ? "Find a consultant by name, email, or company. Open their profile to see the students they manage." : "Manage people, account access, and approvals. Search by name, email, ID, or company."}</p>
+            {consultantsView && <nav className="mt-3 flex flex-wrap gap-2" aria-label="Consultant directory shortcuts">
+              <a href="#account-directory" className="portal-primary">Jump to consultants</a>
+              <Link href={roleHref("")} className="portal-secondary">All account roles</Link>
+            </nav>}
+          </div>
+          <div className="flex items-center gap-3 rounded-xl border border-line bg-white px-4 py-3 dark:bg-navy-900"><span className="grid size-10 place-items-center rounded-lg bg-brand-700 text-white"><UserPlus aria-hidden="true" className="size-5" /></span><div><p className="text-xs text-ink-muted">{consultantsView ? "Matching consultants" : "Accounts in this view"}</p><p className="text-xl font-bold">{userCount}</p></div></div>
+        </div>
       </header>
 
       <ResponsiveFilterPanel title="User filters" activeCount={[q, roleFilter, statusFilter].filter(Boolean).length}>
@@ -120,7 +131,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
         { value: "active", label: "Active", count: activeCount },
         { value: "inactive", label: "Inactive", count: inactiveCount },
         { value: "review", label: "Needs review", count: reviewCount },
-      ].map((filter) => <Link key={filter.value || "all"} href={statusHref(filter.value)} aria-current={statusFilter === filter.value ? "page" : undefined} className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl border px-3 text-sm font-semibold ${statusFilter === filter.value ? "border-brand-400 bg-gradient-to-r from-blue-50 to-violet-50 text-brand-800 dark:border-brand-700 dark:from-blue-950/50 dark:to-violet-950/50 dark:text-blue-100" : "border-line-strong bg-white text-ink-muted hover:bg-canvas dark:border-navy-700 dark:bg-navy-900"}`}><span>{filter.label}</span><span className="rounded-full bg-white/80 px-2 py-0.5 text-xs text-ink-muted dark:bg-navy-800">{filter.count}</span></Link>)}</nav></section>
+      ].map((filter) => <Link key={filter.value || "all"} href={statusHref(filter.value)} aria-current={statusFilter === filter.value ? "page" : undefined} className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl border px-3 text-sm font-semibold ${statusFilter === filter.value ? "border-brand-400 bg-brand-50 text-brand-800 dark:border-brand-700 dark:bg-brand-900 dark:text-brand-200" : "border-line-strong bg-white text-ink-muted hover:bg-canvas dark:border-navy-700 dark:bg-navy-900"}`}><span>{filter.label}</span><span className="rounded-full bg-white/80 px-2 py-0.5 text-xs text-ink-muted dark:bg-navy-800">{filter.count}</span></Link>)}</nav></section>
 
       {user.role === "SUPER_ADMIN" && <AdminCreator allowedRoles={allowed} />}
 
@@ -130,7 +141,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
 
       <Card>
         <CardHeader>
-          <CardTitle>Account directory</CardTitle>
+          <h2 id="account-directory" tabIndex={-1} className="scroll-mt-24 text-lg font-semibold">{consultantsView ? "Consultant accounts" : "Account directory"}</h2>
           <p className="text-sm text-ink-muted">Accounts are grouped by role. Use the status controls above to review one workflow at a time.</p>
         </CardHeader>
         <CardContent>

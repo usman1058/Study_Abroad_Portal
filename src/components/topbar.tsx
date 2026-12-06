@@ -13,7 +13,14 @@ import { CurrencySwitcher } from "@/components/currency";
 export function Topbar({ role, userName, userEmail, preferredCurrency = "MYR", onOpenNavigation, navigationTrigger, navigationOpen }: { role: Role; userName: string; userEmail: string; preferredCurrency?: string; onOpenNavigation?: () => void; navigationTrigger?: Ref<HTMLButtonElement>; navigationOpen?: boolean }) {
   const studentWorkspace = role === "STUDENT";
   const adminWorkspace = role === "SUPER_ADMIN";
-  const redesignedWorkspace = studentWorkspace || adminWorkspace;
+  const redesignedWorkspace = studentWorkspace || adminWorkspace || role === "MANAGER" || role === "COUNSELOR";
+  const workspaceTitle = {
+    STUDENT: "Student workspace",
+    SUPER_ADMIN: "Admin workspace",
+    MANAGER: "Manager workspace",
+    COUNSELOR: "Consultant workspace",
+    AGENCY: "Partner workspace",
+  }[role];
   const { theme, toggle } = useTheme();
   const { t } = useLang();
   const [unread, setUnread] = useState(0);
@@ -77,7 +84,7 @@ export function Topbar({ role, userName, userEmail, preferredCurrency = "MYR", o
           className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
           aria-label="Home"
         >
-          <span className="truncate text-xs font-semibold text-navy-800 dark:text-white sm:text-sm">{studentWorkspace ? "Student workspace" : adminWorkspace ? "Admin workspace" : "Partner workspace"}</span>
+          <span className="truncate text-xs font-semibold text-navy-800 dark:text-white sm:text-sm">{workspaceTitle}</span>
         </Link></div>
 
       <div className="flex items-center gap-2">

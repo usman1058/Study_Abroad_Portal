@@ -25,6 +25,7 @@ import { APPLICATION_STAGES, ROLE_LABELS } from "@/lib/constants";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import type { ApplicationStage } from "@/generated/prisma/client";
 import { DashboardAdRail } from "@/components/dashboard-ad-rail";
+import { StaffDashboard } from "@/components/staff-dashboard";
 
 export const metadata = { title: "Home" };
 
@@ -42,6 +43,7 @@ export default async function HomePage() {
   });
   const studentScope = studentScopeWhere(user);
   const admin = user.role === "SUPER_ADMIN";
+  const redesignedStaff = user.role === "MANAGER" || user.role === "COUNSELOR";
   const canManageUsers = user.role === "SUPER_ADMIN" || user.role === "MANAGER";
   const canSeeReports = user.role === "SUPER_ADMIN" || user.role === "MANAGER";
 
@@ -55,7 +57,7 @@ export default async function HomePage() {
       include: { student: { select: { id: true, firstName: true, lastName: true } }, program: { select: { name: true, university: { select: { name: true } } } } },
     }),
     prisma.notification.count({ where: { userId: user.id, readAt: null } }),
-    admin ? prisma.user.count({ where: studentScope }) : 0,
+    admin || redesignedStaff ? prisma.user.count({ where: studentScope }) : 0,
     admin ? prisma.program.count({ where: { university: { isActive: true } } }) : 0,
     admin ? prisma.shortCourseEnrollment.count({ where: { status: { in: ["enrolled", "completed"] } } }) : 0,
     admin ? prisma.transaction.groupBy({ by: ["currency"], where: { type: "SERVICE_FEE" }, _sum: { amount: true }, orderBy: { currency: "asc" } }) : [],
@@ -96,6 +98,44 @@ export default async function HomePage() {
       </li>
     ))}</ul>
   );
+
+  if (user.role === "MANAGER" || user.role === "COUNSELOR") {
+    const [reviewQueue, consultants] = await Promise.all([
+      prisma.application.findMany({
+        where: { stage: "SUBMITTED", student: studentScope },
+        orderBy: [{ submittedAt: "asc" }, { createdAt: "asc" }, { id: "asc" }],
+        take: 5,
+        select: {
+          id: true, submittedAt: true, createdAt: true,
+          student: { select: { firstName: true, lastName: true } },
+          program: { select: { name: true } },
+        },
+      }),
+      user.role === "MANAGER" ? prisma.user.findMany({
+        where: { role: "COUNSELOR", status: "active" },
+        orderBy: [{ firstName: "asc" }, { lastName: "asc" }, { id: "asc" }],
+        take: 5,
+        select: {
+          id: true, firstName: true, lastName: true,
+          _count: { select: { assignedStudents: { where: { role: "STUDENT" } } } },
+        },
+      }) : Promise.resolve([]),
+    ]);
+    return <StaffDashboard
+      role={user.role}
+      studentCount={totalStudents}
+      newStudents={leadsThisWeek}
+      activeApplications={appsInProgress}
+      pendingDocuments={pendingDocs}
+      visaCases={visaApps}
+      stageCounts={stageCount}
+      reviewQueue={reviewQueue}
+      consultants={consultants}
+      recentActivity={recentActivity}
+      trend={<TrendChart points={trend} />}
+      announcements={showUpdatesPanel && <DashboardAdRail id="dashboard-advertisements" ads={advertisements} variant="hero" />}
+    />;
+  }
 
   if (admin) return (
     <div className="admin-home space-y-6 sm:space-y-8">

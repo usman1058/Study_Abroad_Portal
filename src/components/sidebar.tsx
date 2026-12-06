@@ -79,12 +79,19 @@ const adminShortcuts = [
   { key: "messages", label: "Messages" },
 ];
 
-export function WorkspaceQuickNav({ sections, admin = false }: { sections: Section[]; admin?: boolean }) {
+export function WorkspaceQuickNav({ sections, role }: { sections: Section[]; role: Role }) {
   const pathname = usePathname();
   const { t } = useLang();
 
-  return <nav className="student-quick-nav lg:hidden" aria-label={admin ? "Admin shortcuts" : "Student shortcuts"}>
-    {(admin ? adminShortcuts : studentShortcuts).map(({ key, label }) => {
+  const shortcuts = role === "STUDENT" ? studentShortcuts : adminShortcuts.map((item) => {
+    if (item.key !== "users") return item;
+    if (role === "MANAGER") return { key: "users", label: "People" };
+    if (role === "COUNSELOR") return { key: "documents", label: "Documents" };
+    return item;
+  });
+  const label = role === "STUDENT" ? "Student shortcuts" : role === "SUPER_ADMIN" ? "Admin shortcuts" : role === "MANAGER" ? "Manager shortcuts" : "Consultant shortcuts";
+  return <nav className="student-quick-nav lg:hidden" aria-label={label}>
+    {shortcuts.map(({ key, label }) => {
       const section = sections.find((item) => item.key === key);
       if (!section) return null;
       const Icon = ICONS[section.icon] ?? FileText;
@@ -130,16 +137,17 @@ export function Sidebar({
   }, []);
 
 
+  const staff = role === "MANAGER" || role === "COUNSELOR";
   const groups = (role === "STUDENT" ? [
     { label: "", keys: ["home", "my-applications", "documents", "messages"] },
     { label: "Explore", keys: ["programs", "scholarships", "short-courses", "my-shortlist"] },
     { label: "Account", keys: ["apply", "profile", "settings"] },
   ] : [
     { label: "", keys: ["home"] },
-    { label: "Cases", keys: ["application", "documents", "messages", "visitor-form"] },
+    { label: "Cases", keys: ["application", ...(staff ? ["users"] : []), "documents", "messages", "visitor-form"] },
     { label: "Catalog", keys: ["programs", "universities", "scholarships", "short-courses", "search", "my-shortlist"] },
     { label: "Finance", keys: ["payments", "transaction", "partner-commissions", "reports"] },
-    { label: "Administration", keys: ["users", "blog", "advertisements", "profile", "settings"] },
+    { label: staff ? "Account" : "Administration", keys: [...(staff ? [] : ["users"]), "blog", "advertisements", "profile", "settings"] },
   ]).map(({ label, keys }) => ({
     label,
     items: keys.flatMap((key) => sections.filter((section) => section.key === key)),
@@ -163,14 +171,15 @@ export function Sidebar({
             {items.map((section) => {
           const Icon = ICONS[section.icon] ?? FileText;
           const active = pathname === section.href || pathname.startsWith(`${section.href}/`);
+          const label = staff && section.key === "users" ? (role === "MANAGER" ? "People" : "My students") : section.label;
           return (
             <Link
               key={section.key}
               href={section.href}
               onClick={onClose}
               aria-current={active ? "page" : undefined}
-              aria-label={t(section.label)}
-              title={collapsed ? t(section.label) : undefined}
+              aria-label={t(label)}
+              title={collapsed ? t(label) : undefined}
               className={cn(
                 "flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition",
                 collapsed && "lg:justify-center lg:px-2",
@@ -180,7 +189,7 @@ export function Sidebar({
               )}
             >
               <Icon className="h-4 w-4 shrink-0" />
-              <span className={cn("truncate", collapsed && "lg:hidden")}>{t(section.label)}</span>
+              <span className={cn("truncate", collapsed && "lg:hidden")}>{t(label)}</span>
             </Link>
           );
             })}

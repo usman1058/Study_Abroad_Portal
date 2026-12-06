@@ -1,4 +1,4 @@
-:is([data-student-workspace], [data-admin-workspace]) {
+:is([data-student-workspace], [data-admin-workspace], [data-staff-workspace]) {
   --color-canvas: #f8f6ee;
   --color-canvas-subtle: #edf3e7;
   --color-ink: #152b25;
@@ -38,7 +38,7 @@
   color: var(--color-ink);
 }
 
-.dark :is([data-student-workspace], [data-admin-workspace]) {
+.dark :is([data-student-workspace], [data-admin-workspace], [data-staff-workspace]) {
   --color-canvas: #102820;
   --color-canvas-subtle: #1d392f;
   --color-ink: #eff6ee;
@@ -55,25 +55,25 @@
   --workspace-focus: #b4dcc1;
 }
 
-:is([data-student-workspace="shell"], [data-admin-workspace="shell"]) {
+:is([data-student-workspace="shell"], [data-admin-workspace="shell"], [data-staff-workspace="shell"]) {
   background: linear-gradient(155deg, #f8f6ee, #fcfaf4 48%, #fff 100%);
 }
-.dark :is([data-student-workspace="shell"], [data-admin-workspace="shell"]) { background: linear-gradient(155deg, #112920, #153229); }
-:is([data-student-workspace], [data-admin-workspace]) :where(a, button, input, select, textarea, summary):focus-visible {
+.dark :is([data-student-workspace="shell"], [data-admin-workspace="shell"], [data-staff-workspace="shell"]) { background: linear-gradient(155deg, #112920, #153229); }
+:is([data-student-workspace], [data-admin-workspace], [data-staff-workspace]) :where(a, button, input, select, textarea, summary):focus-visible {
   outline-color: var(--workspace-focus, var(--cmu-action));
 }
-:is([data-student-workspace], [data-admin-workspace]) .portal-skip-link { background: var(--cmu-action); }
-.dark :is([data-student-workspace], [data-admin-workspace]) .portal-primary { background: #b4dcc1; color: #153229; }
-.dark :is([data-student-workspace], [data-admin-workspace]) .portal-primary:hover { background: #d5ebdb; }
-.dark :is([data-student-workspace], [data-admin-workspace]) .portal-secondary { color: var(--color-ink); border-color: var(--color-line-strong); }
-.dark :is([data-student-workspace], [data-admin-workspace]) .portal-secondary:hover { background: var(--color-navy-800); }
-.dark :is([data-student-workspace], [data-admin-workspace]) .portal-meter::-webkit-meter-bar { background: var(--color-canvas-subtle); }
-.dark :is([data-student-workspace], [data-admin-workspace]) .portal-meter::-webkit-meter-optimum-value { background: var(--color-brand-200); }
-.dark :is([data-student-workspace], [data-admin-workspace]) .portal-meter::-moz-meter-bar { background: var(--color-brand-200); }
-body:has(:is([data-student-workspace="shell"], [data-admin-workspace="shell"])) [aria-label="Quick contact"] a:first-child { background: #164e3e; }
-body:has(:is([data-student-workspace="shell"], [data-admin-workspace="shell"])) [aria-label="Quick contact"] a:first-child:hover { background: #103a30; }
+:is([data-student-workspace], [data-admin-workspace], [data-staff-workspace]) .portal-skip-link { background: var(--cmu-action); }
+.dark :is([data-student-workspace], [data-admin-workspace], [data-staff-workspace]) .portal-primary { background: #b4dcc1; color: #153229; }
+.dark :is([data-student-workspace], [data-admin-workspace], [data-staff-workspace]) .portal-primary:hover { background: #d5ebdb; }
+.dark :is([data-student-workspace], [data-admin-workspace], [data-staff-workspace]) .portal-secondary { color: var(--color-ink); border-color: var(--color-line-strong); }
+.dark :is([data-student-workspace], [data-admin-workspace], [data-staff-workspace]) .portal-secondary:hover { background: var(--color-navy-800); }
+.dark :is([data-student-workspace], [data-admin-workspace], [data-staff-workspace]) .portal-meter::-webkit-meter-bar { background: var(--color-canvas-subtle); }
+.dark :is([data-student-workspace], [data-admin-workspace], [data-staff-workspace]) .portal-meter::-webkit-meter-optimum-value { background: var(--color-brand-200); }
+.dark :is([data-student-workspace], [data-admin-workspace], [data-staff-workspace]) .portal-meter::-moz-meter-bar { background: var(--color-brand-200); }
+body:has(:is([data-student-workspace="shell"], [data-admin-workspace="shell"], [data-staff-workspace="shell"])) [aria-label="Quick contact"] a:first-child { background: #164e3e; }
+body:has(:is([data-student-workspace="shell"], [data-admin-workspace="shell"], [data-staff-workspace="shell"])) [aria-label="Quick contact"] a:first-child:hover { background: #103a30; }
 
-:is([data-student-workspace], [data-admin-workspace]) .portal-main h1 {
+:is([data-student-workspace], [data-admin-workspace], [data-staff-workspace]) .portal-main h1 {
   font: 400 clamp(2rem, 4.4vw, 3.45rem)/1.05 var(--workspace-editorial);
   letter-spacing: -.048em;
   overflow-wrap: anywhere;
@@ -245,6 +245,11 @@ body:has(:is([data-student-workspace="shell"], [data-admin-workspace="shell"])) 
   html:has([data-student-workspace="shell"]) { scroll-padding-block-end: calc(var(--workspace-nav-height) + .5rem); }
 }
 @media (min-width: 1024px) { .student-quick-nav { display: none; } }
+@media (max-width: 1023px) {
+  [data-staff-workspace="shell"] { padding-bottom: var(--workspace-nav-height); }
+  html:has([data-staff-workspace="shell"]) { scroll-padding-block-end: calc(var(--workspace-nav-height) + .5rem); }
+}
+@media print { [data-staff-workspace] .student-quick-nav { display: none; } }
 @media (prefers-reduced-motion: no-preference) {
   [data-student-workspace] :is([data-student-page-heading], .student-home > section) { animation: student-section-in .35s cubic-bezier(.2,.7,.2,1) both; }
   .student-ad-sparkles { animation: student-ad-twinkle 1.25s .2s ease-out both; }
