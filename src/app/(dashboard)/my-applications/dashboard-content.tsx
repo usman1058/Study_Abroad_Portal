@@ -59,7 +59,7 @@ export async function StudentDashboardContent() {
     : draft
       ? { label: "Continue your application", detail: draft.program.name, href: `/apply?draft=${encodeURIComponent(draft.id)}` }
       : current
-        ? { label: "Track your application", detail: `Current stage · ${humanize(current.stage)}`, href: `/my-applications#application-${encodeURIComponent(current.id)}` }
+        ? { label: "Track your application", detail: `Current stage · ${humanize(current.stage)}`, href: `/my-applications/${encodeURIComponent(current.id)}` }
         : { label: "Find a program", detail: "Explore universities and entry requirements to start an application.", href: "/programs" };
 
   const overview = [
@@ -124,7 +124,7 @@ export async function StudentDashboardContent() {
                   <p className="text-xs text-ink-muted">Updated {formatDate(latest.updatedAt)}</p>
                 </div>
               </div>
-              <Link href={`/my-applications#application-${encodeURIComponent(latest.id)}`} className="portal-secondary">Track application</Link>
+              <Link href={`/my-applications/${encodeURIComponent(latest.id)}`} className="portal-secondary">Track application</Link>
             </div>
           ) : draft ? (
             <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-line bg-canvas-subtle p-4">

@@ -13,6 +13,7 @@ import { formatDate, toNum } from "@/lib/utils";
 import { programLevelLabel } from "@/lib/constants";
 import { ApplyButton } from "@/components/apply-button";
 import { FallbackLogo } from "@/components/fallback-logo";
+import { studentApplicationStageLabel } from "@/lib/application-stages";
 
 export const metadata = { title: "Program details" };
 
@@ -36,6 +37,11 @@ export default async function ProgramDetailPage({ params }: PageProps) {
   if (!program) notFound();
 
   const isStudent = user.role === "STUDENT";
+  const application = isStudent ? await prisma.application.findFirst({
+    where: { studentId: user.id, programId: program.id },
+    orderBy: { updatedAt: "desc" },
+    select: { id: true, stage: true },
+  }) : null;
   const profileReady = isStudent ? await prisma.user.findUnique({
     where: { id: user.id },
     select: { phone: true, country: true, gender: true, birthday: true, passportNumber: true, countryOfResidence: true, nationality: true, cityOfResidence: true, address: true, motherName: true, fatherName: true },
@@ -228,7 +234,7 @@ export default async function ProgramDetailPage({ params }: PageProps) {
           <p className="text-sm text-ink-muted">Save this program to compare later, or start your application.</p>
           <div className="flex flex-wrap items-center gap-2">
             <ShortlistToggle programId={program.id} programName={program.name} initial={shortlisted} />
-            <ApplyButton programId={program.id} profileReady={profileReady} programName={program.name} />
+            {application ? <Link href={`/my-applications/${application.id}`} className="portal-primary">Track application · {studentApplicationStageLabel(application.stage)}</Link> : <ApplyButton programId={program.id} profileReady={profileReady} programName={program.name} />}
           </div>
           <CurrencySwitcher />
           <nav aria-label="Jump to program sections" className="student-context-links">

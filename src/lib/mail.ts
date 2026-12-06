@@ -263,7 +263,7 @@ export async function sendDocumentRejectedEmail(to: string, { studentName, docum
 
 export async function sendApplicationStatusEmail(to: string, { studentName, applicationId, programName, universityName, statusLabel }: { studentName: string; applicationId: string; programName: string; universityName: string; statusLabel: string }): Promise<"sent" | "logged"> {
   const rejected = statusLabel.toLowerCase() === "rejected";
-  const url = `${appUrl()}/my-applications#application-${encodeURIComponent(applicationId)}`;
+  const url = `${appUrl()}/my-applications/${encodeURIComponent(applicationId)}`;
   return sendMail(
     to,
     `${rejected ? "Application decision" : "Application update"} · ${programName}`,

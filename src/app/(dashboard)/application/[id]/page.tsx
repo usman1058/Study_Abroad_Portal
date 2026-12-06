@@ -123,6 +123,7 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
             </CardHeader>
             <CardContent>
               <ApplicationStageForm
+                key={application.stage}
                 applicationId={application.id}
                 stage={application.stage}
                 visaStage={application.visaStage}

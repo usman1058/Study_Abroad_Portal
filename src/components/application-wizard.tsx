@@ -15,7 +15,7 @@ import { ProgramPicker } from "@/components/program-picker";
 import { hasValidPassportExpiry, PASSPORT_EXPIRY_MESSAGE } from "@/lib/passport-expiry";
 import { DOCUMENT_STATUS_LABELS } from "@/lib/constants";
 import { UploadDocument } from "@/components/upload-document";
-import { Dialog } from "@/components/ui/dialog";
+import { ApplicationSubmittedDialog } from "@/components/application-submitted-dialog";
 import { DocumentThumbnail } from "@/components/document-thumbnail";
 import { citiesForCountry, COUNTRY_OPTIONS } from "@/lib/country-options";
 
@@ -197,6 +197,7 @@ export function ApplicationWizard({
       if (editExisting) {
         router.push("/my-applications?updated=1");
       } else {
+        setTouched(false);
         setSubmittedApplicationId(json.data?.id ?? draftId ?? null);
       }
     } catch {
@@ -424,14 +425,7 @@ export function ApplicationWizard({
            )}
         </div>
       </div>
-      <Dialog open={Boolean(submittedApplicationId)} onClose={() => setSubmittedApplicationId(null)} title="Application submitted">
-        <div className="mx-auto max-w-lg py-2 text-center">
-          <span className="mx-auto grid size-16 place-items-center rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200"><span className="text-3xl" aria-hidden="true">✓</span></span>
-          <h2 className="mt-4 text-2xl font-bold text-navy-900 dark:text-white">Your application is on its way</h2>
-          <p className="mt-2 text-sm leading-6 text-ink-muted">We’ve received your application. You’ll receive a confirmation email at your account address, and the CheckMyUni team will review it and get back to you shortly.</p>
-          <div className="mt-6 flex flex-wrap justify-center gap-3"><Button onClick={() => submittedApplicationId && router.push(`/my-applications/${encodeURIComponent(submittedApplicationId)}`)}>View application</Button><Button variant="outline" onClick={() => router.push("/my-applications")}>My applications</Button></div>
-        </div>
-      </Dialog>
+      <ApplicationSubmittedDialog applicationId={submittedApplicationId} onClose={() => router.replace("/my-applications")} />
     </div>
   );
 }

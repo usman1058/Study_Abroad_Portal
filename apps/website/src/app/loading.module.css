@@ -1,11 +1,15 @@
 .loading {
-  min-height: clamp(28rem, 65svh, 46rem);
+  min-height: calc(100svh - 4.25rem);
   display: grid;
   align-items: center;
   padding-block: 3rem;
   border-bottom: 1px solid var(--public-line);
   background: radial-gradient(ellipse at 85% 18%, var(--public-leaf), transparent 58%), var(--public-paper);
   color: var(--public-ink);
+}
+
+@media (min-width: 1024px) {
+  .loading { min-height: calc(100svh - 4.85rem); }
 }
 
 .inner { display: grid; grid-template-columns: 1fr minmax(0, .9fr); align-items: center; gap: clamp(2rem, 7vw, 6rem); }

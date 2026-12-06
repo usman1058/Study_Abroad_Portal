@@ -143,7 +143,7 @@ export default async function StudentDetailPage({ params }: PageProps) {
                       <div className="flex items-center gap-2">
                         <ShortlistToggle programId={a.program.id} programName={a.program.name} studentId={student.id} initial={shortlistItems.some((item) => item.programId === a.program.id)} />
                         <Badge tone={a.stage === "REJECTED" ? "red" : "brand"}>{a.stage.replace(/_/g, " ")}</Badge>
-                        <a href={`/application/${a.id}`} className="inline-flex min-h-6 items-center text-xs text-brand-600 hover:underline">Open</a>
+                        <a href={`/application/${a.id}${a.stage === "SUBMITTED" ? "#start-process" : ""}`} className="inline-flex min-h-9 items-center text-xs font-semibold text-brand-700 hover:underline dark:text-brand-300">{a.stage === "SUBMITTED" ? "Review and start process" : "Open application"}</a>
                       </div>
                     </li>
                   ))}

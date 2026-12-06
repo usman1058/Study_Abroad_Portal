@@ -3,7 +3,7 @@ import styles from "./loading.module.css";
 
 export default function Loading() {
   return (
-    <div className={styles.loading} role="status" aria-live="polite">
+    <div className={styles.loading} data-page-loading role="status" aria-live="polite">
       <div className={`site-container ${styles.inner}`}>
         <div className={styles.copy}>
           <Image src="/checkmyuni-logo-green.svg" width={476} height={354} alt="CheckMyUni" unoptimized className={styles.logo} />

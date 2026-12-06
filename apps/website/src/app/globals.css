@@ -152,11 +152,15 @@ summary.site-nav-link::-webkit-details-marker, .mobile-filter-toggle::-webkit-de
 .mobile-filter-content { display: none; }
 .mobile-filter-panel[open] > .mobile-filter-content { display: grid; }
 .quick-actions { position: fixed; z-index: 35; right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: .5rem; }
-.quick-action { position: relative; display: grid; width: 3rem; height: 3rem; place-items: center; border: 1px solid white; border-radius: 50%; color: white; transition: background-color 140ms; }
-.quick-action-message { background: var(--cmu-action); }
-.quick-action-message:hover { background: var(--cmu-action-hover); }
-.quick-action-whatsapp { background: #116149; }
-.quick-action-whatsapp:hover { background: #0d4c39; }
+#main-content { min-height: calc(100svh - 4.25rem); }
+@media (min-width: 1024px) { #main-content { min-height: calc(100svh - 4.85rem); } }
+#main-content:has(> [data-page-loading]) + .site-footer { display: none; }
+.quick-action { position: relative; display: grid; width: 3rem; height: 3rem; place-items: center; border: 1px solid #fffefa; border-radius: 50%; color: white; box-shadow: 0 6px 18px #103a3040; transition: background-color 140ms, translate 140ms; }
+.quick-action-message { background: var(--public-green); }
+.quick-action-message:hover { background: var(--public-green-deep); }
+.quick-action-whatsapp { background: #128c4a; }
+.quick-action-whatsapp:hover { background: #0f773f; }
+@media (prefers-reduced-motion: no-preference) { .quick-action:hover { translate: 0 -2px; } }
 .quick-action-tooltip { position: absolute; right: calc(100% + .5rem); top: 50%; width: max-content; max-width: 13rem; transform: translateY(-50%); border: 1px solid var(--cmu-line); border-radius: .5rem; background: white; padding: .5rem .75rem; color: var(--cmu-ink); font-size: .875rem; opacity: 0; pointer-events: none; transition: opacity 140ms; }
 .quick-action:hover .quick-action-tooltip, .quick-action:focus-visible .quick-action-tooltip { opacity: 1; }
 @keyframes site-menu-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }

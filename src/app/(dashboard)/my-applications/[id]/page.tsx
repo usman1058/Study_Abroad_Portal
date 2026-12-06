@@ -11,6 +11,8 @@ import { UploadDocument } from "@/components/upload-document";
 import { WithdrawApplicationButton } from "@/components/withdraw-application-button";
 import { formatDate, humanize } from "@/lib/utils";
 import { FeeDisplay } from "@/components/currency";
+import { ApplicationProgress } from "@/components/application-progress";
+import { studentApplicationStageLabel } from "@/lib/application-stages";
 
 export const metadata = { title: "Application details" };
 
@@ -37,11 +39,12 @@ export default async function StudentApplicationDetailPage({ params }: PageProps
     <header className="overflow-hidden rounded-3xl border border-line bg-gradient-to-br from-[#f5f6ea] via-white to-[#e8f0e5] shadow-sm dark:border-navy-700 dark:from-emerald-950/40 dark:via-navy-900 dark:to-navy-800">
       <div className="flex flex-wrap items-start justify-between gap-4 p-5 sm:p-8">
         <div className="min-w-0"><p className="text-sm font-semibold text-brand-700 dark:text-brand-300">Application details</p><h1 className="mt-1 break-words text-2xl font-bold tracking-tight sm:text-3xl">{application.program.name}</h1><p className="mt-2 text-ink-muted">{application.program.university.name} · {[application.program.university.city, application.program.university.country].filter(Boolean).join(", ")}</p><p className="mt-2 break-all text-xs text-ink-muted">Application ID {application.id}</p></div>
-        <Badge tone={application.stage === "WITHDRAWN" || application.stage === "REJECTED" ? "red" : ["OFFER", "DEPOSIT_PAID", "ENROLLED"].includes(application.stage) ? "green" : application.stage === "DRAFT" ? "slate" : "brand"}>{humanize(application.stage)}</Badge>
+        <Badge tone={application.stage === "WITHDRAWN" || application.stage === "REJECTED" ? "red" : ["OFFER", "DEPOSIT_PAID", "ENROLLED"].includes(application.stage) ? "green" : application.stage === "DRAFT" ? "slate" : "brand"}>{studentApplicationStageLabel(application.stage)}</Badge>
       </div>
       <div className="flex flex-wrap items-center gap-2 border-t border-line/80 bg-white/55 px-5 py-4 dark:border-navy-700 dark:bg-navy-900/30 sm:px-8">
         {application.stage === "DRAFT" && <Link href={`/apply?draft=${encodeURIComponent(application.id)}`} className="portal-primary"><BookOpen aria-hidden="true" className="size-4" /> Continue this application</Link>}
         {WITHDRAWABLE.includes(application.stage) && <WithdrawApplicationButton applicationId={application.id} />}
+        <a href="#application-progress" className="portal-secondary">View progress</a>
         <Link href={`/programs/${application.program.id}`} className="portal-secondary">View program <ArrowUpRight aria-hidden="true" className="size-4" /></Link>
       </div>
     </header>
@@ -65,6 +68,7 @@ export default async function StudentApplicationDetailPage({ params }: PageProps
         <Card className="border-line bg-white shadow-sm dark:border-navy-700 dark:bg-navy-900"><CardHeader><CardTitle>Program information</CardTitle></CardHeader><CardContent><dl className="grid gap-4 sm:grid-cols-2"><div><dt className="text-xs font-medium text-ink-muted">University</dt><dd className="mt-1 font-semibold">{application.program.university.name}</dd></div><div><dt className="text-xs font-medium text-ink-muted">Program</dt><dd className="mt-1 font-semibold">{application.program.name}</dd></div><div><dt className="text-xs font-medium text-ink-muted">Field of study</dt><dd className="mt-1">{application.program.field || "Not listed"}</dd></div><div><dt className="text-xs font-medium text-ink-muted">Study level</dt><dd className="mt-1">{humanize(application.program.level)}</dd></div><div><dt className="text-xs font-medium text-ink-muted">Tuition fee</dt><dd className="mt-1"><FeeDisplay amount={Number(application.program.tuitionFee)} /></dd></div><div><dt className="text-xs font-medium text-ink-muted">Application fee</dt><dd className="mt-1">{application.program.applicationFee == null ? "Not listed" : <FeeDisplay amount={Number(application.program.applicationFee)} />}</dd></div></dl></CardContent></Card>
       </div>
       <aside className="space-y-5">
+        <Card id="application-progress" className="scroll-mt-24"><CardHeader><CardTitle>Application progress</CardTitle></CardHeader><CardContent><ApplicationProgress stage={application.stage} visaStage={application.visaStage} /></CardContent></Card>
         <Card className="border-line bg-white shadow-sm dark:border-navy-700 dark:bg-navy-900"><CardHeader><CardTitle className="flex items-center gap-2"><CalendarDays aria-hidden="true" className="size-5 text-brand-700 dark:text-brand-300" /> Application timeline</CardTitle></CardHeader><CardContent><ol className="space-y-4 border-l-2 border-brand-100 pl-4 dark:border-brand-900/60">
           <li className="relative"><span className="absolute -left-[1.32rem] top-1 size-3 rounded-full bg-brand-600 ring-4 ring-white dark:ring-navy-900" /><p className="font-semibold">Application created</p><p className="text-sm text-ink-muted">{formatDate(application.createdAt)}</p></li>
           {application.submittedAt && <li className="relative"><span className="absolute -left-[1.32rem] top-1 size-3 rounded-full bg-brand-600 ring-4 ring-white dark:ring-navy-900" /><p className="font-semibold">Submitted for review</p><p className="text-sm text-ink-muted">{formatDate(application.submittedAt)}</p></li>}

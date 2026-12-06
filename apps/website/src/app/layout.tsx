@@ -4,6 +4,7 @@ import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import { DestinationLinks, SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { WhatsAppContactButton } from "@/components/whatsapp-contact-button";
+import { PageScroll } from "@/components/page-scroll";
 import { getDestinations, portalUrl } from "@/lib/portal";
 import { SOCIAL_IMAGE } from "@/lib/seo";
 import "./globals.css";
@@ -71,6 +72,7 @@ export default function WebsiteLayout({ children }: Readonly<{ children: React.R
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }} />
     <a className="skip-link" href="#main-content">Skip to content</a>
     <SiteHeader signInHref={portalUrl("/")} destinationLinks={<Suspense><NavigationDestinations /></Suspense>} />
+    <Suspense><PageScroll /></Suspense>
     <main id="main-content">{children}</main>
     <SiteFooter />
     <Suspense><WhatsAppContactButton /></Suspense>

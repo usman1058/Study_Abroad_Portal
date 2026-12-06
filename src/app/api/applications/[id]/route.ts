@@ -6,7 +6,7 @@ import { ok, fail, requireUser, serverError } from "@/lib/api";
 import { canAccessStudent } from "@/lib/permissions";
 import { logAudit, createNotification } from "@/lib/audit";
 import { APPLICATION_STAGE_ORDER } from "@/lib/constants";
-import { APPLICATION_STAGE_TRANSITIONS, DOC_GATED_APPLICATION_STAGES, hasVerifiedRequiredDocuments } from "@/lib/application-stages";
+import { APPLICATION_STAGE_TRANSITIONS, DOC_GATED_APPLICATION_STAGES, hasVerifiedRequiredDocuments, isStartingApplication } from "@/lib/application-stages";
 import { sendApplicationStatusEmail } from "@/lib/mail";
 
 type Params = { params: Promise<{ id: string }> };
@@ -98,10 +98,30 @@ export async function PUT(req: NextRequest, { params }: Params) {
 
     if (before === "DRAFT" && stage === "SUBMITTED" && !hasValidPassportExpiry(application.student.passportExpiry)) return fail(PASSPORT_EXPIRY_MESSAGE, 422);
 
-    // Document verification gate (§4): cannot progress to offer/deposit/visa/enrolled
-    // while any document is pending or rejected.
-    if (DOC_GATED_APPLICATION_STAGES.includes(stage) && !hasVerifiedRequiredDocuments(application.documents, application.program.requiredDocuments)) {
+    const starting = isStartingApplication(before, stage);
+    if ((starting || DOC_GATED_APPLICATION_STAGES.includes(stage)) && !hasVerifiedRequiredDocuments(application.documents, application.program.requiredDocuments)) {
       return fail("All required documents must be uploaded and verified before this stage", 422);
+    }
+
+    if (starting) {
+      const started = await prisma.$transaction(async (tx) => {
+        const updated = await tx.application.updateMany({
+          where: { id, stage: "SUBMITTED", programId: application.programId },
+          data: { stage: "UNDER_REVIEW", submittedAt: application.submittedAt ?? new Date(), decisionAt: null },
+        });
+        if (!updated.count) return false;
+        await tx.notification.create({ data: {
+          userId: application.studentId,
+          type: "application",
+          title: "Your application process has started",
+          body: `Your documents for ${application.program.name} have been verified and our team has started processing your application.`,
+          data: { applicationId: id },
+        } });
+        return true;
+      });
+      if (!started) return fail("The application changed. Refresh to see its latest status.", 409);
+      await logAudit({ actorId: user.id, action: "update", entityType: "Application", entityId: id, before: { stage: before }, after: { stage } });
+      return ok({ id });
     }
 
     const updated = await prisma.application.update({
