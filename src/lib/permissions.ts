@@ -11,7 +11,7 @@ export type Section = {
 };
 
 export const SECTIONS: Section[] = [
-  { key: "home", label: "Home", href: "/home", icon: "home", roles: ["SUPER_ADMIN", "MANAGER", "COUNSELOR", "AGENCY", "STUDENT"] },
+  { key: "home", label: "Home", href: "/home", icon: "home", roles: ["SUPER_ADMIN", "MANAGER", "COUNSELOR", "AGENCY", "STUDENT", "PLATFORM_STAFF"] },
   { key: "staff-management", label: "Platform staff", href: "/staff-management", icon: "network", roles: ["SUPER_ADMIN"] },
   { key: "advertisements", label: "Advertisements", href: "/advertisements", icon: "megaphone", roles: ["SUPER_ADMIN"] },
   { key: "blog", label: "Blog", href: "/blog", icon: "newspaper", roles: ["SUPER_ADMIN"] },
@@ -31,7 +31,7 @@ export const SECTIONS: Section[] = [
   { key: "visitor-form", label: "Visitor Form", href: "/visitor-form", icon: "form", roles: ["SUPER_ADMIN"] },
   { key: "my-shortlist", label: "Shortlists", href: "/my-shortlist", icon: "star", roles: ["STUDENT", "AGENCY", "COUNSELOR", "MANAGER", "SUPER_ADMIN"] },
   { key: "messages", label: "Messages", href: "/messages", icon: "message", roles: ["SUPER_ADMIN", "MANAGER", "COUNSELOR", "AGENCY", "STUDENT"] },
-  { key: "support", label: "Support tickets", href: "/support", icon: "message", roles: ["SUPER_ADMIN", "MANAGER", "COUNSELOR", "AGENCY", "STUDENT"] },
+  { key: "support", label: "Support tickets", href: "/support", icon: "message", roles: ["SUPER_ADMIN", "MANAGER", "COUNSELOR", "AGENCY", "STUDENT", "PLATFORM_STAFF"] },
   { key: "payments", label: "Payments", href: "/payments", icon: "credit", roles: ["SUPER_ADMIN", "MANAGER", "COUNSELOR", "AGENCY"] },
   { key: "profile", label: "Profile", href: "/profile", icon: "user", roles: ["SUPER_ADMIN", "MANAGER", "COUNSELOR", "AGENCY", "STUDENT"] },
   { key: "settings", label: "Settings", href: "/settings", icon: "settings", roles: ["SUPER_ADMIN", "MANAGER", "COUNSELOR", "AGENCY", "STUDENT"] },
@@ -40,6 +40,7 @@ export const SECTIONS: Section[] = [
 export function sectionsForRole(role: Role): Section[] {
   return SECTIONS.filter((section) => section.roles.includes(role)).map((section) =>
     role === "STUDENT" && section.key === "home" ? { ...section, href: "/student-home" } :
+    role === "PLATFORM_STAFF" && section.key === "home" ? { ...section, href: "/staff-workspace" } :
     role === "STUDENT" && section.key === "my-shortlist" ? { ...section, label: "My Shortlist" } : section,
   );
 }

@@ -1,10 +1,12 @@
 import { z } from "zod";
+import type { Prisma } from "@/generated/prisma/client";
 import { fail, ok, serverError } from "@/lib/api";
 import { prisma } from "@/lib/db";
 import { TICKET_CATEGORIES, ticketViewer } from "@/lib/support-tickets";
 import { getPlatformChatAdmin } from "@/lib/student-support-contacts";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { sendSupportTicketActivityEmail, sendSupportTicketUpdateEmail } from "@/lib/mail";
+import { SUPPORT_UPLOAD_BYTES, supportFileContentType, supportFileSelectionError } from "@/lib/support-attachments";
 
 const id = z.string().min(1).max(64);
 const body = z.string().trim().min(1).max(5000);
@@ -28,9 +30,29 @@ export async function POST(request: Request) {
   try {
     const user = await ticketViewer();
     if (!user) return fail("Sign in to access support tickets.", 401);
-    const result = update.safeParse(await request.json().catch(() => null));
+    if (Number(request.headers.get("content-length")) > SUPPORT_UPLOAD_BYTES + 64 * 1024) {
+      return fail("Attachments must total 4 MB or less.", 413);
+    }
+    const multipart = request.headers.get("content-type")?.startsWith("multipart/form-data");
+    const form = multipart ? await request.formData().catch(() => null) : null;
+    if (multipart && !form) return fail("The attachment upload could not be read.", 422);
+    const result = update.safeParse(form ? Object.fromEntries(form) : await request.json().catch(() => null));
     if (!result.success) return fail(result.error.issues[0]?.message ?? "Check the ticket details.", 422);
     const data = result.data;
+    const files = (form?.getAll("attachments") ?? []).filter((value) => typeof value === "string" || value.name !== "");
+    if (!files.every((file): file is File => typeof file !== "string") || (files.length && data.action !== "create" && data.action !== "reply")) {
+      return fail("Files can only be attached to a new ticket or reply.", 422);
+    }
+    const uploadError = supportFileSelectionError(files);
+    if (uploadError) return fail(uploadError, 422);
+    const attachments: Prisma.SupportAttachmentCreateWithoutReplyInput[] = [];
+    for (const file of files) {
+      const content = new Uint8Array(await file.arrayBuffer());
+      const contentType = supportFileContentType(file.name, content);
+      if (!contentType) return fail("An attachment does not match its file type.", 415);
+      const name = file.name.replace(/[\u0000-\u001f\u007f/\\]/g, "_").slice(0, 180);
+      attachments.push({ name, contentType, size: content.byteLength, content });
+    }
 
     if (data.action === "create") {
       if (!await checkRateLimit({ keyPrefix: "support-create", maxRequests: 10, windowMs: 60 * 60 * 1000 }, user.id)) {
@@ -39,7 +61,8 @@ export async function POST(request: Request) {
       const assignedAdmin = await getPlatformChatAdmin();
       const ticket = await prisma.$transaction(async (tx) => {
         const created = await tx.supportTicket.create({
-          data: { subject: data.subject, category: data.category, requesterId: user.id, replies: { create: { body: data.body, authorId: user.id } } },
+          data: { subject: data.subject, category: data.category, requesterId: user.id,
+            replies: { create: { body: data.body, authorId: user.id, attachments: { create: attachments } } } },
           select: { id: true },
         });
         if (assignedAdmin && assignedAdmin.id !== user.id) await tx.notification.create({ data: {
@@ -72,7 +95,7 @@ export async function POST(request: Request) {
       const changed = await tx.supportTicket.updateMany({ where: { ...scope, status: ticket.status }, data: { status } });
       if (!changed.count) return false;
       if (data.action === "reply") {
-        await tx.supportReply.create({ data: { ticketId: data.id, authorId: user.id, fromSupport, body: data.body } });
+        await tx.supportReply.create({ data: { ticketId: data.id, authorId: user.id, fromSupport, body: data.body, attachments: { create: attachments } } });
       }
       if (fromSupport && data.action !== "reopen") {
         await tx.notification.create({ data: {

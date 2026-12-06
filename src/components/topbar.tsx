@@ -13,7 +13,8 @@ import { CurrencySwitcher } from "@/components/currency";
 export function Topbar({ role, userName, userEmail, preferredCurrency = "MYR", onOpenNavigation, navigationTrigger, navigationOpen }: { role: Role; userName: string; userEmail: string; preferredCurrency?: string; onOpenNavigation?: () => void; navigationTrigger?: Ref<HTMLButtonElement>; navigationOpen?: boolean }) {
   const studentWorkspace = role === "STUDENT";
   const adminWorkspace = role === "SUPER_ADMIN";
-  const redesignedWorkspace = studentWorkspace || adminWorkspace || ["AGENCY", "MANAGER", "COUNSELOR"].includes(role);
+  const platformStaff = role === "PLATFORM_STAFF";
+  const redesignedWorkspace = studentWorkspace || adminWorkspace || platformStaff || ["AGENCY", "MANAGER", "COUNSELOR"].includes(role);
   const workspaceTitle = {
     STUDENT: "Student workspace",
     SUPER_ADMIN: "Admin workspace",
@@ -43,13 +44,14 @@ export function Topbar({ role, userName, userEmail, preferredCurrency = "MYR", o
   }
 
   useEffect(() => {
+    if (platformStaff) return;
     const controller = new AbortController();
     fetch("/api/notifications", { signal: controller.signal })
       .then((r) => r.json())
       .then((j) => { const items = j?.data?.data ?? []; setNotifications(items); setUnread(items.filter((n: { readAt?: string | null }) => !n.readAt).length); })
       .catch(() => {});
     return () => controller.abort();
-  }, []);
+  }, [platformStaff]);
 
   useEffect(() => {
     if (!openMenu) return;
@@ -81,7 +83,7 @@ export function Topbar({ role, userName, userEmail, preferredCurrency = "MYR", o
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-2 border-b border-line bg-white px-4 dark:border-navy-800 dark:bg-navy-900">
       <div className="flex min-w-0 items-center gap-1.5"><button ref={navigationTrigger} type="button" onClick={onOpenNavigation} className="flex h-11 w-11 items-center justify-center rounded-lg text-ink-muted hover:bg-canvas-subtle dark:text-slate-300 dark:hover:bg-navy-800 lg:hidden" aria-label="Open navigation" aria-haspopup="dialog" aria-expanded={navigationOpen} aria-controls={navigationOpen ? "mobile-workspace-nav" : undefined}><Menu className="h-5 w-5" /></button><Link
-          href={role === "STUDENT" ? "/student-home" : "/home"}
+          href={role === "STUDENT" ? "/student-home" : platformStaff ? "/staff-workspace" : "/home"}
           className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
           aria-label="Home"
         >
@@ -98,7 +100,7 @@ export function Topbar({ role, userName, userEmail, preferredCurrency = "MYR", o
           {theme === "dark" ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
         </button>
 
-        <div className="relative">
+        {!platformStaff && <div className="relative">
         <button ref={notificationsTrigger} type="button" onClick={() => setOpenNotifications((v) => !v)} className={cn("relative flex h-10 w-10 items-center justify-center rounded-lg text-ink-muted hover:bg-canvas-subtle dark:text-slate-300 dark:hover:bg-navy-800", redesignedWorkspace && openNotifications && "z-[41]")} aria-label="Notifications" aria-expanded={openNotifications} aria-controls="notification-menu">
           <Bell className="h-5 w-5" />
           {unread > 0 && (
@@ -115,7 +117,7 @@ export function Topbar({ role, userName, userEmail, preferredCurrency = "MYR", o
             <Link href="/messages" onClick={() => setOpenNotifications(false)} className="flex items-center justify-center gap-2 p-3 text-xs font-medium text-brand-600 hover:bg-canvas dark:hover:bg-navy-800"><CheckCheck className="h-3.5 w-3.5" /> Open message center</Link>
           </div>
         </>}
-        </div>
+        </div>}
 
         <div className="relative" ref={profileMenuRef}>
           <button
@@ -148,12 +150,14 @@ export function Topbar({ role, userName, userEmail, preferredCurrency = "MYR", o
                     {t(ROLE_LABELS[role])}
                   </span>
                 </div>
+                {!platformStaff && <>
                 <Link href="/profile" onClick={() => setOpenMenu(false)} className="block rounded-md px-3 py-2 text-sm hover:bg-canvas dark:hover:bg-navy-800">
                   {t("Profile")}
                 </Link>
                 <Link href="/settings" onClick={() => setOpenMenu(false)} className="block rounded-md px-3 py-2 text-sm hover:bg-canvas dark:hover:bg-navy-800">
                   {t("Settings")}
                 </Link>
+                </>}
                 <a href="https://checkmyuni.com" onClick={() => setOpenMenu(false)} className="flex items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-canvas dark:hover:bg-navy-800">
                   <House className="h-4 w-4 text-ink-muted" aria-hidden="true" /> Main website
                 </a>

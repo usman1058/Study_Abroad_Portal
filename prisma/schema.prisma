@@ -718,9 +718,22 @@ model SupportReply {
   ticket    SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
   authorId  String?
   author    User?         @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  attachments SupportAttachment[]
   fromSupport Boolean     @default(false)
   body      String
   createdAt DateTime      @default(now())
 
   @@index([ticketId, createdAt])
+}
+
+model SupportAttachment {
+  id          String       @id @default(cuid())
+  replyId     String
+  reply       SupportReply @relation(fields: [replyId], references: [id], onDelete: Cascade)
+  name        String
+  contentType String
+  size        Int
+  content     Bytes
+
+  @@index([replyId])
 }

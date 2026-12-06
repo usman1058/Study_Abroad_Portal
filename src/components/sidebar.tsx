@@ -83,13 +83,13 @@ export function WorkspaceQuickNav({ sections, role }: { sections: Section[]; rol
   const pathname = usePathname();
   const { t } = useLang();
 
-  const shortcuts = role === "STUDENT" ? studentShortcuts : adminShortcuts.map((item) => {
+  const shortcuts = role === "PLATFORM_STAFF" ? sections : role === "STUDENT" ? studentShortcuts : adminShortcuts.map((item) => {
     if (item.key !== "users") return item;
     if ((role === "MANAGER" || role === "AGENCY")) return { key: "users", label: "People" };
     if (role === "COUNSELOR") return { key: "documents", label: "Documents" };
     return item;
   });
-  const label = role === "STUDENT" ? "Student shortcuts" : role === "SUPER_ADMIN" ? "Admin shortcuts" : (role === "MANAGER" || role === "AGENCY") ? "Agency owner shortcuts" : "Consultant shortcuts";
+  const label = role === "STUDENT" ? "Student shortcuts" : role === "SUPER_ADMIN" ? "Admin shortcuts" : role === "PLATFORM_STAFF" ? "Staff shortcuts" : (role === "MANAGER" || role === "AGENCY") ? "Agency owner shortcuts" : "Consultant shortcuts";
   return <nav className="student-quick-nav lg:hidden" aria-label={label}>
     {shortcuts.map(({ key, label }) => {
       const section = sections.find((item) => item.key === key);
@@ -160,7 +160,7 @@ export function Sidebar({
         mobile ? "h-full" : "fixed inset-y-0 left-0 z-40 hidden lg:flex",
         !mobile && (collapsed ? "lg:w-16" : "lg:w-60")
       )}>
-      <div className="relative flex h-16 shrink-0 items-center border-b border-line dark:border-navy-800"><Link href={role === "STUDENT" ? "/student-home" : "/home"} onClick={onClose} aria-label="CheckMyUni workspace home" className={cn("flex h-full flex-1 items-center px-4 hover:bg-canvas-subtle dark:hover:bg-navy-800", collapsed && "lg:justify-center lg:px-0")}>
+      <div className="relative flex h-16 shrink-0 items-center border-b border-line dark:border-navy-800"><Link href={sections.find(({ key }) => key === "home")?.href ?? "/home"} onClick={onClose} aria-label="CheckMyUni workspace home" className={cn("flex h-full flex-1 items-center px-4 hover:bg-canvas-subtle dark:hover:bg-navy-800", collapsed && "lg:justify-center lg:px-0")}>
         <Image src="/checkmyuni-full-logo.png" alt="" aria-hidden="true" width={76} height={57} priority unoptimized className={cn("h-auto w-[4.75rem] shrink-0 dark:rounded-md dark:bg-[#f8f6ee] dark:p-1", collapsed && "lg:w-12")} />
       </Link>{onToggleCollapsed && <button type="button" onClick={onToggleCollapsed} className="absolute -right-3 top-5 hidden h-6 w-6 items-center justify-center rounded-full border border-line-strong bg-white text-navy-700 shadow-sm hover:bg-brand-50 hover:text-brand-800 dark:border-navy-600 dark:bg-navy-800 dark:text-navy-200 dark:hover:bg-navy-700 dark:hover:text-white lg:flex" aria-label={collapsed ? "Expand navigation" : "Collapse navigation"}>{collapsed ? <PanelLeftOpen className="h-3.5 w-3.5" /> : <PanelLeftClose className="h-3.5 w-3.5" />}</button>}</div>
 

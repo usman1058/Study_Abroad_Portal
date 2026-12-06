@@ -27,7 +27,7 @@ export function DashboardShell({ children, sections, role, userName, userEmail, 
   const navigationTrigger = useRef<HTMLButtonElement>(null);
   const studentWorkspace = role === "STUDENT";
   const adminWorkspace = role === "SUPER_ADMIN";
-  const staffWorkspace = ["AGENCY", "MANAGER", "COUNSELOR"].includes(role);
+  const staffWorkspace = ["AGENCY", "MANAGER", "COUNSELOR", "PLATFORM_STAFF"].includes(role);
   useEffect(() => {
     const desktop = window.matchMedia("(min-width: 1024px)");
     const closeOnDesktop = (event: MediaQueryListEvent) => {
@@ -58,7 +58,7 @@ export function DashboardShell({ children, sections, role, userName, userEmail, 
         <PortalFooter />
       </div>
       {(studentWorkspace || adminWorkspace || staffWorkspace) && <WorkspaceQuickNav sections={sections} role={role} />}
-      {mustChangePassword && <TemporaryPasswordChange email={userEmail} homeHref={role === "STUDENT" ? "/student-home" : "/home"} />}
+      {mustChangePassword && <TemporaryPasswordChange email={userEmail} homeHref={sections.find(({ key }) => key === "home")?.href ?? "/home"} />}
     </div>
     </PortalCurrencyProvider>
   );
