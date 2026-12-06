@@ -1,11 +1,11 @@
 :root {
-  --cmu-canvas: #f5f7fb;
+  --cmu-canvas: #f8f6ee;
   --cmu-surface: #fff;
-  --cmu-ink: #17243a;
-  --cmu-muted: #475569;
-  --cmu-line: #d9e2ef;
-  --cmu-interactive: #64748b;
-  --cmu-action: #2548b8;
-  --cmu-action-hover: #1c3690;
-  --cmu-selected: #e9efff;
+  --cmu-ink: #152b25;
+  --cmu-muted: #455a51;
+  --cmu-line: #d6ded5;
+  --cmu-interactive: #62786c;
+  --cmu-action: #164e3e;
+  --cmu-action-hover: #103a30;
+  --cmu-selected: #edf3e7;
 }

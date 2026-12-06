@@ -22,7 +22,6 @@ export const metadata: Metadata = {
   keywords: ["CheckMyUni", "study abroad", "study programs", "international education", "university applications"],
   alternates: { canonical: "/" },
   robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1, "max-video-preview": -1 } },
-  icons: { icon: "/icon.png?v=green", shortcut: "/icon.png?v=green", apple: "/icon.png?v=green" },
   title: { default: "Study Abroad Programs | CheckMyUni", template: "%s | CheckMyUni" },
   description: "CheckMyUni helps students and education consultants explore study-abroad programs and get support with student visa applications.",
   openGraph: {

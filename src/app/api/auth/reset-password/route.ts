@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
 
     const user = await prisma.user.findUnique({
       where: { id: payload.userId },
-      select: { id: true, passwordHash: true, status: true },
+      select: { id: true, passwordHash: true, status: true, role: true },
     });
 
     // The hash suffix in the token makes it single-use: after a successful
@@ -57,7 +57,7 @@ export async function POST(req: NextRequest) {
       after: { method: "reset-link" },
     });
 
-    return ok({ message: "Password updated. You can now sign in." });
+    return ok({ message: "Password updated. You can now sign in.", audience: user.role === "STUDENT" ? "student" : "partner" });
   } catch (e) {
     return serverError(e);
   }

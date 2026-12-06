@@ -17,7 +17,6 @@ export const metadata: Metadata = {
   },
   description: "Manage study programs, applications, documents, payments, and student support with CheckMyUni.",
   robots: { index: false, follow: false },
-  icons: { icon: "/icon.png?v=green", shortcut: "/icon.png?v=green", apple: "/icon.png?v=green" },
   openGraph: {
     type: "website",
     siteName: "CheckMyUni",

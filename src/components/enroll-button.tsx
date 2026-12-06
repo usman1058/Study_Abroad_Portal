@@ -131,7 +131,7 @@ export function EnrollButton({
     <div className="flex min-w-0 flex-col items-start gap-2">
       <div className="flex flex-wrap items-center gap-2">
         {statusBadge}
-        {state === "none" && <Link href={`/short-courses/${shortCourseId}/enroll`} className="inline-flex h-9 items-center rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 px-3 text-xs font-bold text-white shadow-sm transition hover:brightness-110">{enrollLabel}</Link>}
+        {state === "none" && <Link href={`/short-courses/${shortCourseId}/enroll`} className="inline-flex h-9 items-center rounded-lg bg-brand-700 hover:bg-brand-800 px-3 text-xs font-bold text-white shadow-sm transition hover:brightness-110">{enrollLabel}</Link>}
         {hasAccess && (
           <Link
             href={`/short-courses/${shortCourseId}`}

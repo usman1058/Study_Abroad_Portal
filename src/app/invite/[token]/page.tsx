@@ -48,7 +48,7 @@ export default async function InvitePage({ params }: PageProps) {
             </ol>
           </aside>
           <p className="mt-3 text-xs text-ink-muted">Invitation link expires {formatDate(link.expiresAt)}.</p>
-          <Link href={loginPath} className="mt-6 inline-flex min-h-11 items-center justify-center rounded-xl bg-gradient-to-r from-[#315ebd] to-[#704cc8] px-6 text-sm font-semibold text-white shadow-md transition hover:brightness-110">Sign in to your account</Link>
+          <Link href={loginPath} className="mt-6 inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-700 hover:bg-brand-800 px-6 text-sm font-semibold text-white shadow-md transition hover:brightness-110">Sign in to your account</Link>
           <p className="mt-5 text-xs text-ink-muted">CheckMyUni · Study abroad guidance and student support</p>
         </section>
       </main>

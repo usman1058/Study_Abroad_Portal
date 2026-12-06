@@ -8,11 +8,10 @@ import { PasswordInput } from "@/components/password-input";
 import { PasswordChecklist, isStrongPassword } from "@/components/password-checklist";
 import { Spinner } from "@/components/ui/spinner";
 
-export function ResetPasswordForm({ token }: { token: string }) {
+export function ResetPasswordForm({ token, onSuccess }: { token: string; onSuccess: (signInPath: string) => void }) {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState(false);
   const [loading, setLoading] = useState(false);
   const passwordRef = useRef<HTMLInputElement>(null);
   const confirmRef = useRef<HTMLInputElement>(null);
@@ -43,28 +42,12 @@ export function ResetPasswordForm({ token }: { token: string }) {
         setError(json.error ?? "Could not reset the password. Please request a new link.");
         return;
       }
-      setDone(true);
+      onSuccess(json.data?.audience === "partner" ? "/partner/login?reset=1" : "/student/login?reset=1");
     } catch {
       setError("Network error. Please try again.");
     } finally {
       setLoading(false);
     }
-  }
-
-  if (done) {
-    return (
-      <div className="space-y-4">
-        <div role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-200">
-          Password updated. You can now sign in with your new password.
-        </div>
-        <Link
-          href="/student/login?reset=1"
-          className="inline-flex h-11 w-full items-center justify-center rounded-lg bg-gradient-to-r from-[#315bd5] via-[#4b55d0] to-[#7050c8] px-5 text-sm font-semibold text-white shadow-sm transition hover:-translate-y-0.5 hover:brightness-110 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
-        >
-          Go to sign in
-        </Link>
-      </div>
-    );
   }
 
   return (

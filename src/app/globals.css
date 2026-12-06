@@ -10,7 +10,7 @@
 
   /* Shared light surfaces */
   --color-canvas: #f5f7fb;
-  --color-canvas-subtle: #e9efff;
+  --color-canvas-subtle: #edf3e7;
   --color-ink: #17243a;
   --color-ink-muted: #475569;
   --color-line: #d9e2ef;
@@ -29,18 +29,18 @@
   --color-navy-100: #e4ecf6;
   --color-navy-50: #f1f5fc;
 
-  /* Brand blue */
-  --color-brand-50: #f3f6ff;
-  --color-brand-100: #e9efff;
-  --color-brand-200: #d9e3ff;
-  --color-brand-300: #a9beff;
-  --color-brand-400: #93acfa;
-  --color-brand-500: #4a69d1;
-  --color-brand-600: #2548b8;
-  --color-brand-700: #1c3690;
-  --color-brand-800: #1b307b;
-  --color-brand-900: #263c70;
-  --color-brand-950: #192b54;
+  /* Brand green */
+  --color-brand-50: #f1f6ed;
+  --color-brand-100: #edf3e7;
+  --color-brand-200: #d5ebdb;
+  --color-brand-300: #b4dcc1;
+  --color-brand-400: #87b99a;
+  --color-brand-500: #36785e;
+  --color-brand-600: #225d48;
+  --color-brand-700: #164e3e;
+  --color-brand-800: #103a30;
+  --color-brand-900: #25483c;
+  --color-brand-950: #142e25;
 }
 
 :root {
@@ -110,17 +110,17 @@ h2, h3 { line-height: 1.2; }
 /* Keep surfaces and text legible even on older screens without explicit dark utilities. */
 .dark:not(:where(:has([data-portal-entry]))) .bg-white:not([class*="dark:bg-"]) { background-color: #182337; }
 .dark:not(:where(:has([data-portal-entry]))) :is(.bg-slate-50, .bg-gray-50):not([class*="dark:bg-"]) { background-color: #182337; }
-.dark:not(:where(:has([data-portal-entry]))) :is(.bg-brand-50, .bg-brand-100):not([class*="dark:bg-"]) { background-color: #263c70; }
+.dark:not(:where(:has([data-portal-entry]))) :is(.bg-brand-50, .bg-brand-100):not([class*="dark:bg-"]) { background-color: #25483c; }
 .dark:not(:where(:has([data-portal-entry]))) :is(.bg-red-50, .bg-red-100):not([class*="dark:bg-"]) { background-color: #482632; }
 .dark:not(:where(:has([data-portal-entry]))) :is(.bg-emerald-50, .bg-green-50):not([class*="dark:bg-"]) { background-color: #16392f; }
 .dark:not(:where(:has([data-portal-entry]))) :is(.bg-amber-50, .bg-amber-100):not([class*="dark:bg-"]) { background-color: #42311b; }
 .dark:not(:where(:has([data-portal-entry]))) :is(.bg-sky-50, .bg-blue-50):not([class*="dark:bg-"]) { background-color: #1b2f4b; }
-.dark:not(:where(:has([data-portal-entry]))) :is(.bg-indigo-50, .bg-violet-50):not([class*="dark:bg-"]) { background-color: #263c70; }
+.dark:not(:where(:has([data-portal-entry]))) :is(.bg-indigo-50, .bg-violet-50):not([class*="dark:bg-"]) { background-color: #25483c; }
 .dark:not(:where(:has([data-portal-entry]))) :is(.border-slate-200, .border-slate-300, .border-gray-200):not([class*="dark:border-"]) { border-color: #394862; }
 
 .dark:not(:where(:has([data-portal-entry]))) :is(.text-navy-950, .text-navy-900, .text-navy-700, .text-slate-800, .text-slate-700):not([class*="dark:text-"]) { color: #f1f5fc; }
 .dark:not(:where(:has([data-portal-entry]))) :is(.text-slate-600, .text-slate-500):not([class*="dark:text-"]) { color: #b9c8dd; }
-.dark:not(:where(:has([data-portal-entry]))) :is(.text-brand-600, .text-brand-700, .text-brand-800, .text-indigo-700, .text-sky-700, .text-violet-700):not([class*="dark:text-"]) { color: #a9beff; }
+.dark:not(:where(:has([data-portal-entry]))) :is(.text-brand-600, .text-brand-700, .text-brand-800, .text-indigo-700, .text-sky-700, .text-violet-700):not([class*="dark:text-"]) { color: #b4dcc1; }
 .dark:not(:where(:has([data-portal-entry]))) :is(.text-red-900, .text-red-800, .text-red-700, .text-red-600):not([class*="dark:text-"]) { color: #ffb2be; }
 .dark:not(:where(:has([data-portal-entry]))) :is(.text-emerald-800, .text-emerald-700, .text-emerald-600, .text-green-800):not([class*="dark:text-"]) { color: #a8e5ca; }
 .dark:not(:where(:has([data-portal-entry]))) :is(.text-amber-900, .text-amber-800, .text-amber-700):not([class*="dark:text-"]) { color: #f7d692; }
@@ -143,20 +143,20 @@ h2, h3 { line-height: 1.2; }
 .portal-primary:hover { background: var(--cmu-action-hover); }
 .portal-secondary { color: var(--cmu-ink); border: 1px solid var(--cmu-line); }
 .portal-secondary:hover { background: var(--cmu-selected); border-color: var(--cmu-action); }
-.dark:not(:where(:has([data-portal-entry]))) .portal-primary { color: #17243a; background: #a9beff; }
-.dark:not(:where(:has([data-portal-entry]))) .portal-primary:hover { background: #d9e3ff; }
+.dark:not(:where(:has([data-portal-entry]))) .portal-primary { color: #17243a; background: #b4dcc1; }
+.dark:not(:where(:has([data-portal-entry]))) .portal-primary:hover { background: #d5ebdb; }
 .dark:not(:where(:has([data-portal-entry]))) .portal-secondary { color: #f1f5fc; border-color: #394862; }
-.dark:not(:where(:has([data-portal-entry]))) .portal-secondary:hover { background: #263c70; border-color: #a9beff; }
+.dark:not(:where(:has([data-portal-entry]))) .portal-secondary:hover { background: #25483c; border-color: #b4dcc1; }
 .portal-meter { display: block; width: 100%; height: .625rem; }
 .portal-meter::-webkit-meter-bar { border: 0; background: var(--cmu-selected); }
 .portal-meter::-webkit-meter-optimum-value { background: var(--cmu-action); }
 .portal-meter::-moz-meter-bar { background: var(--cmu-action); }
-.dark:not(:where(:has([data-portal-entry]))) .portal-meter::-webkit-meter-bar { background: #263c70; }
-.dark:not(:where(:has([data-portal-entry]))) .portal-meter::-webkit-meter-optimum-value { background: #a9beff; }
-.dark:not(:where(:has([data-portal-entry]))) .portal-meter::-moz-meter-bar { background: #a9beff; }
+.dark:not(:where(:has([data-portal-entry]))) .portal-meter::-webkit-meter-bar { background: #25483c; }
+.dark:not(:where(:has([data-portal-entry]))) .portal-meter::-webkit-meter-optimum-value { background: #b4dcc1; }
+.dark:not(:where(:has([data-portal-entry]))) .portal-meter::-moz-meter-bar { background: #b4dcc1; }
 .portal-main :where(a, button, input, select, textarea, summary) { scroll-margin-block: 5rem; }
 :where(a, button, input, select, textarea, summary):focus-visible { outline: 3px solid var(--cmu-action); outline-offset: 3px; }
-.dark:not(:where(:has([data-portal-entry]))) :where(a, button, input, select, textarea, summary):focus-visible { outline-color: #a9beff; }
+.dark:not(:where(:has([data-portal-entry]))) :where(a, button, input, select, textarea, summary):focus-visible { outline-color: #b4dcc1; }
 
 .portal-skip-link { position: fixed; top: .75rem; left: .75rem; z-index: 100; transform: translateY(-160%); padding: .625rem 1rem; border-radius: .5rem; background: var(--cmu-ink); color: white; }
 .portal-skip-link:focus { transform: translateY(0); }

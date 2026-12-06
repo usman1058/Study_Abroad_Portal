@@ -199,7 +199,7 @@ export default async function ShortCoursesPage({ searchParams }: { searchParams:
               const hasAccess = status === "enrolled" || status === "completed";
               return (
                 <Card key={c.id} data-short-course-id={c.id} className="group flex h-full flex-col overflow-hidden border-line/80 bg-gradient-to-b from-blue-50/50 via-white to-violet-50/40 shadow-sm transition duration-200 hover:-translate-y-1 hover:border-indigo-200 hover:shadow-xl hover:shadow-indigo-950/10 dark:border-navy-700 dark:from-blue-950/20 dark:via-navy-900 dark:to-violet-950/20">
-                  <div className="relative isolate overflow-hidden bg-gradient-to-br from-[#142d67] via-[#3547a2] to-[#704cc8] px-5 py-5 text-white sm:px-6 sm:py-6">
+                  <div className="relative isolate overflow-hidden bg-gradient-to-br from-brand-950 via-brand-800 to-brand-700 px-5 py-5 text-white sm:px-6 sm:py-6">
                     <div aria-hidden="true" className="pointer-events-none absolute -right-8 -top-12 -z-10 h-40 w-40 rounded-full bg-white/10 blur-2xl transition-transform duration-500 group-hover:scale-125" />
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex min-w-0 items-start gap-3">
@@ -252,10 +252,10 @@ export default async function ShortCoursesPage({ searchParams }: { searchParams:
                           }}
                         />
                       )}
-                      {user.role === "STUDENT" && (status === "enrolled" || status === "completed") && <Link href={`/short-courses/${c.id}/classroom`} className="inline-flex min-h-10 items-center rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 px-3 text-xs font-bold text-white hover:brightness-110">Enter classroom</Link>}
+                      {user.role === "STUDENT" && (status === "enrolled" || status === "completed") && <Link href={`/short-courses/${c.id}/classroom`} className="inline-flex min-h-10 items-center rounded-lg bg-brand-700 hover:bg-brand-800 px-3 text-xs font-bold text-white hover:brightness-110">Enter classroom</Link>}
                       {isSuperAdmin && (
                         <>
-                          <Link href={`/short-courses/${c.id}/classroom`} className="inline-flex min-h-10 items-center rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 px-3 text-xs font-bold text-white hover:brightness-110">Classroom</Link>
+                          <Link href={`/short-courses/${c.id}/classroom`} className="inline-flex min-h-10 items-center rounded-lg bg-brand-700 hover:bg-brand-800 px-3 text-xs font-bold text-white hover:brightness-110">Classroom</Link>
                           <Link href={`/short-courses/${c.id}/edit`} className="inline-flex min-h-10 items-center rounded-lg border border-line-strong px-3 text-xs font-semibold hover:bg-canvas-subtle dark:border-navy-700 dark:hover:bg-navy-800">Edit</Link>
                           <DeleteButton endpoint={`/api/short-courses/${c.id}`} confirmText="Delete this short course?" label="Delete" />
                         </>
