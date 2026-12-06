@@ -11,23 +11,23 @@
   /* Shared light surfaces */
   --color-canvas: #f5f7fb;
   --color-canvas-subtle: #edf3e7;
-  --color-ink: #17243a;
+  --color-ink: #152b25;
   --color-ink-muted: #475569;
   --color-line: #d9e2ef;
   --color-line-strong: #64748b;
 
   /* Workspace surfaces */
-  --color-navy-950: #101827;
-  --color-navy-900: #182337;
-  --color-navy-800: #223149;
-  --color-navy-700: #394862;
-  --color-navy-600: #506480;
-  --color-navy-500: #667b9a;
-  --color-navy-400: #8194af;
-  --color-navy-300: #a4b4cb;
-  --color-navy-200: #c5d2e4;
-  --color-navy-100: #e4ecf6;
-  --color-navy-50: #f1f5fc;
+  --color-navy-950: #102820;
+  --color-navy-900: #19362c;
+  --color-navy-800: #244539;
+  --color-navy-700: #395749;
+  --color-navy-600: #49695a;
+  --color-navy-500: #647e71;
+  --color-navy-400: #83a995;
+  --color-navy-300: #afc7b9;
+  --color-navy-200: #c8dcd1;
+  --color-navy-100: #e2ece3;
+  --color-navy-50: #eff6ee;
 
   /* Brand green */
   --color-brand-50: #f1f6ed;
@@ -49,12 +49,79 @@
 
 .dark:not(:where(:has([data-portal-entry]))) {
   color-scheme: dark;
-  --color-canvas: #101827;
-  --color-canvas-subtle: #182337;
-  --color-ink: #f1f5fc;
-  --color-ink-muted: #b9c8dd;
-  --color-line: #394862;
-  --color-line-strong: #8194af;
+  --color-canvas: #102820;
+  --color-canvas-subtle: #19362c;
+  --color-ink: #eff6ee;
+  --color-ink-muted: #bdd0c4;
+  --color-line: #395749;
+  --color-line-strong: #83a995;
+  /* Older portal pages still reference these Tailwind color families. */
+  --color-blue-50: #eff6ee;
+  --color-blue-100: #e2ece3;
+  --color-blue-200: #c8dcd1;
+  --color-blue-300: #b4dcc1;
+  --color-blue-400: #a2bcac;
+  --color-blue-500: #83a995;
+  --color-blue-600: #648775;
+  --color-blue-700: #497260;
+  --color-blue-800: #36594a;
+  --color-blue-900: #244539;
+  --color-blue-950: #152f26;
+  --color-indigo-50: #eff6ee;
+  --color-indigo-100: #e2ece3;
+  --color-indigo-200: #c8dcd1;
+  --color-indigo-300: #b4dcc1;
+  --color-indigo-400: #a2bcac;
+  --color-indigo-500: #83a995;
+  --color-indigo-600: #648775;
+  --color-indigo-700: #497260;
+  --color-indigo-800: #36594a;
+  --color-indigo-900: #244539;
+  --color-indigo-950: #152f26;
+  --color-violet-50: #eff6ee;
+  --color-violet-100: #e2ece3;
+  --color-violet-200: #c8dcd1;
+  --color-violet-300: #b4dcc1;
+  --color-violet-400: #a2bcac;
+  --color-violet-500: #83a995;
+  --color-violet-600: #648775;
+  --color-violet-700: #497260;
+  --color-violet-800: #36594a;
+  --color-violet-900: #244539;
+  --color-violet-950: #152f26;
+  --color-purple-50: #eff6ee;
+  --color-purple-100: #e2ece3;
+  --color-purple-200: #c8dcd1;
+  --color-purple-300: #b4dcc1;
+  --color-purple-400: #a2bcac;
+  --color-purple-500: #83a995;
+  --color-purple-600: #648775;
+  --color-purple-700: #497260;
+  --color-purple-800: #36594a;
+  --color-purple-900: #244539;
+  --color-purple-950: #152f26;
+  --color-sky-50: #eff6ee;
+  --color-sky-100: #e2ece3;
+  --color-sky-200: #c8dcd1;
+  --color-sky-300: #b4dcc1;
+  --color-sky-400: #a2bcac;
+  --color-sky-500: #83a995;
+  --color-sky-600: #648775;
+  --color-sky-700: #497260;
+  --color-sky-800: #36594a;
+  --color-sky-900: #244539;
+  --color-sky-950: #152f26;
+  --color-slate-50: #eff6ee;
+  --color-slate-100: #e2ece3;
+  --color-slate-200: #c8dcd1;
+  --color-slate-300: #b4dcc1;
+  --color-slate-400: #a2bcac;
+  --color-slate-500: #83a995;
+  --color-slate-600: #648775;
+  --color-slate-700: #497260;
+  --color-slate-800: #36594a;
+  --color-slate-900: #244539;
+  --color-slate-950: #152f26;
 }
 
 html { font-size: 100%; }
@@ -108,18 +175,18 @@ h1 { line-height: 1.12; }
 h2, h3 { line-height: 1.2; }
 
 /* Keep surfaces and text legible even on older screens without explicit dark utilities. */
-.dark:not(:where(:has([data-portal-entry]))) .bg-white:not([class*="dark:bg-"]) { background-color: #182337; }
-.dark:not(:where(:has([data-portal-entry]))) :is(.bg-slate-50, .bg-gray-50):not([class*="dark:bg-"]) { background-color: #182337; }
+.dark:not(:where(:has([data-portal-entry]))) .bg-white:not([class*="dark:bg-"]) { background-color: #19362c; }
+.dark:not(:where(:has([data-portal-entry]))) :is(.bg-slate-50, .bg-gray-50):not([class*="dark:bg-"]) { background-color: #19362c; }
 .dark:not(:where(:has([data-portal-entry]))) :is(.bg-brand-50, .bg-brand-100):not([class*="dark:bg-"]) { background-color: #25483c; }
 .dark:not(:where(:has([data-portal-entry]))) :is(.bg-red-50, .bg-red-100):not([class*="dark:bg-"]) { background-color: #482632; }
 .dark:not(:where(:has([data-portal-entry]))) :is(.bg-emerald-50, .bg-green-50):not([class*="dark:bg-"]) { background-color: #16392f; }
 .dark:not(:where(:has([data-portal-entry]))) :is(.bg-amber-50, .bg-amber-100):not([class*="dark:bg-"]) { background-color: #42311b; }
-.dark:not(:where(:has([data-portal-entry]))) :is(.bg-sky-50, .bg-blue-50):not([class*="dark:bg-"]) { background-color: #1b2f4b; }
+.dark:not(:where(:has([data-portal-entry]))) :is(.bg-sky-50, .bg-blue-50):not([class*="dark:bg-"]) { background-color: #1d392f; }
 .dark:not(:where(:has([data-portal-entry]))) :is(.bg-indigo-50, .bg-violet-50):not([class*="dark:bg-"]) { background-color: #25483c; }
-.dark:not(:where(:has([data-portal-entry]))) :is(.border-slate-200, .border-slate-300, .border-gray-200):not([class*="dark:border-"]) { border-color: #394862; }
+.dark:not(:where(:has([data-portal-entry]))) :is(.border-slate-200, .border-slate-300, .border-gray-200):not([class*="dark:border-"]) { border-color: #395749; }
 
-.dark:not(:where(:has([data-portal-entry]))) :is(.text-navy-950, .text-navy-900, .text-navy-700, .text-slate-800, .text-slate-700):not([class*="dark:text-"]) { color: #f1f5fc; }
-.dark:not(:where(:has([data-portal-entry]))) :is(.text-slate-600, .text-slate-500):not([class*="dark:text-"]) { color: #b9c8dd; }
+.dark:not(:where(:has([data-portal-entry]))) :is(.text-navy-950, .text-navy-900, .text-navy-700, .text-slate-800, .text-slate-700):not([class*="dark:text-"]) { color: #eff6ee; }
+.dark:not(:where(:has([data-portal-entry]))) :is(.text-slate-600, .text-slate-500):not([class*="dark:text-"]) { color: #bdd0c4; }
 .dark:not(:where(:has([data-portal-entry]))) :is(.text-brand-600, .text-brand-700, .text-brand-800, .text-indigo-700, .text-sky-700, .text-violet-700):not([class*="dark:text-"]) { color: #b4dcc1; }
 .dark:not(:where(:has([data-portal-entry]))) :is(.text-red-900, .text-red-800, .text-red-700, .text-red-600):not([class*="dark:text-"]) { color: #ffb2be; }
 .dark:not(:where(:has([data-portal-entry]))) :is(.text-emerald-800, .text-emerald-700, .text-emerald-600, .text-green-800):not([class*="dark:text-"]) { color: #a8e5ca; }
@@ -143,9 +210,9 @@ h2, h3 { line-height: 1.2; }
 .portal-primary:hover { background: var(--cmu-action-hover); }
 .portal-secondary { color: var(--cmu-ink); border: 1px solid var(--cmu-line); }
 .portal-secondary:hover { background: var(--cmu-selected); border-color: var(--cmu-action); }
-.dark:not(:where(:has([data-portal-entry]))) .portal-primary { color: #17243a; background: #b4dcc1; }
+.dark:not(:where(:has([data-portal-entry]))) .portal-primary { color: #152b25; background: #b4dcc1; }
 .dark:not(:where(:has([data-portal-entry]))) .portal-primary:hover { background: #d5ebdb; }
-.dark:not(:where(:has([data-portal-entry]))) .portal-secondary { color: #f1f5fc; border-color: #394862; }
+.dark:not(:where(:has([data-portal-entry]))) .portal-secondary { color: #eff6ee; border-color: #395749; }
 .dark:not(:where(:has([data-portal-entry]))) .portal-secondary:hover { background: #25483c; border-color: #b4dcc1; }
 .portal-meter { display: block; width: 100%; height: .625rem; }
 .portal-meter::-webkit-meter-bar { border: 0; background: var(--cmu-selected); }

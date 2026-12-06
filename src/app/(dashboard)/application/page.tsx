@@ -14,10 +14,11 @@ import { formatDate, humanize, shortRecordId } from "@/lib/utils";
 import type { ApplicationStage, Prisma } from "@/generated/prisma/client";
 import { CopyRecordId } from "@/components/copy-record-id";
 import { ShortlistToggle } from "@/components/shortlist-toggle";
+import { ACTIVE_APPLICATION_STAGES, caseQueueFilter, getCaseQueue, recentEnrollmentCutoff } from "@/lib/admissions-work";
 
 export const metadata = { title: "Applications" };
 
-type SearchParams = Promise<{ stage?: string; page?: string; sort?: string; q?: string; studentId?: string; programId?: string }>;
+type SearchParams = Promise<{ stage?: string; page?: string; sort?: string; q?: string; studentId?: string; programId?: string; consultant?: string; work?: string }>;
 
 const PAGE_SIZE = 25;
 
@@ -46,12 +47,27 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
   const user = await currentUser();
   if (!user || user.role === "STUDENT") redirect("/");
 
-  const { stage = "", page = "", sort = "", q: rawQuery = "", studentId, programId } = await searchParams;
+  const { stage = "", page = "", sort = "", q: rawQuery = "", studentId, programId, consultant: rawConsultant, work: rawWork } = await searchParams;
   const q = rawQuery.trim().slice(0, 120);
   const validStage = APPLICATION_STAGES.some((s) => s.value === stage) ? (stage as ApplicationStage) : null;
   const sortKey = (Object.keys(SORTS) as (keyof typeof SORTS)[]).find((key) => key === sort) ?? "updated_desc";
 
-  const scope: Prisma.ApplicationWhereInput = user.role === "SUPER_ADMIN" || user.role === "MANAGER" ? {} : { student: studentScopeWhere(user) };
+  const canFilterConsultant = user.role === "SUPER_ADMIN" || user.role === "MANAGER";
+  const selectedConsultant = canFilterConsultant && typeof rawConsultant === "string" && /^[\w-]{1,64}$/.test(rawConsultant) && rawConsultant !== "unassigned"
+    ? await prisma.user.findFirst({ where: { id: rawConsultant, role: "COUNSELOR" }, select: { id: true, firstName: true, lastName: true } })
+    : null;
+  const consultant = selectedConsultant?.id ?? (canFilterConsultant && rawConsultant === "unassigned" ? "unassigned" : "");
+  const consultantLabel = selectedConsultant ? `${selectedConsultant.firstName} ${selectedConsultant.lastName}` : "Unassigned";
+  const scope: Prisma.ApplicationWhereInput = consultant
+    ? { student: { ...studentScopeWhere(user), assignedCounselorId: consultant === "unassigned" ? null : consultant } }
+    : canFilterConsultant ? {} : { student: studentScopeWhere(user) };
+  const selectedWork = getCaseQueue(rawWork);
+  const work = selectedWork?.key ?? (rawWork === "active" || rawWork === "recent-enrollments" ? rawWork : "");
+  const workLabel = selectedWork?.label ?? (work === "active" ? "Active cases" : "Enrolled in the last 30 days");
+  const now = new Date();
+  const workFilter: Prisma.ApplicationWhereInput = selectedWork ? caseQueueFilter(selectedWork.key, now)
+    : work === "active" ? { stage: { in: [...ACTIVE_APPLICATION_STAGES] } }
+    : work === "recent-enrollments" ? { stage: "ENROLLED", decisionAt: { gte: recentEnrollmentCutoff(now) } } : {};
   const searchWhere: Prisma.ApplicationWhereInput = q
     ? {
         OR: [
@@ -67,7 +83,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
         ],
       }
     : {};
-  const filteredScope: Prisma.ApplicationWhereInput = { ...scope, ...searchWhere };
+  const filteredScope: Prisma.ApplicationWhereInput = { AND: [scope, searchWhere, workFilter] };
   const where = { ...filteredScope, ...(validStage ? { stage: validStage } : {}) };
   const parsedPage = Number(page);
   const requestedPage = Number.isSafeInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
@@ -97,6 +113,8 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
   if (total > 0 && requestedPage > pageCount) {
     const params = new URLSearchParams();
     if (q) params.set("q", q);
+    if (consultant) params.set("consultant", consultant);
+    if (work) params.set("work", work);
     if (validStage) params.set("stage", validStage);
     if (sortKey !== "updated_desc") params.set("sort", sortKey);
     if (pageCount > 1) params.set("page", String(pageCount));
@@ -126,6 +144,8 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
   const query = (extra: Record<string, string | number | undefined>) => {
     const params = new URLSearchParams();
     if (q && !Object.prototype.hasOwnProperty.call(extra, "q")) params.set("q", q);
+    if (consultant && !Object.hasOwn(extra, "consultant")) params.set("consultant", consultant);
+    if (work && !Object.hasOwn(extra, "work")) params.set("work", work);
     if (typeof extra.q === "string" && extra.q) params.set("q", extra.q);
     if (validStage) params.set("stage", validStage);
     if (sortKey !== "updated_desc" && !Object.prototype.hasOwnProperty.call(extra, "sort")) params.set("sort", sortKey);
@@ -158,9 +178,16 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
       </div>
 
       {user.role === "SUPER_ADMIN" && <nav className="admin-section-nav" aria-label="Jump to application sections"><a href="#application-search">Search applications</a><a href="#applications-results">Go to results</a></nav>}
+      {(consultant || work) && <section aria-label="Active work filters" className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-canvas-subtle p-3">
+        <span className="px-1 text-sm font-semibold">Showing</span>
+        {consultant && <Link className="portal-secondary" href={query({ consultant: undefined })} aria-label={`Clear consultant filter: ${consultantLabel}`}>{consultantLabel} <span aria-hidden="true">×</span></Link>}
+        {work && <Link className="portal-secondary" href={query({ work: undefined })} aria-label={`Clear work filter: ${workLabel}`}>{workLabel} <span aria-hidden="true">×</span></Link>}
+      </section>}
 
       <form action="/application" method="get" role="search" className="flex flex-wrap gap-2 rounded-xl border border-line p-3">
         {validStage && <input type="hidden" name="stage" value={validStage} />}
+        {consultant && <input type="hidden" name="consultant" value={consultant} />}
+        {work && <input type="hidden" name="work" value={work} />}
         {sortKey !== "updated_desc" && <input type="hidden" name="sort" value={sortKey} />}
         <label htmlFor="application-search" className="sr-only">Search by application ID, student ID, name, email or program</label>
         <input id="application-search" name="q" defaultValue={q} placeholder="Search application ID, student ID, name or program" className="min-h-10 min-w-0 flex-1 rounded-lg border border-line-strong px-3 text-sm" />
@@ -170,7 +197,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
 
       <ResponsiveFilterPanel title="Application stages & sorting" activeCount={(validStage ? 1 : 0) + (sortKey !== "updated_desc" ? 1 : 0)}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <StageFilter current={validStage ?? ""} sort={sortKey} query={q} counts={counts} total={allCount} />
+        <StageFilter current={validStage ?? ""} sort={sortKey} query={q} counts={counts} total={allCount} consultant={consultant} work={work} />
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="text-ink-muted">Sort</span>
           {(Object.keys(SORTS) as (keyof typeof SORTS)[]).map((key) => (

@@ -13,12 +13,16 @@ export function StageFilter({
   total,
   sort,
   query: searchQuery = "",
+  consultant,
+  work,
 }: {
   current: string;
   counts: Record<string, number>;
   total: number;
   sort?: string;
   query?: string;
+  consultant?: string;
+  work?: string;
 }) {
   const chip = (active: boolean) =>
     "inline-flex min-h-8 items-center gap-1.5 rounded-full px-3 text-xs " +
@@ -29,6 +33,8 @@ export function StageFilter({
   const href = (stage?: string) => {
     const params = new URLSearchParams();
     if (searchQuery) params.set("q", searchQuery);
+    if (consultant) params.set("consultant", consultant);
+    if (work) params.set("work", work);
     if (stage) params.set("stage", stage);
     if (sort && sort !== "updated_desc") params.set("sort", sort);
     const query = params.toString();

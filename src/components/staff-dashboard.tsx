@@ -1,36 +1,48 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowRight, ArrowUpRight, BarChart3, ClipboardList, FileCheck2, GraduationCap, MessageSquare, Search, Star, Users, type LucideIcon } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BarChart3, ClipboardList, FileCheck2, MessageSquare, Search, Star, Users, Clock3, type LucideIcon } from "lucide-react";
 import { APPLICATION_STAGES } from "@/lib/constants";
 import { formatDate, fullName } from "@/lib/utils";
 import type { ApplicationStage } from "@/generated/prisma/client";
+import { CASE_QUEUES, type QueueKey } from "@/lib/admissions-work";
 import styles from "./staff-dashboard.module.css";
 
 type ReviewCase = {
   id: string;
   submittedAt: Date | null;
   createdAt: Date;
+  updatedAt: Date;
+  stage: ApplicationStage;
   student: { firstName: string; lastName: string };
   program: { name: string };
+  _count: { documents: number };
 };
 
 type Consultant = {
   id: string;
-  firstName: string;
-  lastName: string;
-  _count: { assignedStudents: number };
+  name: string;
+  status: string;
+  students: number;
+  active: number;
+  waiting: number;
+  followUp: number;
+  completed: number;
+  lastUpdate: Date | null;
 };
 
 type Props = {
   role: "MANAGER" | "COUNSELOR";
   activeApplications: number;
   pendingDocuments: number;
-  visaCases: number;
   studentCount: number;
   newStudents: number;
   stageCounts: ReadonlyMap<ApplicationStage, number>;
   reviewQueue: ReviewCase[];
   consultants: Consultant[];
+  teamFilter: "all" | "active" | "follow-up";
+  queue: (typeof CASE_QUEUES)[number];
+  queueCounts: ReadonlyMap<QueueKey, number>;
+  unassigned: number;
   recentActivity: ReactNode;
   trend: ReactNode;
   announcements: ReactNode;
@@ -38,14 +50,14 @@ type Props = {
 
 export function StaffDashboard(props: Props) {
   const manager = props.role === "MANAGER";
-  const reviewCount = props.stageCounts.get("SUBMITTED") ?? 0;
   const studentsHref = "/users?role=STUDENT";
-  const reviewHref = "/application?stage=SUBMITTED";
   const metrics = [
     { label: manager ? "Students across the team" : "My assigned students", value: props.studentCount, href: studentsHref, icon: Users, detail: `${props.newStudents} new in the last 7 days` },
     { label: "Applications in progress", value: props.activeApplications, href: "/application", icon: ClipboardList },
-    { label: "Documents awaiting review", value: props.pendingDocuments, href: "/documents?docs=pending", icon: FileCheck2 },
-    { label: "Visa-stage cases", value: props.visaCases, href: "/application?stage=VISA", icon: GraduationCap },
+    manager
+      ? { label: "Active cases without a consultant", value: props.unassigned, href: "/application?consultant=unassigned&work=active", icon: Users }
+      : { label: "Documents awaiting review", value: props.pendingDocuments, href: "/documents?docs=pending", icon: FileCheck2 },
+    { label: "Active cases needing follow-up", value: props.queueCounts.get("follow-up") ?? 0, href: "/application?work=follow-up", icon: Clock3 },
   ];
   const tools = manager
     ? [
@@ -66,7 +78,7 @@ export function StaffDashboard(props: Props) {
         <h1>{manager ? "Admissions operations" : "My student caseload"}</h1>
         <p className={styles.intro}>{manager ? "Monitor the admissions pipeline, coordinate consultants, and see which cases need attention." : "Review new submissions, check student documents, and keep your assigned cases moving."}</p>
         <div className={styles.heroActions}>
-          <Link className="portal-primary" href={reviewCount ? reviewHref : "/application"}>{reviewCount ? "Review new submissions" : "Open applications"} <ArrowRight aria-hidden="true" size={16} /></Link>
+          <a className="portal-primary" href={manager ? "#staff-team" : "#staff-review"}>{manager ? "Review the team’s workload" : "Open my work queue"} <ArrowRight aria-hidden="true" size={16} /></a>
           <Link className="portal-secondary" href={manager ? "/reports" : studentsHref}>{manager ? "View reports" : "Find my students"}</Link>
         </div>
       </div>
@@ -97,31 +109,30 @@ export function StaffDashboard(props: Props) {
       </li>)}</ul>
     </section>
 
+    {manager && <TeamWorkload consultants={props.consultants} current={props.teamFilter} queue={props.queue.key} />}
+
     <div className={styles.columns}>
       <div className={styles.stack}>
-        <Panel id="staff-review" title="Waiting for review" link={{ href: reviewHref, label: `View all (${reviewCount})` }}>
-          <p className={styles.muted}>Submitted applications awaiting review, oldest first.</p>
+        <Panel id="staff-review" title={manager ? "Admissions queues" : "My next actions"} link={{ href: `/application?work=${props.queue.key}`, label: `Open queue (${props.queueCounts.get(props.queue.key) ?? 0})` }}>
+          <nav aria-label="Application queues" className={styles.queueTabs}>
+            {CASE_QUEUES.map(({ key, label }) => <Link key={key} href={`/home?${new URLSearchParams({ queue: key, ...(manager && props.teamFilter !== "all" ? { team: props.teamFilter } : {}) })}#staff-review`} aria-current={props.queue.key === key ? "page" : undefined}>
+              {label} <strong>{props.queueCounts.get(key) ?? 0}</strong>
+            </Link>)}
+          </nav>
+          <p className={styles.muted}>{props.queue.description}</p>
           {props.reviewQueue.length ? <ul className={styles.rows}>
             {props.reviewQueue.map((item) => {
-              const date = item.submittedAt ?? item.createdAt;
+              const date = props.queue.key === "new" ? item.submittedAt ?? item.createdAt : item.updatedAt;
+              const stage = APPLICATION_STAGES.find(({ value }) => value === item.stage)?.label;
               return <li key={item.id}><Link href={`/application/${item.id}`}>
-                <span><strong>{fullName(item.student)}</strong><small>{item.program.name}</small></span>
+                <span><strong>{fullName(item.student)}</strong><small>{item.program.name}</small><small>{stage}{item._count.documents ? ` · ${item._count.documents} to replace` : ""}</small></span>
                 <time dateTime={date.toISOString()}>{formatDate(date)}</time>
                 <ArrowRight aria-hidden="true" size={16} />
               </Link></li>;
             })}
-          </ul> : <p className={styles.empty}>No applications are waiting for review.</p>}
+          </ul> : <p className={styles.empty}>There are no cases in this queue.</p>}
           <Link className={styles.secondaryLink} href="/documents?docs=pending">Open document review <ArrowRight aria-hidden="true" size={16} /></Link>
         </Panel>
-        {manager && <Panel id="staff-team" title="Consultant caseloads" link={{ href: "/users?role=COUNSELOR", label: "View directory" }}>
-          {props.consultants.length ? <ul className={styles.rows}>
-            {props.consultants.map((consultant) => <li key={consultant.id}><Link href={`/users/${consultant.id}`}>
-              <span><strong>{fullName(consultant)}</strong></span>
-              <small>{consultant._count.assignedStudents} assigned</small>
-              <ArrowRight aria-hidden="true" size={16} />
-            </Link></li>)}
-          </ul> : <p className={styles.empty}>No active consultants to show.</p>}
-        </Panel>}
         <Panel id="staff-activity" title="Recent application activity" link={{ href: "/application", label: "All applications" }}>{props.recentActivity}</Panel>
       </div>
 
@@ -139,6 +150,38 @@ export function StaffDashboard(props: Props) {
     </div>
     {props.announcements}
   </div>;
+}
+
+function TeamWorkload({ consultants, current, queue }: { consultants: Consultant[]; current: Props["teamFilter"]; queue: QueueKey }) {
+  const filters = [
+    { key: "all", label: "All consultants", count: consultants.length },
+    { key: "active", label: "Active accounts", count: consultants.filter(({ status }) => status === "active").length },
+    { key: "follow-up", label: "With cases to follow up", count: consultants.filter(({ followUp }) => followUp > 0).length },
+  ];
+  const visible = consultants.filter((consultant) => current === "all" || (current === "active" ? consultant.status === "active" : consultant.followUp > 0));
+
+  return <Panel id="staff-team" title="Consultant workload" link={{ href: "/users?role=COUNSELOR", label: "Consultant directory" }}>
+    <p className={styles.muted}>Compare assigned students, applications, and recent enrollments. Cases with seven or more days without an application update appear first.</p>
+    <nav className={styles.queueTabs} aria-label="Filter consultant workload">
+      {filters.map(({ key, label, count }) => <Link key={key} href={`/home?${new URLSearchParams({ team: key, queue })}#staff-team`} aria-current={current === key ? "page" : undefined}>{label} <strong>{count}</strong></Link>)}
+    </nav>
+    {visible.length ? <ul className={styles.teamGrid}>{visible.map((consultant) => {
+      const cases = new URLSearchParams({ consultant: consultant.id });
+      const metrics = [
+        { label: "Assigned students", value: consultant.students, href: `/users/${consultant.id}` },
+        { label: "Active cases", value: consultant.active, href: `/application?${cases}&work=active` },
+        { label: "New submissions", value: consultant.waiting, href: `/application?${cases}&work=new` },
+        { label: "Need follow-up", value: consultant.followUp, href: `/application?${cases}&work=follow-up` },
+        { label: "Enrolled in 30 days", value: consultant.completed, href: `/application?${cases}&work=recent-enrollments` },
+      ];
+      return <li className={styles.teamCard} key={consultant.id}>
+        <div className={styles.teamHeader}><div><h3><Link href={`/users/${consultant.id}`}>{consultant.name}</Link></h3>
+          <p>{consultant.lastUpdate ? `Last case update ${formatDate(consultant.lastUpdate)}` : "No application updates yet"}</p></div>
+          <span className={styles.status}>{consultant.status}</span></div>
+        <dl>{metrics.map(({ label, value, href }) => <div key={label}><dt>{label}</dt><dd><Link aria-label={`${consultant.name}: ${value} ${label.toLowerCase()}`} href={href}>{value} <ArrowUpRight aria-hidden="true" size={13} /></Link></dd></div>)}</dl>
+      </li>;
+    })}</ul> : <p className={styles.empty}>No consultants match this view.</p>}
+  </Panel>;
 }
 
 function Panel({ title, id, link, children }: { title: string; id?: string; link?: { href: string; label: string }; children: ReactNode }) {

@@ -26,12 +26,14 @@ import { formatCurrency, formatDate } from "@/lib/utils";
 import type { ApplicationStage } from "@/generated/prisma/client";
 import { DashboardAdRail } from "@/components/dashboard-ad-rail";
 import { StaffDashboard } from "@/components/staff-dashboard";
+import { CASE_QUEUES, ACTIVE_APPLICATION_STAGES, caseQueueFilter, getCaseQueue } from "@/lib/admissions-work";
+import { consultantWorkload } from "@/lib/staff-workload";
 
 export const metadata = { title: "Home" };
 
 const INACTIVE_STAGES: ApplicationStage[] = ["DRAFT", "ENROLLED", "REJECTED", "WITHDRAWN"];
 
-export default async function HomePage() {
+export default async function HomePage({ searchParams }: { searchParams: Promise<{ queue?: string; team?: string }> }) {
   const user = await currentUser();
   if (!user || user.role === "STUDENT") redirect("/");
 
@@ -100,26 +102,31 @@ export default async function HomePage() {
   );
 
   if (user.role === "MANAGER" || user.role === "COUNSELOR") {
-    const [reviewQueue, consultants] = await Promise.all([
+    const { queue, team } = await searchParams;
+    const manager = user.role === "MANAGER";
+    const selectedQueue = getCaseQueue(queue) ?? CASE_QUEUES[0];
+    const [reviewQueue, consultants, queueCounts, unassigned] = await Promise.all([
       prisma.application.findMany({
-        where: { stage: "SUBMITTED", student: studentScope },
-        orderBy: [{ submittedAt: "asc" }, { createdAt: "asc" }, { id: "asc" }],
-        take: 5,
+        where: { student: studentScope, ...caseQueueFilter(selectedQueue.key, now) },
+        orderBy: selectedQueue.key === "new"
+          ? [{ submittedAt: "asc" }, { createdAt: "asc" }, { id: "asc" }]
+          : [{ updatedAt: "asc" }, { id: "asc" }],
+        take: 6,
         select: {
-          id: true, submittedAt: true, createdAt: true,
-          student: { select: { firstName: true, lastName: true } },
+          id: true, stage: true, submittedAt: true, createdAt: true, updatedAt: true,
+          student: { select: { id: true, firstName: true, lastName: true } },
           program: { select: { name: true } },
+          _count: { select: { documents: { where: { status: "REJECTED" } } } },
         },
       }),
-      user.role === "MANAGER" ? prisma.user.findMany({
-        where: { role: "COUNSELOR", status: "active" },
-        orderBy: [{ firstName: "asc" }, { lastName: "asc" }, { id: "asc" }],
-        take: 5,
-        select: {
-          id: true, firstName: true, lastName: true,
-          _count: { select: { assignedStudents: { where: { role: "STUDENT" } } } },
-        },
-      }) : Promise.resolve([]),
+      manager ? consultantWorkload(now) : [],
+      Promise.all(CASE_QUEUES.map(async ({ key }) => [key, await prisma.application.count({
+        where: { student: studentScope, ...caseQueueFilter(key, now) },
+      })] as const)),
+      manager ? prisma.application.count({ where: {
+        student: { ...studentScope, assignedCounselorId: null },
+        stage: { in: [...ACTIVE_APPLICATION_STAGES] },
+      } }) : 0,
     ]);
     return <StaffDashboard
       role={user.role}
@@ -127,10 +134,13 @@ export default async function HomePage() {
       newStudents={leadsThisWeek}
       activeApplications={appsInProgress}
       pendingDocuments={pendingDocs}
-      visaCases={visaApps}
       stageCounts={stageCount}
       reviewQueue={reviewQueue}
       consultants={consultants}
+      teamFilter={team === "follow-up" || team === "active" ? team : "all"}
+      queue={selectedQueue}
+      queueCounts={new Map(queueCounts)}
+      unassigned={unassigned}
       recentActivity={recentActivity}
       trend={<TrendChart points={trend} />}
       announcements={showUpdatesPanel && <DashboardAdRail id="dashboard-advertisements" ads={advertisements} variant="hero" />}
