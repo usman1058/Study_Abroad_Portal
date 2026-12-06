@@ -9,7 +9,7 @@ type ThemePreference = Theme | "system";
 
 const ThemeContext = createContext<{ theme: Theme; preference: ThemePreference; setPreference: (value: ThemePreference) => void; toggle: () => void }>({
   theme: "light",
-  preference: "system",
+  preference: "light",
   setPreference: () => {},
   toggle: () => {},
 });
@@ -20,14 +20,14 @@ export function useTheme() {
 
 function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<Theme>("light");
-  const [preference, setPreferenceState] = useState<ThemePreference>("system");
+  const [preference, setPreferenceState] = useState<ThemePreference>("light");
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-color-scheme: dark)");
     const sync = () => {
       let stored: string | null = null;
       try { stored = localStorage.getItem("theme"); } catch { /* Browser storage can be unavailable. */ }
-      const selected = stored === "light" || stored === "dark" ? stored : "system";
+      const selected = stored === "dark" || stored === "system" ? stored : "light";
       const resolved = selected === "system" ? (media.matches ? "dark" : "light") : selected;
       setPreferenceState(selected);
       setTheme(resolved);
@@ -59,9 +59,9 @@ export function ThemePreferenceSelect() {
     <label className="block text-sm font-semibold" htmlFor="theme-preference">Appearance</label>
     <select id="theme-preference" value={preference} onChange={(event) => setPreference(event.currentTarget.value as ThemePreference)}
       className="mt-2 min-h-11 rounded-lg border border-line-strong bg-white px-3 text-sm dark:bg-navy-900">
-      <option value="system">Use device setting</option>
       <option value="light">Light</option>
       <option value="dark">Dark</option>
+      <option value="system">Use device setting</option>
     </select>
     <p className="mt-2 text-sm text-ink-muted">Saved on this device.</p>
   </div>;
