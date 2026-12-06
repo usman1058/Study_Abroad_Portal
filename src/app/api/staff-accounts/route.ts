@@ -11,7 +11,11 @@ import { normalizeStaffPermissions, STAFF_PERMISSION_KEYS } from "@/lib/staff-pe
 import { emailField, requiredName } from "@/lib/validation";
 
 const permissions = z.array(z.enum(STAFF_PERMISSION_KEYS)).max(STAFF_PERMISSION_KEYS.length);
-const create = z.object({ firstName: requiredName(80), lastName: requiredName(80), email: emailField(), permissions });
+const create = z.object({
+  firstName: requiredName(80), lastName: requiredName(80), email: emailField(),
+  role: z.enum(["PLATFORM_STAFF", "SUPER_ADMIN"]).default("PLATFORM_STAFF"),
+  permissions,
+});
 const update = z.object({ id: z.string().min(1).max(64), permissions, status: z.enum(["active", "inactive"]) });
 
 export async function POST(req: Request) {
@@ -21,15 +25,15 @@ export async function POST(req: Request) {
     if (user.role !== "SUPER_ADMIN") return fail("Only the platform owner can manage platform staff.", 403);
     const parsed = create.safeParse(await req.json().catch(() => null));
     if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Invalid staff account.", 422);
-    const { firstName, lastName, email } = parsed.data;
+    const { firstName, lastName, email, role } = parsed.data;
     if (await prisma.user.findUnique({ where: { email }, select: { id: true } })) return fail("An account already uses this email.", 409);
     const passwordHash = await bcrypt.hash(randomBytes(32).toString("base64url"), 12);
-    const staffPermissions = normalizeStaffPermissions(parsed.data.permissions);
+    const staffPermissions = role === "PLATFORM_STAFF" ? normalizeStaffPermissions(parsed.data.permissions) : [];
     const account = await prisma.user.create({
-      data: { firstName, lastName, email, role: "PLATFORM_STAFF", staffPermissions, passwordHash, createdById: user.id },
+      data: { firstName, lastName, email, role, staffPermissions, passwordHash, createdById: user.id },
       select: { id: true },
     });
-    await logAudit({ actorId: user.id, action: "create", entityType: "PlatformStaff", entityId: account.id, after: { staffPermissions } });
+    await logAudit({ actorId: user.id, action: "create", entityType: role === "SUPER_ADMIN" ? "User" : "PlatformStaff", entityId: account.id, after: { role, staffPermissions } });
     const token = createPasswordResetToken({ id: account.id, passwordHash });
     const delivery = await sendCredentialsEmail(email, {
       name: `${firstName} ${lastName}`, email,

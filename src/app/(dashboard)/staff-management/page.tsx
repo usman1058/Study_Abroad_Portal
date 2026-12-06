@@ -2,7 +2,6 @@ import { notFound } from "next/navigation";
 import { currentUser } from "@/lib/session";
 import { prisma } from "@/lib/db";
 import Link from "next/link";
-import { UserForm } from "@/components/user-form";
 import { PlatformStaffForm } from "@/components/platform-staff-form";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 
@@ -35,7 +34,7 @@ export default async function StaffManagementPage() {
       <summary className="cursor-pointer p-4 font-semibold">Super Admin accounts</summary>
       <div className="space-y-3 border-t border-line p-4">
         <p className="text-sm text-ink-muted">A Super Admin has full platform access, including Platform staff management.</p>
-        <UserForm allowedRoles={["SUPER_ADMIN"]} counselors={[]} triggerLabel="Create Super Admin account" formTitle="New Super Admin account" />
+        <PlatformStaffForm superAdmin />
       </div>
     </details>
   </div>;

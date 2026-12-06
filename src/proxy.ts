@@ -116,6 +116,10 @@ export async function proxy(request: NextRequest) {
     return redirectWithCsp(new URL("/two-factor/setup", request.url));
   }
 
+  if (pathname === "/staff-management" && role !== "SUPER_ADMIN") {
+    return redirectWithCsp(new URL(role === "STUDENT" ? "/student-home" : "/home", request.url));
+  }
+
   if (role === "STUDENT") {
     if (matches(pathname, PARTNER_ONLY)) {
       return redirectWithCsp(new URL("/student-home", request.url));

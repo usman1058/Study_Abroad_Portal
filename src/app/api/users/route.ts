@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
     const actor = await prisma.user.findUnique({ where: { id: user.id } });
     if (!actor) return fail("Unauthorized", 401);
 
-    if (user.role !== "PLATFORM_STAFF" && !(user.role === "SUPER_ADMIN" && data.role === "SUPER_ADMIN") && !canManageUser(actor, { id: "placeholder", role: data.role })) {
+    if (user.role !== "PLATFORM_STAFF" && !canManageUser(actor, { id: "placeholder", role: data.role })) {
       return fail("You cannot create this role", 403);
     }
 
