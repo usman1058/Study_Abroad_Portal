@@ -71,7 +71,7 @@ export default async function ScholarshipsPage({ searchParams }: { searchParams:
               <p>{filtered && listing.available ? "Try a different keyword or remove a filter to see more awards." : "An advisor can help you explore funding options."}</p>
               <div className={layout.actions}>{filtered && listing.available ? <Link href={listingHref(path, {}, 1, anchor)} className={`${layout.button} ${layout.primary}`}>Reset search</Link> : <><Link href="/contact" className={`${layout.button} ${layout.primary}`}>Ask an advisor</Link><Link href="/blog?category=SCHOLARSHIP" className={layout.button}>Read funding guides</Link></>}</div>
             </div>}
-          <AdPlacementUnit placement={placement} />
+          {listing.scholarships.length > 0 && <AdPlacementUnit placement={placement} />}
           <EditorialPagination path={path} anchor={anchor} filters={filters} page={page} pageCount={pageCount} label="Scholarship result pages" />
         </div>
       </div>

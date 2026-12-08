@@ -115,7 +115,7 @@ export default async function ApplicationDetailPage({ params }: { params: Params
             <p className="text-sm">Confirm current fees and living costs with an advisor before applying.</p>
             <Link href={applyHref} className={`${styles.button} ${styles.primary} ${styles.fullAction}`}>Apply through the portal <ArrowUpRight aria-hidden="true" /></Link>
           </section>
-          <AdPlacementUnit placement={ad("program.detail.sidebar")} />
+          <AdPlacementUnit placement={ad("program.detail.sidebar")} desktopOnly />
         </aside>
 
         <div className={`${styles.panels} ${styles.body}`}>

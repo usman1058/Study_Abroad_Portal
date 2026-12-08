@@ -1,13 +1,10 @@
 import { NextResponse } from "next/server";
-import { AD_PLACEMENT_PREFIX, getAllAdPlacements, getAllAdUnits } from "@/lib/ad-placements";
-import { prisma } from "@/lib/db";
+import { getWebsiteAdPlacements } from "@/lib/ad-placements";
 
 export async function GET() {
   try {
-    const [configs, units] = await Promise.all([getAllAdPlacements(), getAllAdUnits()]);
+    const { configs, configuredKeys, units } = await getWebsiteAdPlacements();
     const unitsById = new Map(units.map((unit) => [unit.id, unit]));
-    const rows = await prisma.portalSetting.findMany({ where: { key: { startsWith: AD_PLACEMENT_PREFIX } }, select: { key: true } });
-    const configuredKeys = rows.map((row) => row.key.slice(AD_PLACEMENT_PREFIX.length));
     const resolved = configs.map((item) => {
       if (item.provider !== "ADSTERRA" || !item.unitId) return item;
       const desktopUnit = unitsById.get(item.unitId);
@@ -17,9 +14,9 @@ export async function GET() {
         ...item,
         format: desktopUnit.format,
         desktopCode: desktopUnit.code,
-        mobileCode: mobileUnit?.active ? mobileUnit.code : "",
+        mobileCode: mobileUnit?.active && mobileUnit.format === desktopUnit.format ? mobileUnit.code : "",
         desktopSize: /^\d{2,4}x\d{2,4}$/.test(desktopUnit.size) ? desktopUnit.size : item.desktopSize,
-        mobileSize: mobileUnit?.active && /^\d{2,4}x\d{2,4}$/.test(mobileUnit.size) ? mobileUnit.size : item.mobileSize,
+        mobileSize: mobileUnit?.active && mobileUnit.format === desktopUnit.format && /^\d{2,4}x\d{2,4}$/.test(mobileUnit.size) ? mobileUnit.size : item.mobileSize,
         useSameCodeOnMobile: Boolean(!item.mobileUnitId && item.useSameCodeOnMobile),
       };
     });
@@ -27,7 +24,7 @@ export async function GET() {
       if (!item.enabled) return false;
       const hasCode = item.provider === "ADSENSE"
         ? Boolean(item.adsenseSlot)
-        : Boolean(item.desktopCode);
+        : Boolean(item.desktopCode || item.mobileCode);
       if (!hasCode) return false;
       if (item.provider === "ADSTERRA" && (item.format === "POPUNDER" || item.format === "SOCIAL_BAR")) return false;
       return true;

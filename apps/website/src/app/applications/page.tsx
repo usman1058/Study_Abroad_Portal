@@ -139,7 +139,6 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
           </FilterPanel>
 
           <section className={styles.results} id="program-results" aria-labelledby="catalog-results-title">
-            {(placement?.format === "POPUNDER" || placement?.format === "SOCIAL_BAR") && <AdPlacementUnit placement={placement} />}
             <div className={styles.resultHead} data-editorial-reveal>
               <div><h2 id="catalog-results-title">Study programs</h2><p aria-live="polite">{catalog.available ? `${number.format(total)} ${total === 1 ? "program" : "programs"} found` : "Catalog temporarily unavailable"}</p></div>
               <div className={styles.sort}>
@@ -169,7 +168,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
               <div className={`catalog-results ${styles.grid}`}>
                 {catalog.programs.map((program, index) => <Fragment key={program.id}>
                   <ProgramCard program={program} />
-                  {index === 2 && placement?.enabled && <div className={styles.ad}><AdPlacementUnit placement={placement} /></div>}
+                  {index === Math.min(3, catalog.programs.length - 1) && <AdPlacementUnit placement={placement} className={styles.ad} />}
                 </Fragment>)}
               </div>
             )}

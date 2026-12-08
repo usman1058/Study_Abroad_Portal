@@ -76,7 +76,7 @@ export default async function ScholarshipDetailPage({ params }: { params: Params
           {providerUrl && <a href={providerUrl} target="_blank" rel="noopener noreferrer" className={`${layout.button} ${layout.primary} ${layout.fullAction}`}>{providerLabel} <ExternalLink aria-hidden="true" /><span className="sr-only"> (opens in a new tab)</span></a>}
           <Link href="/contact" className={`${layout.button} ${providerUrl ? "" : layout.primary} ${layout.fullAction}`}>Talk to an advisor <ArrowUpRight aria-hidden="true" /></Link>
         </section>
-        <AdPlacementUnit placement={sidebarAd} />
+        <AdPlacementUnit placement={sidebarAd} desktopOnly />
       </aside>
       <div className={`${layout.panels} ${layout.body}`}>
         <section className={layout.panel} aria-labelledby="scholarship-overview" data-editorial-reveal>

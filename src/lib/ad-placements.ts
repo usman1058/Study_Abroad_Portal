@@ -119,4 +119,38 @@ export async function getAllAdUnits(): Promise<AdsterraUnit[]> {
   return [...units, ...legacyUnits];
 }
 
+export async function getWebsiteAdPlacements() {
+  const [configs, units, rows] = await Promise.all([
+    getAllAdPlacements(),
+    getAllAdUnits(),
+    prisma.portalSetting.findMany({ where: { key: { startsWith: AD_PLACEMENT_PREFIX } }, select: { key: true } }),
+  ]);
+  const configuredKeys = rows.map(({ key }) => key.slice(AD_PLACEMENT_PREFIX.length));
+  const stored = new Set(configuredKeys);
+  const bySize = new Map<string, AdsterraUnit>();
+  for (const unit of units) {
+    if (unit.active && !unit.legacy && unit.format === "BANNER" && !bySize.has(unit.size.toLowerCase())) {
+      bySize.set(unit.size.toLowerCase(), unit);
+    }
+  }
+  const configsWithDefaults = configs.map((config, index): AdPlacementConfig => {
+    const definition = adPlacementDefinitions[index];
+    if (!("automatic" in definition) || stored.has(config.key)) return config;
+    const mobile = bySize.get(config.mobileSize) ?? bySize.get("300x250");
+    const desktop = bySize.get(config.desktopSize) ?? bySize.get("468x60") ?? mobile;
+    if (!desktop) return config;
+    return {
+      ...config,
+      enabled: true,
+      provider: "ADSTERRA",
+      unitId: desktop.id,
+      mobileUnitId: mobile && mobile.id !== desktop.id ? mobile.id : "",
+      desktopSize: desktop.size.toLowerCase(),
+      mobileSize: mobile?.size.toLowerCase() ?? config.mobileSize,
+      useSameCodeOnMobile: mobile?.id === desktop.id,
+    };
+  });
+  return { configs: configsWithDefaults, configuredKeys, units };
+}
+
 export { storedUnitSchema };

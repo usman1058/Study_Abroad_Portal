@@ -1,8 +1,9 @@
+import { AdPlacementUnit } from "@/components/ad-placement-unit";
 import Link from "next/link";
 import { ArrowDown, ArrowUpRight, Compass } from "lucide-react";
 import { DestinationCard } from "@/components/destination-card";
 import { pageMetadata } from "@/lib/seo";
-import { getDestinations } from "@/lib/portal";
+import { getDestinations, getPublicAdPlacements } from "@/lib/portal";
 import { RevealMotion } from "@/components/reveal-motion";
 import editorial from "../editorial.module.css";
 import styles from "../discovery.module.css";
@@ -10,7 +11,7 @@ import styles from "../discovery.module.css";
 export const metadata = pageMetadata({ title: "Study abroad destinations", description: "Compare countries, universities and courses in the CheckMyUni study abroad catalog.", path: "/destinations" });
 
 export default async function DestinationsPage() {
-  const catalog = await getDestinations();
+  const [catalog, ads] = await Promise.all([getDestinations(), getPublicAdPlacements()]);
   const destinations = catalog.destinations.filter(({ programCount }) => programCount > 0);
   return (
     <div className={`${styles.page} ${editorial.motion}`}>
@@ -34,6 +35,7 @@ export default async function DestinationsPage() {
           {destinations.length ? <>
             <div className={styles.sectionHead} data-editorial-reveal><div><h2 id="destination-listing" className={styles.heading}>Explore by country</h2><p>{destinations.length} {destinations.length === 1 ? "destination" : "destinations"} with available programs</p></div></div>
             <div className={styles.grid}>{destinations.map((destination) => <DestinationCard key={destination.slug} destination={destination} />)}</div>
+            <AdPlacementUnit placement={ads.placements.find(({ key }) => key === "destination.list.inline")} />
           </> : <div className={`${styles.panel} ${styles.balanced}`} role="status" data-editorial-reveal>
             <h2 id="destination-listing">{catalog.available ? "No destinations have programs yet" : "Destinations are temporarily unavailable"}</h2>
             <p>Browse the program catalog or contact an advisor for help planning your next step.</p>

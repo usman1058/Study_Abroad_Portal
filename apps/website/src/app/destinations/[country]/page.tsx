@@ -1,10 +1,11 @@
+import { AdPlacementUnit } from "@/components/ad-placement-unit";
 import Form from "next/form";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, X } from "lucide-react";
 import { ProgramCard } from "@/components/program-card";
-import { catalogHref, destinationHref, getDestinations, getPrograms, programLevelLabel, type DetailResult, type PublicDestination } from "@/lib/portal";
+import { catalogHref, destinationHref, getDestinations, getPrograms, getPublicAdPlacements, programLevelLabel, type DetailResult, type PublicDestination } from "@/lib/portal";
 import { singleParam } from "@/lib/search-params";
 import { pageMetadata } from "@/lib/seo";
 import { RevealMotion } from "@/components/reveal-motion";
@@ -43,7 +44,7 @@ export default async function DestinationPage({ params, searchParams }: PageProp
   const { country, image, programCount, cityCount, universityCount, universities, levels, topFields } = destination;
   const filters = { q: singleParam(raw.q), level: singleParam(raw.level, 80), field: singleParam(raw.field, 100) };
   const path = destinationHref(slug);
-  const catalog = await getPrograms({ country, page: singleParam(raw.page) || "1", ...filters });
+  const [catalog, ads] = await Promise.all([getPrograms({ country, page: singleParam(raw.page) || "1", ...filters }), getPublicAdPlacements()]);
   const active = Object.entries(filters).filter(([, value]) => value);
   const { page, pageCount, total } = catalog.pagination;
   const fullCatalog = catalogHref({ country, ...filters });
@@ -103,6 +104,7 @@ export default async function DestinationPage({ params, searchParams }: PageProp
             {page > 1 && <Link href={resultHref(path, filters, page - 1)} className={styles.button}><ArrowLeft aria-hidden="true" /> Previous</Link>}
             {page < pageCount && <Link href={resultHref(path, filters, page + 1)} className={styles.button}>Next <ArrowRight aria-hidden="true" /></Link>}
           </div></nav>}
+          {catalog.programs.length > 0 && <AdPlacementUnit placement={ads.placements.find(({ key }) => key === "destination.detail.inline")} />}
         </div>
       </section>
 
