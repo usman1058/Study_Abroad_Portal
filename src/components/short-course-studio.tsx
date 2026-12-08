@@ -228,7 +228,7 @@ export function ShortCourseStudio({
       </div>
       <ConfirmRemoval name={removal?.label} detail="Students will no longer see this item in the classroom." busy={busy} error={error ?? undefined} onClose={() => setRemoval(undefined)} onConfirm={() => { if (removal) void remove(removal.endpoint, removal.label); }} />
       {!removal && error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-200">{error}</p>}
-      {uploadNotice && <p role="status" className="rounded-lg bg-blue-50 px-3 py-2 text-sm text-blue-800 dark:bg-blue-900/30 dark:text-blue-200">{uploadNotice}</p>}
+      {uploadNotice && <p role="status" className="rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-800 dark:bg-brand-900/30 dark:text-brand-200">{uploadNotice}</p>}
       {feedback && <p role="status" aria-live="polite" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-200">{feedback}</p>}
 
       <div className={view === "all" ? "grid gap-5 xl:grid-cols-2" : "space-y-5"}>

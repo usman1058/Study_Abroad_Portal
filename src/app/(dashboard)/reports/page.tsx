@@ -17,6 +17,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const user = await currentUser();
   if (!user || (!["SUPER_ADMIN", "AGENCY", "MANAGER"].includes(user.role))) redirect("/");
   const params = await searchParams;
+  const isPlatformAdmin = user.role === "SUPER_ADMIN";
   const period = ["30", "90", "365", "all"].includes(params.period ?? "") ? params.period! : "30";
   const now = new Date();
   const startDate = period === "all" ? undefined : new Date(now.getTime() - Number(period) * 86400000);
@@ -42,9 +43,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     prisma.user.count({ where: allScopedStudents }),
     prisma.application.count({ where: applicationWhere }),
     prisma.application.count({ where: { student: studentScope } }),
-    prisma.program.count(),
-    prisma.university.count(),
-    prisma.scholarship.count(),
+    prisma.program.count({ where: isPlatformAdmin ? {} : { university: { isActive: true } } }),
+    prisma.university.count({ where: isPlatformAdmin ? {} : { isActive: true } }),
+    prisma.scholarship.count({ where: isPlatformAdmin ? {} : { isActive: true } }),
     prisma.scholarship.count({ where: { isActive: true } }),
     prisma.shortCourse.count({ where: { status: "active" } }),
     prisma.shortCourseEnrollment.count({ where: enrollmentWhere }),
@@ -97,8 +98,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     <section id="report-metrics" tabIndex={-1} aria-label="Key metrics" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <Metric icon={Users} label="New students" value={students} detail={`${allStudents} total in scope`} />
       <Metric icon={FileText} label="Applications created" value={applications} detail={`${allApplications} total in scope`} />
-      <Metric icon={GraduationCap} label="Programs" value={programs} detail={`${universities} universities`} />
-      <Metric icon={Award} label="Scholarships" value={scholarships} detail={`${activeScholarships} active`} />
+      <Metric icon={GraduationCap} label={isPlatformAdmin ? "Programs" : "Available programs"} value={programs} detail={`${universities} universities`} />
+      <Metric icon={Award} label={isPlatformAdmin ? "Scholarships" : "Active scholarships"} value={scholarships} detail={isPlatformAdmin ? `${activeScholarships} active` : "Published catalog"} />
       <Metric icon={BookOpen} label="Active short courses" value={activeCourses} detail={`${enrollments} enrollments in period`} />
       <Metric icon={FileCheck2} label="Student documents" value={documents} detail="Uploaded in selected period" />
       <Metric icon={Wallet} label="Recorded transactions" value={transactions.reduce((sum, row) => sum + row._count._all, 0)} detail={`${paymentSummary.length} currencies`} />

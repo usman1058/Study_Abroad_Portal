@@ -29,7 +29,7 @@ export function ShortCourseEnrollmentSubmit({ courseId, paid }: { courseId: stri
 
   return <div className="space-y-3">
     {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">{error}</p>}
-    <button type="button" onClick={submit} disabled={busy} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-700 hover:bg-brand-800 px-5 text-sm font-bold text-white shadow-sm transition hover:brightness-110 disabled:cursor-wait disabled:opacity-70 sm:w-auto">
+    <button type="button" onClick={submit} disabled={busy} className="portal-primary w-full disabled:cursor-wait disabled:opacity-70">
       {busy ? <><LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> Sending request…</> : <><ShieldCheck className="h-4 w-4" aria-hidden="true" /> {paid ? "Confirm details and continue" : "Submit enrollment request"}</>}
     </button>
   </div>;

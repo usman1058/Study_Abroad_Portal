@@ -5,20 +5,38 @@ import { ok, fail, requireUser, serverError } from "@/lib/api";
 import { logAudit, createNotification } from "@/lib/audit";
 import { getStudentSupportRecipients } from "@/lib/student-notifications";
 import { sendStaffApplicationSubmittedEmail, sendStudentApplicationReceivedEmail } from "@/lib/mail";
+import { z } from "zod";
+import { applicationDocumentIds, ApplicationDocumentSelectionError, attachSelectedApplicationDocuments } from "@/lib/application-documents";
+import { readBoundedBody } from "@/lib/bounded-body";
 
 type Params = { params: Promise<{ id: string }> };
+const submitSchema = z.object({ documentIds: applicationDocumentIds });
 
 // Students may submit their own DRAFT applications; staff use PUT /api/applications/[id].
-export async function POST(_req: NextRequest, { params }: Params) {
+export async function POST(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const { error, user } = await requireUser();
     if (error) return error;
     if (user.role !== "STUDENT") return fail("Only students can submit their own application here", 403);
 
-    const application = await prisma.application.findUnique({ where: { id } });
+    const application = await prisma.application.findUnique({
+      where: { id },
+      include: { program: { select: { name: true, university: { select: { name: true, isActive: true } } } } },
+    });
     if (!application || application.studentId !== user.id) return fail("Application not found", 404);
     if (application.stage !== "DRAFT") return fail("Only draft applications can be submitted", 422);
+    if (!application.program.university.isActive) return fail("This program is no longer available. Choose an active program before submitting.", 422);
+    const bounded = await readBoundedBody(req, 32 * 1024);
+    if (!bounded) return fail("Submission details are too large", 413);
+    const body = await bounded.text();
+    let parsedBody: unknown = {};
+    if (body) {
+      try { parsedBody = JSON.parse(body); }
+      catch { return fail("Invalid submission details", 422); }
+    }
+    const submission = submitSchema.safeParse(parsedBody);
+    if (!submission.success) return fail("Invalid submission details", 422);
 
     const student = await prisma.user.findUnique({
       where: { id: user.id },
@@ -27,17 +45,16 @@ export async function POST(_req: NextRequest, { params }: Params) {
 
     if (!hasValidPassportExpiry(student?.passportExpiry)) return fail(PASSPORT_EXPIRY_MESSAGE, 422);
 
-    const updated = await prisma.application.update({
-      where: { id },
-      data: { stage: "SUBMITTED", submittedAt: new Date() },
-      select: { id: true },
+    const submitted = await prisma.$transaction(async (transaction) => {
+      const updated = await transaction.application.updateMany({
+        where: { id, studentId: user.id, stage: "DRAFT", programId: application.programId, program: { university: { isActive: true } } },
+        data: { stage: "SUBMITTED", submittedAt: new Date() },
+      });
+      if (!updated.count) return false;
+      await attachSelectedApplicationDocuments(transaction, user.id, id, submission.data.documentIds ?? []);
+      return true;
     });
-
-    // Any document uploaded before the draft existed belongs to this application.
-    await prisma.document.updateMany({
-      where: { ownerId: user.id, applicationId: null },
-      data: { applicationId: id },
-    });
+    if (!submitted) return fail("The draft changed. Refresh before submitting it again.", 409);
 
     await logAudit({
       actorId: user.id,
@@ -49,17 +66,14 @@ export async function POST(_req: NextRequest, { params }: Params) {
     });
 
     if (application.programId) {
-      const program = await prisma.program.findUnique({
-        where: { id: application.programId },
-        select: { name: true, university: { select: { name: true } } },
-      });
+      const { program } = application;
       if (student?.email && program) await sendStudentApplicationReceivedEmail(student.email, {
         studentName: `${student.firstName} ${student.lastName}`,
         applicationId: id,
         programName: program.name,
         universityName: program.university.name,
-      });
-      const support = await getStudentSupportRecipients(user.id);
+      }).catch(() => {});
+      const support = await getStudentSupportRecipients(user.id).catch(() => null);
       for (const recipient of support?.recipients ?? []) {
         createNotification({
           userId: recipient.id,
@@ -70,7 +84,7 @@ export async function POST(_req: NextRequest, { params }: Params) {
         }).catch(() => {});
       }
       if (support && program) {
-        await Promise.all(support.recipients.map((recipient) => sendStaffApplicationSubmittedEmail(recipient.email, {
+        await Promise.allSettled(support.recipients.map((recipient) => sendStaffApplicationSubmittedEmail(recipient.email, {
           studentName: support.studentName,
           applicationId: id,
           programName: program.name,
@@ -79,8 +93,9 @@ export async function POST(_req: NextRequest, { params }: Params) {
       }
     }
 
-    return ok({ id: updated.id, stage: "SUBMITTED" });
+    return ok({ id, stage: "SUBMITTED" });
   } catch (e) {
+    if (e instanceof ApplicationDocumentSelectionError) return fail("Some selected documents are no longer available. Refresh and select them again.", 409);
     return serverError(e);
   }
 }

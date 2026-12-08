@@ -12,12 +12,13 @@ import { formatUploadSizeMB } from "@/lib/upload-limits";
 import { parsePaginationParams, buildPaginatedQuery, paginateResults } from "@/lib/pagination";
 import { DocumentType } from "@/generated/prisma/client";
 import { directDocumentStudentScopeWhere } from "@/lib/permissions";
+import { readBoundedBody } from "@/lib/bounded-body";
 
 const uploadSchema = z.object({
   type: z.nativeEnum(DocumentType),
   base64: z.string().min(1),
   applicationId: z.string().optional().nullable(),
-  expiresAt: z.string().optional().nullable(),
+  expiresAt: z.union([z.iso.date(), z.iso.datetime({ offset: true })]).optional().nullable(),
   replaceDocumentId: z.string().max(64).optional(),
 });
 
@@ -30,15 +31,14 @@ function dataUrlByteLength(value: string): number {
 
 export async function POST(req: NextRequest) {
   try {
-    const maxBytes = await getMaxUploadSizeBytes();
-    const contentLength = Number(req.headers.get("content-length") ?? 0);
-    if (contentLength > Math.ceil(maxBytes * 4 / 3) + 16_384) return fail(`File is too large (maximum ${formatUploadSizeMB(maxBytes / (1024 * 1024))})`, 413);
-
     const { error, user } = await requireUser();
     if (error) return error;
     if (user.role !== "STUDENT") return fail("Only students can upload documents", 403);
+    const maxBytes = await getMaxUploadSizeBytes();
+    const upload = await readBoundedBody(req, Math.ceil(maxBytes * 4 / 3) + 16_384);
+    if (!upload) return fail(`File is too large (maximum ${formatUploadSizeMB(maxBytes / (1024 * 1024))})`, 413);
 
-    const body = await req.json();
+    const body = await upload.json().catch(() => null);
     const parsed = uploadSchema.safeParse(body);
     if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Invalid input", 422);
 
@@ -80,13 +80,20 @@ export async function POST(req: NextRequest) {
       throw error;
     }
 
-    const doc = rejectedDocument
-      ? await prisma.document.update({
-          where: { id: rejectedDocument.id },
+    let doc: { id: string; type: DocumentType };
+    try {
+      if (rejectedDocument) {
+        const replaced = await prisma.document.updateMany({
+          where: { id: rejectedDocument.id, ownerId: user.id, status: "REJECTED", fileUrl: rejectedDocument.fileUrl, applicationId: rejectedDocument.applicationId },
           data: { fileUrl, status: "PENDING", rejectionReason: null, verifiedById: null, uploadedAt: new Date(), expiresAt: expiresAt ? new Date(expiresAt) : rejectedDocument.expiresAt },
-          select: { id: true, type: true },
-        })
-      : await prisma.document.create({
+        });
+        if (!replaced.count) {
+          await deleteObject(fileUrl);
+          return fail("This document changed while you were uploading. Refresh before retrying.", 409);
+        }
+        doc = { id: rejectedDocument.id, type: rejectedDocument.type };
+      } else {
+        doc = await prisma.document.create({
           data: {
             ownerId: user.id,
             applicationId: applicationId ?? null,
@@ -96,13 +103,18 @@ export async function POST(req: NextRequest) {
           },
           select: { id: true, type: true },
         });
+      }
+    } catch (writeError) {
+      await deleteObject(fileUrl);
+      throw writeError;
+    }
     if (rejectedDocument) await deleteObject(rejectedDocument.fileUrl).catch(() => {});
 
     await logAudit({ actorId: user.id, action: rejectedDocument ? "update" : "create", entityType: "Document", entityId: doc.id, after: { type: doc.type, status: "PENDING", replaced: Boolean(rejectedDocument) } });
 
     const support = await getStudentSupportRecipients(user.id);
     if (support) {
-      await Promise.all(support.recipients.map(async (recipient) => {
+      await Promise.allSettled(support.recipients.map(async (recipient) => {
         await createNotification({
           userId: recipient.id,
           type: "document",

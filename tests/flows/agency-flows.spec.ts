@@ -6,10 +6,9 @@ test.describe("Agency role", () => {
     const nav = page.getByRole("complementary", { name: "Main navigation" }).getByRole("navigation");
     await expect(nav.getByRole("link", { name: "Sub Agencies" })).toHaveCount(0);
     await expect(nav.getByRole("link", { name: "Partner Commissions" })).toBeVisible();
-    await expect(nav.getByRole("link", { name: "Users" })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "People", exact: true })).toHaveAttribute("href", "/users");
     await expect(nav.getByRole("link", { name: "My Applications" })).toHaveCount(0);
-    // Reports was removed for agencies: their scope has no data to summarise.
-    await expect(nav.getByRole("link", { name: "Reports" })).toHaveCount(0);
+    await expect(nav.getByRole("link", { name: "Reports", exact: true })).toHaveAttribute("href", "/reports");
   });
 
   test("agency can create application officer accounts", async ({ page }) => {

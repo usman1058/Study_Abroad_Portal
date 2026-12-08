@@ -140,6 +140,7 @@ export default async function ApplicationDetailPage({ params }: { params: Params
             {program.offerTurnaroundDays ? <p>Listed offer turnaround is around {program.offerTurnaroundDays} days.</p> : null}
             <Link href="/contact" className={styles.textLink}>Ask about availability <ArrowUpRight aria-hidden="true" /></Link>
           </section>
+          <AdPlacementUnit placement={ad("program.detail.inline.2")} />
           <section className={styles.panel} id="program-university" aria-labelledby="university-title" data-editorial-reveal>
             <p className={styles.kicker}>University &amp; destination</p>
             <h2 id="university-title" className="mt-2">{university}</h2>

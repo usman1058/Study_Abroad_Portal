@@ -127,18 +127,39 @@ export async function getWebsiteAdPlacements() {
   ]);
   const configuredKeys = rows.map(({ key }) => key.slice(AD_PLACEMENT_PREFIX.length));
   const stored = new Set(configuredKeys);
-  const bySize = new Map<string, AdsterraUnit>();
-  for (const unit of units) {
-    if (unit.active && !unit.legacy && unit.format === "BANNER" && !bySize.has(unit.size.toLowerCase())) {
-      bySize.set(unit.size.toLowerCase(), unit);
+  const banners = units.filter((unit) => unit.active && !unit.legacy && unit.format === "BANNER");
+  const byId = new Map(units.filter((unit) => unit.active).map((unit) => [unit.id, unit]));
+  const usedCodes = new Map<string, Set<string>>();
+  const codesForPage = (key: AdPlacementKey) => {
+    const page = key.split(".").slice(0, 2).join(".");
+    let codes = usedCodes.get(page);
+    if (!codes) {
+      codes = new Set();
+      usedCodes.set(page, codes);
     }
+    return codes;
+  };
+  for (const config of configs) {
+    if (!stored.has(config.key) || !config.enabled || config.provider !== "ADSTERRA") continue;
+    const codes = codesForPage(config.key);
+    codes.add((byId.get(config.unitId)?.code ?? config.desktopCode).trim());
+    codes.add((byId.get(config.mobileUnitId)?.code ?? config.mobileCode).trim());
   }
   const configsWithDefaults = configs.map((config, index): AdPlacementConfig => {
     const definition = adPlacementDefinitions[index];
     if (!("automatic" in definition) || stored.has(config.key)) return config;
-    const mobile = bySize.get(config.mobileSize) ?? bySize.get("300x250");
-    const desktop = bySize.get(config.desktopSize) ?? bySize.get("468x60") ?? mobile;
+    const codes = codesForPage(config.key);
+    const findBanner = (...sizes: string[]) => sizes.map((size) =>
+      banners.find((unit) => unit.size.toLowerCase() === size && !codes.has(unit.code.trim())),
+    ).find(Boolean);
+    const sidebar = config.key.endsWith(".sidebar");
+    const mobile = sidebar ? undefined : findBanner(config.mobileSize, "300x250");
+    const desktop = sidebar
+      ? findBanner(config.desktopSize, "300x250", "160x600", "160x300")
+      : findBanner(config.desktopSize, "468x60", "728x90") ?? mobile;
     if (!desktop) return config;
+    codes.add(desktop.code.trim());
+    if (mobile) codes.add(mobile.code.trim());
     return {
       ...config,
       enabled: true,

@@ -14,17 +14,19 @@ CheckMyUni helps manage study programs, scholarships, student records, applicati
 
 ---
 
-## 🛠 Tech Stack
+## Current architecture and release audit
 
-- **Framework**: Next.js 16.3.1 (App Router)
-- **Language**: TypeScript 5.0
-- **Styling**: Tailwind CSS 4.3.3
-- **Database**: PostgreSQL 17 (via Neon) with Prisma ORM 7.9.1
-- **Authentication**: Auth.js (v5) with JWT sessions
-- **UI**: shadcn-ui components, lucide-react icons
-- **Charts**: Recharts for dashboards and graphs
-- **PDF**: @react-pdf/renderer for document generation
-- **Utilities**: Zod validation, date-fns, class-variance-authority
+See [the system architecture and audit](SYSTEM-AUDIT.md) for the public website, portal, roles, design system, data flows, checks run, and release gates. [PROJECT_BRIEF.md](PROJECT_BRIEF.md) records the original build requirements.
+
+## Stack
+
+- Next.js App Router and React with TypeScript
+- Tailwind CSS and repository-owned UI components
+- PostgreSQL with Prisma and Auth.js JWT sessions
+- SVG and native HTML for dashboard metrics and charts
+- @react-pdf/renderer for PDFs and Zod for input validation
+
+See [package.json](package.json), [apps/website/package.json](apps/website/package.json), and [pnpm-lock.yaml](pnpm-lock.yaml) for dependency versions.
 
 ---
 *CheckMyUni — study guidance and application management.*

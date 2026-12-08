@@ -1,5 +1,4 @@
 import { NextRequest } from "next/server";
-import { Prisma } from "@/generated/prisma/client";
 
 export interface PaginationParams {
   cursor?: string | null;
@@ -15,8 +14,9 @@ export interface PaginatedResult<T> {
 export function parsePaginationParams(req: NextRequest, defaultLimit = 50, maxLimit = 100): PaginationParams {
   const { searchParams } = new URL(req.url);
   const cursor = searchParams.get("cursor");
-  const limit = Math.min(parseInt(searchParams.get("limit") ?? String(defaultLimit), 10), maxLimit);
-  return { cursor: cursor ?? null, limit: isNaN(limit) ? defaultLimit : limit };
+  const requested = Number.parseInt(searchParams.get("limit") ?? "", 10);
+  const limit = Number.isFinite(requested) ? Math.max(1, Math.min(requested, maxLimit)) : defaultLimit;
+  return { cursor: cursor && cursor.length <= 128 ? cursor : null, limit };
 }
 
 export function buildPaginatedQuery<T extends { select?: unknown; where?: unknown; orderBy?: unknown }>(

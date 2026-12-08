@@ -11,7 +11,7 @@ type Params = { params: Promise<{ id: string }> };
 
 const verifySchema = z.object({
   status: z.enum(["VERIFIED", "REJECTED"]),
-  reason: z.string().optional().nullable(),
+  reason: z.string().trim().max(1000).optional().nullable(),
 });
 
 export async function GET(_req: NextRequest, { params }: Params) {
@@ -61,15 +61,15 @@ export async function PUT(req: NextRequest, { params }: Params) {
     if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Invalid input", 422);
 
     const { status, reason } = parsed.data;
-    const updated = await prisma.document.update({
-      where: { id },
+    const updated = await prisma.document.updateMany({
+      where: { id, status: doc.status, fileUrl: doc.fileUrl, applicationId: doc.applicationId, uploadedAt: doc.uploadedAt },
       data: {
         status,
         rejectionReason: reason ?? null,
         verifiedById: status === "VERIFIED" ? user.id : null,
       },
-      select: { id: true },
     });
+    if (!updated.count) return fail("This document changed during review. Refresh before saving a decision.", 409);
 
     await logAudit({ actorId: user.id, action: "update", entityType: "Document", entityId: id, after: { status, reason } });
 
@@ -91,7 +91,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
       });
     }
 
-    return ok({ id: updated.id });
+    return ok({ id });
   } catch (e) {
     return serverError(e);
   }

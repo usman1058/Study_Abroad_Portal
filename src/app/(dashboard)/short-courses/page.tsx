@@ -1,275 +1,163 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { ArrowRight, BookOpen, Clock3, GraduationCap, MonitorPlay, Search } from "lucide-react";
 import { currentUser } from "@/lib/session";
 import { prisma } from "@/lib/db";
 import { listShortCourses } from "@/lib/queries";
 import { studentScopeWhere } from "@/lib/permissions";
 import { Pagination } from "@/components/pagination";
-import { EnrollButton } from "@/components/enroll-button";
-import { DeleteButton } from "@/components/delete-button";
 import { FeeDisplay } from "@/components/currency";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { ResponsiveFilterPanel } from "@/components/responsive-filter-panel";
 import { SHORT_COURSE_CATEGORIES } from "@/lib/constants";
 import { formatDate, humanize } from "@/lib/utils";
-import { ResponsiveFilterPanel } from "@/components/responsive-filter-panel";
-import { ArrowRight, BookOpen, Clock3, MonitorPlay, Sparkles, Wallet } from "lucide-react";
+import { courseEnrollmentStep, myShortCoursesHref, trackedCourseStatuses } from "@/lib/short-course-workflow";
 
 export const metadata = { title: "Short courses" };
 
-type SearchParams = Promise<{ category?: string; q?: string; delivery?: string; payment?: string; status?: string; page?: string; perPage?: string }>;
-const PAGE_SIZES = [6, 12, 24, 48] as const;
-function isValidStatus(value: string): value is "draft" | "active" {
-  return value === "draft" || value === "active";
-}
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+const catalogHref = "/short-courses";
+const pageSizes = [6, 12, 24, 48];
+const progressFilters = [
+  { value: "attention", label: "Action needed", statuses: ["pending_payment", "rejected", "interested"] },
+  { value: "review", label: "Under review", statuses: ["pending_approval"] },
+  { value: "learning", label: "Enrolled", statuses: ["enrolled"] },
+  { value: "completed", label: "Completed", statuses: ["completed"] },
+];
 
 export default async function ShortCoursesPage({ searchParams }: { searchParams: SearchParams }) {
   const user = await currentUser();
   if (!user) redirect("/");
 
-  const { category: categoryParam, q: rawQ = "", delivery = "", payment = "", status: rawStatus = "", page: rawPage = "1", perPage: rawPerPage = "6" } = await searchParams;
-  const category = SHORT_COURSE_CATEGORIES.includes(categoryParam ?? "") ? categoryParam : undefined;
-  const q = rawQ.trim().slice(0, 120);
-  const deliveryMode = ["online", "in-person", "hybrid"].includes(delivery) ? delivery : undefined;
-  const paymentType = ["FREE", "PAID", "OTHER"].includes(payment) ? payment as "FREE" | "PAID" | "OTHER" : undefined;
-  const isSuperAdmin = user.role === "SUPER_ADMIN";
-  const selectedStatus = isValidStatus(rawStatus) ? rawStatus : undefined;
-  const isStaff = user.role !== "STUDENT";
-  const pageSize = PAGE_SIZES.includes(Number(rawPerPage) as (typeof PAGE_SIZES)[number]) ? Number(rawPerPage) : 6;
-  const requestedPage = Math.max(1, Number.parseInt(rawPage, 10) || 1);
-
-  const [{ courses, total }, categoryRows, activeCourseCount, draftCourseCount] = await Promise.all([
-    listShortCourses({ category, q, deliveryMode, paymentType, status: isSuperAdmin ? selectedStatus : undefined, includeInactive: isSuperAdmin, take: pageSize, skip: (requestedPage - 1) * pageSize }),
-    prisma.shortCourse.groupBy({
-      by: ["category"],
-      where: isSuperAdmin ? {} : { status: "active" },
-      _count: { _all: true },
-    }),
-    prisma.shortCourse.count({ where: { status: "active" } }),
-    prisma.shortCourse.count({ where: { status: "draft" } }),
+  const raw = await searchParams;
+  const param = (key: string) => typeof raw[key] === "string" ? raw[key] : undefined;
+  const isStudent = user.role === "STUDENT";
+  const isAdmin = user.role === "SUPER_ADMIN";
+  const mine = isStudent && param("view") === "mine";
+  const progress = mine ? progressFilters.find((filter) => filter.value === param("progress")) : undefined;
+  const category = SHORT_COURSE_CATEGORIES.find((item) => item === param("category"));
+  const q = param("q")?.trim().slice(0, 120) ?? "";
+  const deliveryMode = ["online", "in-person", "hybrid"].find((item) => item === param("delivery"));
+  const paymentType = (["FREE", "PAID", "OTHER"] as const).find((item) => item === param("payment"));
+  const status = isAdmin ? (["draft", "active"] as const).find((item) => item === param("status")) : undefined;
+  const requestedSize = Number(param("perPage"));
+  const pageSize = pageSizes.includes(requestedSize) ? requestedSize : 6;
+  const requestedPage = Math.max(1, Math.min(100_000, Number.parseInt(param("page") ?? "", 10) || 1));
+  const options = {
+    category, q, deliveryMode, paymentType, status, includeInactive: isAdmin, take: pageSize,
+    ...(mine ? { studentId: user.id, enrollmentStatuses: progress?.statuses ?? trackedCourseStatuses } : {}),
+  };
+  const [results, myEnrollments, pendingReceipts, adminStats] = await Promise.all([
+    listShortCourses({ ...options, skip: (requestedPage - 1) * pageSize }),
+    isStudent ? prisma.shortCourseEnrollment.findMany({
+      where: { studentId: user.id, status: { in: trackedCourseStatuses } },
+      select: { shortCourseId: true, status: true },
+    }) : [],
+    isStudent ? 0 : prisma.shortCourseEnrollment.count({ where: { status: "pending_approval", student: studentScopeWhere(user) } }),
+    isAdmin ? Promise.all([
+      prisma.shortCourse.count({ where: { status: "active" } }),
+      prisma.shortCourse.count({ where: { status: "draft" } }),
+      prisma.shortCourseEnrollment.count({ where: { status: { in: ["enrolled", "completed"] } } }),
+    ]) : [],
   ]);
-  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+
+  const pageCount = Math.max(1, Math.ceil(results.total / pageSize));
   const page = Math.min(pageCount, requestedPage);
-  const pagedCourses = page === requestedPage ? courses : (await listShortCourses({ category, q, deliveryMode, paymentType, status: isSuperAdmin ? selectedStatus : undefined, includeInactive: isSuperAdmin, take: pageSize, skip: (page - 1) * pageSize })).courses;
+  const courses = page === requestedPage ? results.courses : (await listShortCourses({ ...options, skip: (page - 1) * pageSize })).courses;
+  const enrollments = new Map(myEnrollments.map(({ shortCourseId, status: enrollmentStatus }) => [shortCourseId, enrollmentStatus]));
+  const activeFilters = [category, deliveryMode, paymentType, status, progress].filter(Boolean).length;
+  const resetHref = mine ? myShortCoursesHref : catalogHref;
 
-  const myEnrollments =
-    user.role === "STUDENT"
-      ? await prisma.shortCourseEnrollment.findMany({
-          where: { studentId: user.id },
-          select: { shortCourseId: true, status: true },
-        })
-      : [];
+  return <div className="course-workspace mx-auto max-w-7xl space-y-6">
+    <header data-student-page-heading className="course-heading">
+      <div className="min-w-0">
+        <p className="course-kicker"><GraduationCap size={17} aria-hidden="true" /> Learning workspace</p>
+        <h1 className="mt-2">Short courses</h1>
+        <p className="mt-3 max-w-xl text-sm leading-6 text-ink-muted">{isAdmin
+          ? "Publish courses, manage classrooms, and review enrollment requests."
+          : mine ? "Pick up where you left off or take the next step in your enrollment."
+            : "Find a course by topic, delivery format, and fee. Open any course to see its schedule and enrollment steps."}</p>
+      </div>
+      {isAdmin && <Link href="/short-courses/new" className="portal-primary">+ Create course</Link>}
+      {!isStudent && <Link href="/short-courses/reviews" className="portal-secondary">Review receipts ({pendingReceipts})</Link>}
+    </header>
 
-  // Receipt actions live on a separate review page so the course catalog stays focused.
-  const reviewWhere = { status: "pending_approval" as const, student: studentScopeWhere(user) };
-  const pendingReceiptCount = isStaff ? await prisma.shortCourseEnrollment.count({ where: reviewWhere }) : 0;
+    {isStudent && <nav aria-label="Course catalog views" className="course-tabs">
+      <Link href={catalogHref} aria-current={!mine ? "page" : undefined}>Browse courses</Link>
+      <Link href={myShortCoursesHref} aria-current={mine ? "page" : undefined}>My learning <span>{myEnrollments.length}</span></Link>
+    </nav>}
 
-  const courseStats = isSuperAdmin
-    ? await prisma.shortCourseEnrollment.groupBy({ by: ["status"], _count: { _all: true } })
-    : [];
-  const enrolledCount = courseStats
-    .filter((s) => s.status === "enrolled" || s.status === "completed")
-    .reduce((n, s) => n + s._count._all, 0);
-  const pendingCount = courseStats
-    .filter((s) => s.status === "pending_approval" || s.status === "pending_payment")
-    .reduce((n, s) => n + s._count._all, 0);
+    {isAdmin && <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      {["Published courses", "Draft courses", "Confirmed enrollments"].map((label, index) => <div className="portal-surface p-4" key={label}>
+        <dt className="text-sm text-ink-muted">{label}</dt><dd className="mt-1 text-2xl font-semibold">{adminStats[index]}</dd>
+      </div>)}
+    </dl>}
 
-  const enrolledMap = new Map(myEnrollments.map((e) => [e.shortCourseId, e.status]));
-  const categoryCount = new Map<string, number>(categoryRows.map((row) => [row.category, row._count._all]));
-  const totalCourses = categoryRows.reduce((n, row) => n + row._count._all, 0);
-
-  return (
-    <div className="space-y-6">
-      <header data-student-page-heading className="relative isolate flex flex-wrap items-center justify-between gap-4 overflow-hidden rounded-xl p-6 text-white sm:p-8 lg:p-10 bg-navy-900">
-        <div aria-hidden="true" className="absolute -right-16 -top-24 -z-10 h-72 w-72 rounded-full bg-white/10 blur-3xl" />
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-blue-100">Learning that fits your next step</p>
-          <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Short courses</h1>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-blue-50 sm:text-base sm:leading-7">
-            Explore focused learning, compare course formats and fees, then manage enrollment from one clear workspace.
-          </p>
+    <form action={catalogHref} method="get" role="search" aria-label="Search short courses" className="portal-surface space-y-4 p-4 sm:p-5">
+      {mine && <input type="hidden" name="view" value="mine" />}
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="grid min-w-0 flex-1 basis-44 gap-1.5 text-sm font-semibold">
+          Course title, provider or topic
+          <input name="q" type="search" maxLength={120} defaultValue={q} placeholder="e.g. IELTS preparation" className="course-field" />
+        </label>
+        <button type="submit" className="portal-primary"><Search size={16} aria-hidden="true" /> Search</button>
+      </div>
+      <ResponsiveFilterPanel title="Course filters" activeCount={activeFilters}>
+        <div className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <label className="course-filter">Category<select name="category" defaultValue={category ?? ""} className="course-field"><option value="">All categories</option>{SHORT_COURSE_CATEGORIES.map((item) => <option key={item} value={item}>{humanize(item)}</option>)}</select></label>
+          <label className="course-filter">Delivery<select name="delivery" defaultValue={deliveryMode ?? ""} className="course-field"><option value="">All formats</option><option value="online">Online</option><option value="in-person">In person</option><option value="hybrid">Hybrid</option></select></label>
+          <label className="course-filter">Fee type<select name="payment" defaultValue={paymentType ?? ""} className="course-field"><option value="">Any fee</option><option value="FREE">Free</option><option value="PAID">Paid</option><option value="OTHER">Other arrangements</option></select></label>
+          {mine && <label className="course-filter">Enrollment status<select name="progress" defaultValue={progress?.value ?? ""} className="course-field"><option value="">All statuses</option>{progressFilters.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}</select></label>}
+          {isAdmin && <label className="course-filter">Visibility<select name="status" defaultValue={status ?? ""} className="course-field"><option value="">All statuses</option><option value="active">Published</option><option value="draft">Draft</option></select></label>}
+          <label className="course-filter">Courses per page<select name="perPage" defaultValue={String(pageSize)} className="course-field">{pageSizes.map((size) => <option key={size} value={size}>{size}</option>)}</select></label>
+          <div className="flex flex-wrap gap-2"><button type="submit" className="portal-secondary">Apply filters</button>{(activeFilters > 0 || q || pageSize !== 6) && <Link href={resetHref} className="portal-secondary">Clear search and filters</Link>}</div>
         </div>
-        {isSuperAdmin && <Link href="/short-courses/new" className="inline-flex min-h-11 items-center justify-center rounded-xl bg-white px-5 text-sm font-bold text-indigo-900 shadow-md transition hover:-translate-y-0.5 hover:bg-blue-50">+ Create course</Link>}
-      </header>
-
-      {isSuperAdmin && (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <Card>
-            <CardContent className="p-5">
-              <p className="text-xs text-ink-muted">Active courses</p>
-              <p className="mt-1 text-2xl font-bold">{activeCourseCount}</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-5">
-              <p className="text-xs text-ink-muted">Draft courses</p>
-              <p className="mt-1 text-2xl font-bold">{draftCourseCount}</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-5">
-              <p className="text-xs text-ink-muted">Enrolled students</p>
-              <p className="mt-1 text-2xl font-bold">{enrolledCount}</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-5">
-              <p className="text-xs text-ink-muted">Pending applications/payments</p>
-              <p className="mt-1 text-2xl font-bold">{pendingCount}</p>
-              <Link href="/short-courses/reviews" className="mt-1 inline-flex min-h-7 items-center gap-1 text-xs font-semibold text-brand-700 hover:underline dark:text-brand-300">Open review inbox ({pendingReceiptCount})</Link>
-            </CardContent>
-          </Card>
-        </div>
-      )}
-
-      {totalCourses > 0 && (
-        <nav aria-label="Filter short courses by category" className="flex max-w-full flex-nowrap gap-2 overflow-x-auto pb-1">
-          <Link
-            href="/short-courses"
-            aria-current={!category ? "page" : undefined}
-            className={
-              "inline-flex min-h-9 shrink-0 items-center rounded-full border px-3 text-xs font-medium " +
-              (!category
-                ? "border-brand-500 bg-brand-50 text-brand-700 dark:border-brand-600 dark:bg-brand-900/40 dark:text-brand-200"
-                : "border-line-strong text-ink-muted hover:bg-canvas dark:border-navy-700 dark:text-slate-300")
-            }
-          >
-            All ({totalCourses})
-          </Link>
-          {SHORT_COURSE_CATEGORIES.map((value) => {
-            const count = categoryCount.get(value) ?? 0;
-            if (count === 0) return null;
-            const active = category === value;
-            return (
-              <Link
-                key={value}
-                href={`/short-courses?category=${value}`}
-                aria-current={active ? "page" : undefined}
-                className={
-                  "inline-flex min-h-9 shrink-0 items-center rounded-full border px-3 text-xs font-medium " +
-                  (active
-                    ? "border-brand-500 bg-brand-50 text-brand-700 dark:border-brand-600 dark:bg-brand-900/40 dark:text-brand-200"
-                    : "border-line-strong text-ink-muted hover:bg-canvas dark:border-navy-700 dark:text-slate-300")
-                }
-              >
-                {humanize(value)} ({count})
-              </Link>
-            );
-          })}
-        </nav>
-      )}
-
-      <ResponsiveFilterPanel title="Course filters" activeCount={[q, category, deliveryMode, paymentType, selectedStatus].filter(Boolean).length}>
-      <form action="/short-courses" method="get" role="search" aria-label="Filter short courses" className="grid gap-3 rounded-2xl border border-line bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-6 dark:border-navy-700 dark:bg-navy-900">
-        <label className="text-sm font-medium sm:col-span-2">Search courses<input name="q" type="search" maxLength={120} defaultValue={q} placeholder="Course, provider or topic" className="mt-1 min-h-11 w-full rounded-lg border border-line-strong bg-white px-3 dark:border-navy-700 dark:bg-navy-900" /></label>
-        <label className="text-sm font-medium">Category<select name="category" defaultValue={category ?? ""} className="mt-1 min-h-11 w-full rounded-lg border border-line-strong bg-white px-3 dark:border-navy-700 dark:bg-navy-900"><option value="">All categories</option>{SHORT_COURSE_CATEGORIES.map((item) => <option key={item} value={item}>{humanize(item)}</option>)}</select></label>
-        <label className="text-sm font-medium">Delivery<select name="delivery" defaultValue={deliveryMode ?? ""} className="mt-1 min-h-11 w-full rounded-lg border border-line-strong bg-white px-3 dark:border-navy-700 dark:bg-navy-900"><option value="">Any format</option><option value="online">Online</option><option value="in-person">In person</option><option value="hybrid">Hybrid</option></select></label>
-        <label className="text-sm font-medium">Payment<select name="payment" defaultValue={paymentType ?? ""} className="mt-1 min-h-11 w-full rounded-lg border border-line-strong bg-white px-3 dark:border-navy-700 dark:bg-navy-900"><option value="">Any fee</option><option value="FREE">Free</option><option value="PAID">Paid</option><option value="OTHER">Other</option></select></label>
-        {isSuperAdmin && <label className="text-sm font-medium">Visibility<select name="status" defaultValue={selectedStatus ?? ""} className="mt-1 min-h-11 w-full rounded-lg border border-line-strong bg-white px-3 dark:border-navy-700 dark:bg-navy-900"><option value="">All statuses</option><option value="active">Published</option><option value="draft">Draft</option></select></label>}
-        <label className="text-sm font-medium">Per page<select name="perPage" defaultValue={String(pageSize)} className="mt-1 min-h-11 w-full rounded-lg border border-line-strong bg-white px-3 dark:border-navy-700 dark:bg-navy-900">{PAGE_SIZES.map((size) => <option key={size} value={size}>{size}</option>)}</select></label>
-        <div className="flex items-end gap-2"><button className="min-h-11 rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-700">Apply filters</button><Link href="/short-courses" className="inline-flex min-h-11 items-center rounded-lg border border-line-strong px-3 text-sm font-semibold hover:bg-canvas-subtle dark:border-navy-700">Reset</Link></div>
-      </form>
       </ResponsiveFilterPanel>
-      <Pagination page={page} pageCount={pageCount} total={total} pageSize={pageSize} basePath="/short-courses" query={{ q, category, delivery: deliveryMode, payment: paymentType, status: isSuperAdmin ? selectedStatus : undefined, perPage: String(pageSize) }} label="Short course pages" />
+    </form>
 
-      {courses.length === 0 ? (
-        <Card>
-          <CardContent className="py-12 text-center">
-            <p className="text-sm font-medium">
-              {category ? `No ${humanize(category).toLowerCase()} courses right now.` : "No short courses are open right now."}
-            </p>
-            {category ? (
-              <Link href="/short-courses" className="mt-3 inline-flex min-h-8 items-center text-sm font-medium text-brand-700 underline dark:text-brand-300">
-                Show all courses
-              </Link>
-            ) : (
-              <p className="mt-1 text-sm text-ink-muted">
-                {isSuperAdmin
-                  ? "Use “+ Add short course” above to create the first one."
-                  : "Check back soon, or ask your counselor which courses are running."}
-              </p>
-            )}
-          </CardContent>
-        </Card>
-      ) : (
-        <>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {pagedCourses.map((c) => {
-              const status = enrolledMap.get(c.id);
-              const hasAccess = status === "enrolled" || status === "completed";
-              return (
-                <Card key={c.id} data-short-course-id={c.id} className="group flex h-full flex-col overflow-hidden border-line/80 bg-gradient-to-b from-blue-50/50 via-white to-violet-50/40 shadow-sm transition duration-200 hover:-translate-y-1 hover:border-indigo-200 hover:shadow-xl hover:shadow-indigo-950/10 dark:border-navy-700 dark:from-blue-950/20 dark:via-navy-900 dark:to-violet-950/20">
-                  <div className="relative isolate overflow-hidden bg-gradient-to-br from-brand-950 via-brand-800 to-brand-700 px-5 py-5 text-white sm:px-6 sm:py-6">
-                    <div aria-hidden="true" className="pointer-events-none absolute -right-8 -top-12 -z-10 h-40 w-40 rounded-full bg-white/10 blur-2xl transition-transform duration-500 group-hover:scale-125" />
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex min-w-0 items-start gap-3">
-                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-white/10 text-white shadow-inner"><BookOpen aria-hidden className="h-5 w-5" /></span>
-                        <div className="min-w-0 pt-0.5"><p className="truncate text-xs font-bold uppercase tracking-[.12em] text-blue-100">{c.provider}</p><p className="mt-1 text-xs text-white/75">{humanize(c.category)} learning</p></div>
-                      </div>
-                      <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
-                        {isSuperAdmin && <Badge tone={c.status === "active" ? "green" : "slate"}>{humanize(c.status)}</Badge>}
-                        <span className="rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-[11px] font-bold text-white">{humanize(c.paymentType)}</span>
-                      </div>
-                    </div>
-                    <h2 className="mt-5 line-clamp-2 min-h-[3.25rem] text-xl font-extrabold leading-snug tracking-tight sm:text-[1.35rem]"><Link href={`/short-courses/${c.id}`} className="rounded-sm transition hover:text-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">{c.title}</Link></h2>
-                  </div>
-                  <CardContent className="flex flex-1 flex-col p-5 sm:p-6">
-                    <p className="mb-4 line-clamp-2 min-h-10 text-sm leading-5 text-ink-muted">{c.description || "Course details and enrollment information."}</p>
-                    <dl className="mb-5 grid grid-cols-2 gap-2 text-sm">
-                      <div className="rounded-xl border border-blue-100 bg-white/85 p-3 shadow-sm dark:border-navy-700 dark:bg-navy-800/80"><dt className="flex items-center gap-1.5 text-xs text-ink-muted"><Clock3 aria-hidden className="h-3.5 w-3.5" />Duration</dt><dd className="mt-1 font-semibold">{c.duration}</dd></div>
-                      <div className="rounded-xl border border-indigo-100 bg-white/85 p-3 shadow-sm dark:border-navy-700 dark:bg-navy-800/80"><dt className="flex items-center gap-1.5 text-xs text-ink-muted"><MonitorPlay aria-hidden className="h-3.5 w-3.5" />Delivery</dt><dd className="mt-1 font-semibold capitalize">{c.deliveryMode}</dd></div>
-                      <div className="rounded-xl border border-violet-100 bg-white/85 p-3 shadow-sm dark:border-navy-700 dark:bg-navy-800/80"><dt className="flex items-center gap-1.5 text-xs text-ink-muted"><Sparkles aria-hidden className="h-3.5 w-3.5" />Next start</dt><dd className="mt-1 font-semibold">
-                          {(() => {
-                            const nextStart = c.startDates
-                              .map((d) => new Date(d))
-                              .filter((d) => d.getTime() > Date.now())
-                              .sort((a, b) => a.getTime() - b.getTime())[0];
-                            return nextStart ? formatDate(nextStart) : "—";
-                          })()}
-                        </dd></div>
-                      <div className="rounded-xl border border-violet-200 bg-gradient-to-br from-blue-50 to-violet-100/80 p-3 shadow-sm dark:border-violet-900/60 dark:from-blue-950/50 dark:to-violet-950/60"><dt className="flex items-center gap-1.5 text-xs text-brand-700 dark:text-brand-300"><Wallet aria-hidden className="h-3.5 w-3.5" />Course fee</dt><dd className="mt-1 font-extrabold text-navy-900 dark:text-white"><FeeDisplay amount={c.fee} /></dd></div>
-                    </dl>
-                    <div className="mt-auto flex flex-wrap items-start gap-2">
-                      <Link
-                        href={`/short-courses/${c.id}`}
-                        className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-3 text-xs font-semibold text-indigo-800 transition hover:border-indigo-300 hover:bg-indigo-50 dark:border-indigo-900/60 dark:bg-navy-900 dark:text-indigo-200 dark:hover:bg-indigo-950/40"
-                      >
-                        More details <ArrowRight aria-hidden className="h-3.5 w-3.5" />
-                      </Link>
-                      {user.role === "STUDENT" && (
-                        <EnrollButton
-                          shortCourseId={c.id}
-                          enrolled={hasAccess}
-                          status={status}
-                          paymentType={c.paymentType as "FREE" | "PAID" | "OTHER"}
-                          course={{
-                            fee: c.fee,
-                            deliveryMode: c.deliveryMode,
-                            classSchedule: c.classSchedule,
-                            meetingLink: hasAccess ? c.meetingLink : null,
-                            startDates: c.startDates,
-                            duration: c.duration,
-                          }}
-                        />
-                      )}
-                      {user.role === "STUDENT" && (status === "enrolled" || status === "completed") && <Link href={`/short-courses/${c.id}/classroom`} className="inline-flex min-h-10 items-center rounded-lg bg-brand-700 hover:bg-brand-800 px-3 text-xs font-bold text-white hover:brightness-110">Enter classroom</Link>}
-                      {isSuperAdmin && (
-                        <>
-                          <Link href={`/short-courses/${c.id}/classroom`} className="inline-flex min-h-10 items-center rounded-lg bg-brand-700 hover:bg-brand-800 px-3 text-xs font-bold text-white hover:brightness-110">Classroom</Link>
-                          <Link href={`/short-courses/${c.id}/edit`} className="inline-flex min-h-10 items-center rounded-lg border border-line-strong px-3 text-xs font-semibold hover:bg-canvas-subtle dark:border-navy-700 dark:hover:bg-navy-800">Edit</Link>
-                          <DeleteButton endpoint={`/api/short-courses/${c.id}`} confirmText="Delete this short course?" label="Delete" />
-                        </>
-                      )}
-                    </div>
-                  </CardContent>
-                </Card>
-              );
-            })}
-          </div>
-          <Pagination page={page} pageCount={pageCount} total={total} pageSize={pageSize} basePath="/short-courses" query={{ q, category, delivery: deliveryMode, payment: paymentType, status: isSuperAdmin ? selectedStatus : undefined, perPage: String(pageSize) }} label="Short course pages (continued)" />
-        </>
-      )}
+    <section aria-labelledby="course-results-title" className="space-y-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="course-results-title" className="text-xl font-semibold">{mine ? "Your courses" : "Explore courses"}</h2>
+        <p className="text-sm text-ink-muted">{results.total} {results.total === 1 ? "course" : "courses"}</p>
+      </div>
 
-    </div>
-  );
+      {courses.length ? <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+        {courses.map((course) => {
+          const href = catalogHref + "/" + course.id;
+          const step = courseEnrollmentStep(course.id, enrollments.get(course.id));
+          const first = course.startDates.map((date) => new Date(date)).filter((date) => date.getTime() >= Date.now()).sort((a, b) => a.getTime() - b.getTime())[0];
+          return <article key={course.id} data-short-course-id={course.id} className="course-card portal-surface">
+            <div className="course-card-intro">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="course-kicker"><BookOpen size={16} aria-hidden="true" /> {humanize(course.category)}</span>
+                {step.status ? <Badge tone={step.tone}>{step.status}</Badge> : isAdmin ? <Badge tone={course.status === "active" ? "green" : "slate"}>{course.status === "active" ? "Published" : "Draft"}</Badge> : null}
+              </div>
+              <h3 className="mt-3 break-words text-xl font-semibold"><Link href={href} className="course-title-link">{course.title}</Link></h3>
+              <p className="mt-1 text-sm text-ink-muted">{course.provider}</p>
+            </div>
+            <div className="flex flex-1 flex-col gap-4 p-5">
+              <p className="line-clamp-3 text-sm leading-6 text-ink-muted">{course.description || "Explore this course for more information."}</p>
+              <dl className="grid grid-cols-2 gap-x-3 gap-y-3 text-sm">
+                <div><dt className="course-fact"><Clock3 size={14} aria-hidden="true" /> Duration</dt><dd className="mt-1 font-semibold">{course.duration}</dd></div>
+                <div><dt className="course-fact"><MonitorPlay size={14} aria-hidden="true" /> Delivery</dt><dd className="mt-1 font-semibold">{humanize(course.deliveryMode)}</dd></div>
+                <div><dt className="course-fact">Next start</dt><dd className="mt-1 font-semibold">{first ? formatDate(first) : "To be confirmed"}</dd></div>
+                <div><dt className="course-fact">Course fee</dt><dd className="mt-1 font-semibold">{course.paymentType === "FREE" ? "Free" : course.fee > 0 ? <FeeDisplay amount={course.fee} /> : "Ask the provider"}</dd></div>
+              </dl>
+              <div className="mt-auto flex flex-wrap gap-2 border-t border-line pt-4">
+                {isStudent && step.status ? <Link href={step.href} className="portal-primary">{step.label} <ArrowRight size={15} aria-hidden="true" /></Link>
+                  : <Link href={href} className="portal-primary">View course <ArrowRight size={15} aria-hidden="true" /></Link>}
+                {isAdmin && <Link href={href + "/classroom"} className="portal-secondary">Classroom</Link>}
+              </div>
+            </div>
+          </article>;
+        })}
+      </div> : <div className="portal-surface space-y-3 p-6 text-center sm:p-10">
+        <h3 className="text-lg font-semibold">{activeFilters || q ? "No courses match your search" : mine ? "No enrollments yet" : "No courses are available"}</h3>
+        <p className="text-sm text-ink-muted">{activeFilters || q ? "Try a different keyword or clear your filters." : mine ? "Browse the catalog to find a course you’d like to start." : "Check back for new courses."}</p>
+        {(mine || activeFilters > 0 || q) && <Link href={activeFilters || q ? resetHref : catalogHref} className="portal-secondary">{activeFilters || q ? "Clear search and filters" : "Browse courses"}</Link>}
+      </div>}
+
+      {pageCount > 1 && <Pagination page={page} pageCount={pageCount} total={results.total} pageSize={pageSize} basePath={catalogHref} query={{ q, category, delivery: deliveryMode, payment: paymentType, status, perPage: String(pageSize), view: mine ? "mine" : undefined, progress: progress?.value }} label="Short course pages" numbered />}
+    </section>
+  </div>;
 }

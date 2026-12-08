@@ -9,12 +9,14 @@ import { hasValidPassportExpiry, parsePassportExpiry, PASSPORT_EXPIRY_MESSAGE } 
 import { idField } from "@/lib/validation";
 import { sendStaffApplicationSubmittedEmail, sendStudentApplicationReceivedEmail } from "@/lib/mail";
 import { getStudentSupportRecipients } from "@/lib/student-notifications";
+import { applicationDocumentIds, ApplicationDocumentSelectionError, attachSelectedApplicationDocuments } from "@/lib/application-documents";
 
 const createSchema = z.object({
   programId: idField(),
   studentId: z.string().max(64).optional(),
   submit: z.boolean().optional(),
   passportExpiry: z.string().optional(),
+  documentIds: applicationDocumentIds,
 });
 
 export async function POST(req: NextRequest) {
@@ -25,6 +27,9 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const parsed = createSchema.safeParse(body);
     if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Invalid input", 422);
+    if (user.role !== "STUDENT" && parsed.data.documentIds?.length) {
+      return fail("Only students can select their general documents here", 403);
+    }
 
     const { programId } = parsed.data;
     const program = await prisma.program.findFirst({ where: { id: programId, university: { isActive: true } }, include: { university: { select: { name: true } } } });
@@ -46,36 +51,28 @@ export async function POST(req: NextRequest) {
     const expiry = passport ? parsePassportExpiry(passport) : studentProfile?.passportExpiry;
     if ((passport || parsed.data.submit) && !hasValidPassportExpiry(expiry)) return fail(PASSPORT_EXPIRY_MESSAGE, 422);
 
-    // Don't create duplicate applications for the same program.
-    const existing = await prisma.application.findFirst({ where: { studentId, programId } });
-    if (existing) return fail("An application for this program already exists", 409);
-
     const application = await prisma.$transaction(async (transaction) => {
+      const existing = await transaction.application.findFirst({ where: { studentId, programId }, select: { id: true } });
+      if (existing) return null;
       if (passport && expiry) await transaction.user.update({ where: { id: studentId }, data: { passportExpiry: expiry } });
-      return transaction.application.create({
-      data: {
-        studentId,
-        programId,
-        stage: parsed.data.submit ? "SUBMITTED" : "DRAFT",
-        ...(parsed.data.submit ? { submittedAt: new Date() } : {}),
-      },
-      select: { id: true },
+      const entry = await transaction.application.create({
+        data: {
+          studentId,
+          programId,
+          stage: parsed.data.submit ? "SUBMITTED" : "DRAFT",
+          ...(parsed.data.submit ? { submittedAt: new Date() } : {}),
+        },
+        select: { id: true },
       });
-    });
-
-    // The wizard uploads documents before the application exists. Attach the
-    // student's unattached documents so the verification gate can see them.
-    if (user.role === "STUDENT" && studentId === user.id) {
-      await prisma.document.updateMany({
-        where: { ownerId: studentId, applicationId: null },
-        data: { applicationId: application.id },
-      });
-    }
+      await attachSelectedApplicationDocuments(transaction, studentId, entry.id, parsed.data.documentIds ?? []);
+      return entry;
+    }, { isolationLevel: "Serializable" });
+    if (!application) return fail("An application for this program already exists", 409);
 
     await logAudit({ actorId: user.id, action: "create", entityType: "Application", entityId: application.id, after: { studentId, programId, submit: Boolean(parsed.data.submit) } });
-    const support = await getStudentSupportRecipients(studentId);
+    const support = await getStudentSupportRecipients(studentId).catch(() => null);
     const studentContacts = support?.student;
-    await Promise.all((support?.recipients ?? []).map((recipient) => createNotification({
+    await Promise.allSettled((support?.recipients ?? []).map((recipient) => createNotification({
       userId: recipient.id,
       type: "application",
       title: "Application processed",
@@ -89,9 +86,9 @@ export async function POST(req: NextRequest) {
         applicationId: application.id,
         programName: program.name,
         universityName: program.university.name,
-      });
+      }).catch(() => {});
       if (support) {
-        await Promise.all(support.recipients.map((recipient) => sendStaffApplicationSubmittedEmail(recipient.email, {
+        await Promise.allSettled(support.recipients.map((recipient) => sendStaffApplicationSubmittedEmail(recipient.email, {
           studentName: support.studentName,
           applicationId: application.id,
           programName: program.name,
@@ -103,6 +100,8 @@ export async function POST(req: NextRequest) {
 
     return ok({ id: application.id }, { status: 201 });
   } catch (e) {
+    if (e instanceof ApplicationDocumentSelectionError) return fail("Some selected documents are no longer available. Refresh and select them again.", 409);
+    if (e && typeof e === "object" && "code" in e && e.code === "P2034") return fail("The application changed while it was being saved. Refresh and try again.", 409);
     return serverError(e);
   }
 }

@@ -1,6 +1,8 @@
 # Project Brief: Study Abroad Agency Dashboard
 ### Master build spec — hand this file to a coding agent to begin implementation
 
+This brief is the original build specification. For the current deployment split, role boundaries, and supported workflows, see [the system architecture and audit](SYSTEM-AUDIT.md).
+
 ---
 
 ## 0. Project Summary

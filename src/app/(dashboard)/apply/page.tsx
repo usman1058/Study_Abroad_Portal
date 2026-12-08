@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { COUNTRY_OPTIONS } from "@/lib/country-options";
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/session";
 import { prisma } from "@/lib/db";
@@ -22,7 +23,7 @@ export default async function ApplyPage({ searchParams }: { searchParams: Search
   const programParam = programSelection(raw.programId);
   const applicationParam = editParam || draftParam;
 
-  const [me, documents, drafts, selectedProgram, residenceCities] = await Promise.all([
+  const [me, documents, selectedProgram, residenceCities] = await Promise.all([
     prisma.user.findUnique({
       where: { id: user.id },
       select: {
@@ -35,11 +36,6 @@ export default async function ApplyPage({ searchParams }: { searchParams: Search
       where: { ownerId: user.id },
       orderBy: { uploadedAt: "desc" },
       select: { id: true, type: true, status: true, uploadedAt: true, rejectionReason: true, applicationId: true },
-    }),
-    prisma.application.findMany({
-      where: { studentId: user.id, stage: "DRAFT" },
-      orderBy: { updatedAt: "desc" },
-      select: { id: true, program: { select: { name: true, university: { select: { name: true } } } } },
     }),
     programParam ? prisma.program.findFirst({ where: { id: programParam, university: { isActive: true } }, select: { id: true, name: true, university: { select: { name: true } } } }) : Promise.resolve(null),
     prisma.university.findMany({ where: { city: { not: null } }, select: { country: true, city: true }, distinct: ["country", "city"] }),
@@ -98,19 +94,16 @@ export default async function ApplyPage({ searchParams }: { searchParams: Search
         </CardHeader>
         <CardContent>
           <ApplicationWizard
+            countryOptions={COUNTRY_OPTIONS}
             personal={personal}
             education={education}
-            documents={documents.map((d) => ({ id: d.id, type: d.type, status: d.status, uploadedAt: d.uploadedAt, rejectionReason: d.rejectionReason, applicationId: d.applicationId }))}
+            documents={documents.filter((document) => document.applicationId === null || document.applicationId === draftId)}
             residenceCities={residenceCities.flatMap((item) => item.city ? [{ country: item.country, city: item.city }] : [])}
             draftId={draftId}
             draftProgramId={draftProgramId}
             initialProgramId={selectedProgram?.id}
             initialProgramLabel={selectedProgram ? `${selectedProgram.university.name} — ${selectedProgram.name}` : undefined}
             editExisting={editExisting}
-            applications={drafts.map((draft) => ({
-              id: draft.id,
-              label: `${draft.program.university.name} — ${draft.program.name}`,
-            }))}
           />
         </CardContent>
       </Card>

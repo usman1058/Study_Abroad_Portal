@@ -69,6 +69,7 @@ test.describe("Admin dashboard (SUPER_ADMIN)", () => {
     await expect(trigger).toBeFocused();
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
     await nav.getByRole("link", { name: "Applications" }).click();
+    await expect(page).toHaveURL(/\/application$/, { timeout: 30_000 });
     await expect(nav.getByRole("link", { name: "Applications" })).toHaveAttribute("aria-current", "page");
 
     await page.setViewportSize({ width: 320, height: 760 });

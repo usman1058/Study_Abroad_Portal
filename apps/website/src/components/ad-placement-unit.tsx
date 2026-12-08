@@ -9,6 +9,69 @@ function dimensions(value: string, fallback: [number, number]): [number, number]
   return match ? [Number(match[1]), Number(match[2])] : fallback;
 }
 
+// A downloaded script can return successfully without inserting a banner.
+const detectBanner = `<script>
+  addEventListener("DOMContentLoaded", () => {
+    const check = () => {
+      const media = [...document.querySelectorAll("iframe[src], img, video, object, embed")];
+      if (!document.body.innerText.trim() && !media.some((item) => {
+        const bounds = item.getBoundingClientRect();
+        return bounds.width > 10 && bounds.height > 10 && (!(item instanceof HTMLImageElement) || item.naturalWidth > 0);
+      })) return;
+      observer.disconnect();
+      parent.postMessage("checkmyuni-banner-rendered", "*");
+    };
+    const observer = new MutationObserver(check);
+    observer.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+    document.addEventListener("load", check, true);
+    check();
+  });
+</script>`;
+
+function BannerFrame({ code, width, height, label, onEmpty }: {
+  code: string; width: number; height: number; label: string; onEmpty: (code: string) => void;
+}) {
+  const container = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLIFrameElement>(null);
+  const [requested, setRequested] = useState(false);
+  const [filled, setFilled] = useState(false);
+
+  useEffect(() => {
+    if (!container.current) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      observer.disconnect();
+      setRequested(true);
+    }, { rootMargin: "360px 0px" });
+    observer.observe(container.current);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!requested || filled) return;
+    const rendered = (event: MessageEvent) => {
+      if (event.source !== frame.current?.contentWindow || event.data !== "checkmyuni-banner-rendered") return;
+      setFilled(true);
+    };
+    window.addEventListener("message", rendered);
+    const timeout = window.setTimeout(() => onEmpty(code), 12000);
+    return () => {
+      window.removeEventListener("message", rendered);
+      window.clearTimeout(timeout);
+    };
+  }, [requested, filled, code, onEmpty]);
+
+  return <div ref={container} className={filled ? "my-4 min-w-0 rounded-xl border border-line bg-ivory py-2.5" : "relative h-px overflow-hidden"}
+    role={filled ? "complementary" : undefined} aria-label={filled ? label : undefined}>
+    {filled && <p className="mb-2 text-center text-xs text-muted">{label}</p>}
+    {requested && <iframe ref={frame} title={label} sandbox="allow-scripts allow-popups" referrerPolicy="strict-origin-when-cross-origin"
+      aria-hidden={!filled} tabIndex={filled ? undefined : -1}
+      srcDoc={`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">${detectBanner}</head><body style="margin:0;overflow:hidden">${code}</body></html>`}
+      className={filled ? "mx-auto block" : "invisible pointer-events-none absolute"}
+      style={{ blockSize: height, inlineSize: width, border: 0 }} />}
+  </div>;
+}
+
 export function AdPlacementUnit({
   placement, fallbackAdsenseSlot, label = "Sponsored", desktopOnly = false, className = "",
 }: {
@@ -17,6 +80,7 @@ export function AdPlacementUnit({
 }) {
   const anchor = useRef<HTMLDivElement>(null);
   const [viewport, setViewport] = useState({ width: 0, mobile: true, sidebar: false });
+  const [emptyCode, setEmptyCode] = useState<string>();
 
   useEffect(() => {
     const parent = anchor.current?.parentElement;
@@ -57,7 +121,7 @@ export function AdPlacementUnit({
       const mobile = placement.mobileCode
         ? { code: placement.mobileCode, size: dimensions(placement.mobileSize, [320, 50]) }
         : placement.useSameCodeOnMobile ? desktop : null;
-      const candidates = viewport.mobile ? [mobile] : desktop.code ? [desktop, mobile] : [];
+      const candidates = viewport.mobile ? [mobile] : [desktop, mobile];
       const selected = candidates.find((item) => item?.code && (placement.format === "SMARTLINK" || item.size[0] + 2 <= viewport.width));
       if (selected && placement.format === "SMARTLINK") {
         try {
@@ -67,14 +131,10 @@ export function AdPlacementUnit({
             <a href={url.href} target="_blank" rel="sponsored noopener noreferrer" className="font-semibold underline">View sponsored offer</a>
           </aside>;
         } catch { /* A malformed sponsor URL should leave the layout empty. */ }
-      } else if (selected) {
+      } else if (selected && selected.code !== emptyCode) {
         const [width, height] = selected.size;
-        content = <aside aria-label={label} className="my-4 min-w-0 rounded-xl border border-line bg-ivory py-2.5">
-          <p className="mb-2 text-center text-xs text-muted">{label}</p>
-          <iframe title={label} sandbox="allow-scripts allow-popups" referrerPolicy="strict-origin-when-cross-origin" loading="lazy"
-            srcDoc={`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;overflow:hidden">${selected.code}</body></html>`}
-            style={{ blockSize: height, inlineSize: width, marginInline: "auto", display: "block", border: 0 }} />
-        </aside>;
+        content = <BannerFrame key={selected.code} code={selected.code} width={width} height={height} label={label}
+          onEmpty={setEmptyCode} />;
       }
     }
   }

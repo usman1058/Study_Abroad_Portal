@@ -13,6 +13,7 @@ const STUDENT_PAGES: [string, string][] = [
   ["/payments", "Payments"],
   ["/profile", "Profile"],
   ["/settings", "Settings"],
+  ["/support", "Support tickets"],
 ];
 
 test.describe("Student dashboard", () => {
@@ -28,7 +29,7 @@ test.describe("Student dashboard", () => {
     await page.goto("/my-applications");
     const nav = page.locator("aside nav");
     await expect(nav.getByRole("link", { name: "My Applications" })).toBeVisible();
-    await expect(nav.getByRole("link", { name: "Apply Application" })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Start application" })).toBeVisible();
     await expect(nav.getByRole("link", { name: "My Shortlist" })).toBeVisible();
     await expect(nav.getByRole("link", { name: "Programs" })).toBeVisible();
 
@@ -86,6 +87,10 @@ test.describe("Student dashboard", () => {
     await shortcuts.getByRole("link", { name: "Applications" }).click();
     await expect(page).toHaveURL(/\/my-applications$/);
     await expect(shortcuts.getByRole("link", { name: "Applications" })).toHaveAttribute("aria-current", "page");
+    await shortcuts.getByRole("link", { name: "Learning" }).click();
+    await expect(page).toHaveURL(/\/short-courses\?view=mine$/);
+    await expect(shortcuts.getByRole("link", { name: "Learning" })).toHaveAttribute("aria-current", "page");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   });
 
   test("desktop sidebar can collapse and expand", async ({ page }) => {
@@ -102,8 +107,45 @@ test.describe("Student dashboard", () => {
   });
 
   test("short courses lists seeded course", async ({ page }) => {
-    await page.goto("/short-courses");
+    await page.goto("/short-courses?page=999&q=IELTS&delivery=hybrid");
     await expect(page.getByText("IELTS Preparation (6-week intensive)").first()).toBeVisible();
+  });
+
+  test("a new application links only the selected general document", async ({ request }) => {
+    test.setTimeout(120_000);
+    const [{ programs }, applications] = await Promise.all([
+      request.get("/api/public/programs").then((response) => response.json()),
+      request.get("/api/applications").then((response) => response.json()),
+    ]);
+    const program = programs.find(({ id }: { id: string }) =>
+      !applications.data.data.some(({ programId }: { programId: string }) => programId === id));
+    expect(program).toBeDefined();
+    const documentIds: string[] = [];
+    let draftId: string | undefined;
+    try {
+      const base64 = "data:application/pdf;base64," + Buffer.from("%PDF-1.4\n% local test fixture\n").toString("base64");
+      for (const type of ["PASSPORT", "TRANSCRIPT"]) {
+        const uploaded = await request.post("/api/documents", { data: { type, base64 } });
+        expect(uploaded.status()).toBe(201);
+        documentIds.push((await uploaded.json()).data.id);
+      }
+      const response = await request.post("/api/applications", { data: { programId: program.id, documentIds: documentIds.slice(0, 1) } });
+      expect(response.status()).toBe(201);
+      draftId = (await response.json()).data.id;
+      const application = await (await request.get(`/api/applications/${draftId}`)).json();
+      expect(application.data.documents.map(({ id }: { id: string }) => id)).toEqual([documentIds[0]]);
+      const listed = await (await request.get("/api/documents")).json();
+      expect(listed.data.data.find(({ id }: { id: string }) => id === documentIds[1])?.applicationId).toBeNull();
+    } finally {
+      if (draftId) await request.delete(`/api/applications/${draftId}`).catch(() => {});
+      for (const id of documentIds) await request.delete(`/api/documents/${id}`).catch(() => {});
+    }
+  });
+
+  test("document pagination handles a zero limit as one item", async ({ request }) => {
+    const response = await request.get("/api/documents?limit=0");
+    expect(response.ok()).toBeTruthy();
+    expect((await response.json()).data.data.length).toBeLessThanOrEqual(1);
   });
 
   test("my shortlist contains seeded programs", async ({ page }) => {

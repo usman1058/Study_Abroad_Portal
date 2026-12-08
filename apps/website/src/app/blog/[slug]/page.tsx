@@ -37,8 +37,8 @@ export default async function BlogPostPage({ params }: { params: Params }) {
   if (result.status !== "found") notFound();
 
   const post = result.value;
-  const inlineAd = ads.placements.find(({ key }) => key === "blog.detail.inline");
-  const sidebarAd = ads.placements.find(({ key }) => key === "blog.detail.sidebar");
+  const ad = (slot: string) => ads.placements.find(({ key }) => key === `blog.detail.${slot}`);
+  const sidebarAd = ad("sidebar");
   const legacyBlogSlot = ads.configuredKeys.includes("blog.detail.inline") ? undefined : process.env.NEXT_PUBLIC_ADSENSE_BLOG_SLOT;
   const date = validDate(post.publishedAt);
   const { headings, readingTime } = getArticleIndex(post.contentMarkdown);
@@ -52,8 +52,8 @@ export default async function BlogPostPage({ params }: { params: Params }) {
   const hasContents = headings.length > 0 || Boolean(sidebarAd?.enabled);
 
   return <article className={`${layout.page} ${styles.motion}`} aria-labelledby="guide-title">
-    <RevealMotion key={post.slug} type="editorial" />
-    <ArticleProgress key={post.slug} />
+    <RevealMotion key={`motion:${post.slug}`} type="editorial" />
+    <ArticleProgress key={`progress:${post.slug}`} />
     <header className={layout.hero}>
       <div className={`site-container ${styles.entrance}`}>
         <Link href="/blog" className={layout.back}><ArrowLeft aria-hidden="true" /> All guides</Link>
@@ -71,16 +71,16 @@ export default async function BlogPostPage({ params }: { params: Params }) {
     </header>
     {post.coverImageUrl && <div className="site-container"><figure className={styles.articleCover}><Image src={post.coverImageUrl} alt="" fill unoptimized fetchPriority="high" sizes="(max-width: 750px) 100vw, 1200px" /></figure></div>}
     <div className={`site-container ${layout.section}`}>
-      <div className={styles.readingLayout} data-contents={hasContents}>
-        {hasContents && <aside className={styles.contentsRail} aria-label="Guide navigation">
+      <div className={styles.readingLayout} data-contents={hasContents} data-sidebar-ad={Boolean(sidebarAd?.enabled)}>
+        {hasContents && <aside className={styles.contentsRail} aria-label={headings.length > 0 ? "Guide navigation" : "Guide sidebar"} data-toc={headings.length > 0}>
           {headings.length > 0 && <>
             <details className={`${layout.panel} ${styles.mobileContents}`}><summary><BookOpen aria-hidden="true" /> In this guide <ChevronDown aria-hidden="true" /></summary><Contents headings={headings} /></details>
             <div className={`${layout.panel} ${styles.desktopContents}`}><p className={layout.kicker}>In this guide</p><Contents headings={headings} /></div>
           </>}
-          <AdPlacementUnit placement={sidebarAd} />
+          <AdPlacementUnit placement={sidebarAd} desktopOnly className={styles.guideSidebarAd} />
         </aside>}
         <div className={styles.readingBody}>
-          <MarkdownArticle markdown={post.contentMarkdown} adAfterParagraph={post.adBreakAfterParagraph} adPlacement={inlineAd} fallbackAdsenseSlot={legacyBlogSlot} />
+          <MarkdownArticle markdown={post.contentMarkdown} adAfterParagraph={post.adBreakAfterParagraph} adPlacements={[ad("inline"), ad("inline.2"), ad("inline.3")]} fallbackAdsenseSlot={legacyBlogSlot} />
           {post.tags.length > 0 && <nav className={`${styles.tags} mt-6`} aria-label="Guide tags">
             {post.tags.map((tag) => <Link key={tag} href={listingHref("/blog", { tag }, 1, "guide-results")} className={layout.chip}>{tag}</Link>)}
           </nav>}

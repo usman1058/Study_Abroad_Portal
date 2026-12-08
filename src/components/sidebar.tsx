@@ -37,6 +37,7 @@ import { ROLE_LABELS } from "@/lib/constants";
 import type { Role } from "@/generated/prisma/client";
 import { cn } from "@/lib/utils";
 import { useLang } from "@/components/providers";
+import { myShortCoursesHref } from "@/lib/short-course-workflow";
 
 const ICONS: Record<string, LucideIcon> = {
   home: Home,
@@ -69,6 +70,7 @@ const studentShortcuts = [
   { key: "home", label: "Home" },
   { key: "programs", label: "Programs" },
   { key: "my-applications", label: "Applications" },
+  { key: "short-courses", label: "Learning" },
   { key: "messages", label: "Messages" },
 ];
 
@@ -96,7 +98,7 @@ export function WorkspaceQuickNav({ sections, role }: { sections: Section[]; rol
       if (!section) return null;
       const Icon = ICONS[section.icon] ?? FileText;
       const active = pathname === section.href || pathname.startsWith(`${section.href}/`) || (key === "my-applications" && pathname === "/apply");
-      return <Link key={key} href={section.href} aria-current={active ? "page" : undefined}>
+      return <Link key={key} href={role === "STUDENT" && key === "short-courses" ? myShortCoursesHref : section.href} aria-current={active ? "page" : undefined}>
         <Icon aria-hidden="true" />
         <span>{t(label)}</span>
       </Link>;
@@ -139,9 +141,10 @@ export function Sidebar({
 
   const staff = ["AGENCY", "MANAGER", "COUNSELOR"].includes(role);
   const groups = (role === "STUDENT" ? [
-    { label: "", keys: ["home", "my-applications", "documents", "messages"] },
-    { label: "Explore", keys: ["programs", "scholarships", "short-courses", "my-shortlist"] },
-    { label: "Account", keys: ["apply", "support", "profile", "settings"] },
+    { label: "", keys: ["home"] },
+    { label: "Applications", keys: ["my-applications", "apply", "documents", "my-shortlist"] },
+    { label: "Explore", keys: ["programs", "scholarships", "short-courses"] },
+    { label: "Help and account", keys: ["messages", "support", "profile", "settings"] },
   ] : [
     { label: "", keys: ["home"] },
     { label: "Cases", keys: ["application", ...(staff ? ["users"] : []), "documents", "messages", "support", "visitor-form"] },

@@ -40,3 +40,6 @@ test-results/
 playwright-report/
 blob-report/
 playwright/.cache/
+
+# Local QA scripts, logs and captures
+/.audit-*

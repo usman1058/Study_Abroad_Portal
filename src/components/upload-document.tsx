@@ -21,12 +21,16 @@ export function UploadDocument({
   defaultType = "PASSPORT",
   submitLabel = "Upload document",
   replaceDocumentId,
+  lockApplication = false,
+  onUploaded,
 }: {
   applications: { id: string; label: string }[];
   defaultApplicationId?: string;
   defaultType?: string;
   submitLabel?: string;
   replaceDocumentId?: string;
+  lockApplication?: boolean;
+  onUploaded?: (id: string) => void;
 }) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -78,6 +82,7 @@ export function UploadDocument({
       fileRef.current!.value = "";
       setFileName("");
       setDone(true);
+      if (res.uploadedId) onUploaded?.(res.uploadedId);
       router.refresh();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not prepare the selected file.");
@@ -97,14 +102,14 @@ export function UploadDocument({
           ))}
         </Select>
       </Field>
-      <Field label="Application (optional)">
+      {!lockApplication && <Field label="Application (optional)">
         <Select value={applicationId} onChange={(e) => setApplicationId(e.target.value)} disabled={Boolean(replaceDocumentId)}>
           <option value="">General document</option>
           {applications.map((a) => (
             <option key={a.id} value={a.id}>{a.label}</option>
           ))}
         </Select>
-      </Field>
+      </Field>}
       {notice && <p role="status" className="rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-800 dark:bg-brand-900/40 dark:text-brand-200 sm:col-span-2">{notice}</p>}
       <Field label="File" hint={`PDF, JPG, PNG, WebP, or Word. Maximum upload size: ${formatUploadSizeMB(maxUploadSizeMB)}.`} className="min-w-0 rounded-xl border border-dashed border-line-strong bg-canvas-subtle p-3 sm:col-span-2">
         <Input ref={fileRef} type="file" disabled={busy} accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx" className="min-w-0 overflow-hidden" onChange={(event) => {

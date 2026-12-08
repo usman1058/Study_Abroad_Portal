@@ -58,28 +58,31 @@ export async function PUT(req: NextRequest, { params }: Params) {
       if (stage !== undefined) {
         if (stage !== "WITHDRAWN") return fail("Students can only withdraw their application", 403);
         if (!APPLICATION_STAGE_TRANSITIONS[before].includes("WITHDRAWN")) return fail("This application can no longer be withdrawn", 409);
-        const updated = await prisma.application.update({ where: { id }, data: { stage: "WITHDRAWN", decisionAt: new Date() }, select: { id: true } });
+        const updated = await prisma.application.updateMany({ where: { id, stage: before, updatedAt: application.updatedAt }, data: { stage: "WITHDRAWN", decisionAt: new Date() } });
+        if (!updated.count) return fail("The application changed. Refresh to see its latest status.", 409);
         await logAudit({ actorId: user.id, action: "update", entityType: "Application", entityId: id, before: { stage: before }, after: { stage: "WITHDRAWN" } });
-        return ok({ id: updated.id });
+        return ok({ id });
       }
       if (!programId) return fail("Select a program", 422);
       if (!["DRAFT", "SUBMITTED", "UNDER_REVIEW"].includes(before)) return fail("This application can no longer be edited", 409);
-      const targetProgram = await prisma.program.findUnique({ where: { id: programId }, select: { id: true } });
-      if (!targetProgram) return fail("Program not found", 404);
+      const programChanged = programId !== application.programId;
+      if (programChanged) {
+        const targetProgram = await prisma.program.findFirst({ where: { id: programId, university: { isActive: true } }, select: { id: true } });
+        if (!targetProgram) return fail("This program is no longer open for applications", 404);
+      }
       const duplicate = await prisma.application.findFirst({ where: { studentId: user.id, programId, id: { not: id } }, select: { id: true } });
       if (duplicate) return fail("You already have an application for this program", 409);
-      const programChanged = programId !== application.programId;
       if (programChanged && before !== "DRAFT" && !hasValidPassportExpiry(application.student.passportExpiry)) return fail(PASSPORT_EXPIRY_MESSAGE, 422);
-      const updated = await prisma.application.update({
-        where: { id },
+      const updated = await prisma.application.updateMany({
+        where: { id, stage: before, updatedAt: application.updatedAt },
         data: { programId, ...(before === "DRAFT" || !programChanged ? {} : { stage: "SUBMITTED", submittedAt: new Date(), decisionAt: null }) },
-        select: { id: true },
       });
+      if (!updated.count) return fail("The application changed. Refresh to see its latest status.", 409);
       const updatedStage = before === "DRAFT" || !programChanged ? before : "SUBMITTED";
       await logAudit({ actorId: user.id, action: "update", entityType: "Application", entityId: id, before: { stage: before, programId: application.programId }, after: { stage: updatedStage, programId } });
       if (programChanged) {
         const support = await getStudentSupportRecipients(user.id);
-        await Promise.all((support?.recipients ?? []).map((recipient) => createNotification({
+        await Promise.allSettled((support?.recipients ?? []).map((recipient) => createNotification({
           userId: recipient.id,
           type: "application",
           title: "Application updated by student",
@@ -87,7 +90,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
           data: { applicationId: id, studentId: user.id },
         })));
       }
-      return ok({ id: updated.id });
+      return ok({ id });
     }
 
     if (stage === undefined) return fail("A stage is required for staff updates", 422);
@@ -106,7 +109,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     if (starting) {
       const started = await prisma.$transaction(async (tx) => {
         const updated = await tx.application.updateMany({
-          where: { id, stage: "SUBMITTED", programId: application.programId },
+          where: { id, stage: "SUBMITTED", programId: application.programId, updatedAt: application.updatedAt },
           data: { stage: "UNDER_REVIEW", submittedAt: application.submittedAt ?? new Date(), decisionAt: null },
         });
         if (!updated.count) return false;
@@ -124,16 +127,16 @@ export async function PUT(req: NextRequest, { params }: Params) {
       return ok({ id });
     }
 
-    const updated = await prisma.application.update({
-      where: { id },
+    const updated = await prisma.application.updateMany({
+      where: { id, stage: before, updatedAt: application.updatedAt },
       data: {
         stage,
         visaStage: visaStage ?? null,
         submittedAt: application.submittedAt ?? (APPLICATION_STAGE_ORDER.indexOf(stage) > APPLICATION_STAGE_ORDER.indexOf("DRAFT") ? new Date() : null),
         decisionAt: stage === "ENROLLED" || stage === "REJECTED" || stage === "WITHDRAWN" ? new Date() : null,
       },
-      select: { id: true },
     });
+    if (!updated.count) return fail("The application changed. Refresh to see its latest status.", 409);
 
     await logAudit({ actorId: user.id, action: "update", entityType: "Application", entityId: id, before: { stage: before }, after: { stage, visaStage } });
 
@@ -156,7 +159,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
       });
     }
 
-    return ok({ id: updated.id });
+    return ok({ id });
   } catch (e) {
     return serverError(e);
   }

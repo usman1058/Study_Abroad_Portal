@@ -97,13 +97,17 @@ export function getArticleIndex(markdown: string) {
   return { headings, readingTime: Math.max(1, Math.ceil(words / 220)) };
 }
 
-export function MarkdownArticle({ markdown, adAfterParagraph, adPlacement, fallbackAdsenseSlot }: { markdown: string; adAfterParagraph: number; adPlacement?: PublicAdPlacement; fallbackAdsenseSlot?: string }) {
+export function MarkdownArticle({ markdown, adAfterParagraph, adPlacements, fallbackAdsenseSlot }: { markdown: string; adAfterParagraph: number; adPlacements: (PublicAdPlacement | undefined)[]; fallbackAdsenseSlot?: string }) {
   const blocks = parseMarkdown(markdown);
-  let paragraphs = 0;
-  let adsShown = 0;
+  const paragraphs = blocks.flatMap((block, index) => block.type === "paragraph" ? [index] : []);
+  const firstBreak = Math.min(Math.max(2, adAfterParagraph), Math.max(2, paragraphs.length - 2));
+  const secondBreak = Math.max(firstBreak + 3, Math.floor(paragraphs.length * .55));
+  const thirdBreak = Math.max(secondBreak + 3, Math.floor(paragraphs.length * .78));
+  const adBreaks = new Map([firstBreak, secondBreak, thirdBreak].flatMap((position, slot) =>
+    position <= paragraphs.length - (slot === 0 ? 1 : 2) ? [[paragraphs[position - 1], slot] as const] : [],
+  ));
   return <div className={styles.bodyText} id="guide-article-body">
     {blocks.map((block, index) => {
-      if (block.type === "paragraph") paragraphs++;
       const content = block.type === "image"
         ? <figure><Image src={block.imageUrl} alt={block.alt} width={1200} height={675} unoptimized sizes="(max-width: 768px) 100vw, 768px" />{block.caption && <figcaption>{block.caption}</figcaption>}</figure>
         : block.type === "heading"
@@ -114,9 +118,10 @@ export function MarkdownArticle({ markdown, adAfterParagraph, adPlacement, fallb
         })()
         : block.type === "quote" ? <blockquote className={styles.paragraph}>{renderInline(block.text)}</blockquote>
         : <p className={styles.paragraph}>{renderInline(block.text)}</p>;
-      const shouldAd = block.type === "paragraph" && paragraphs >= Math.max(2, adAfterParagraph) && adsShown === 0;
-      if (shouldAd) adsShown++;
-      return <Fragment key={index}>{content}{shouldAd && <AdPlacementUnit placement={adPlacement} fallbackAdsenseSlot={fallbackAdsenseSlot} />}</Fragment>;
+      const slot = adBreaks.get(index);
+      return <Fragment key={index}>{content}{slot !== undefined && <AdPlacementUnit
+        placement={adPlacements[slot]} fallbackAdsenseSlot={slot === 0 ? fallbackAdsenseSlot : undefined}
+      />}</Fragment>;
     })}
   </div>;
 }

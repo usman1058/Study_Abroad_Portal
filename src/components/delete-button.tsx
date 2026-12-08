@@ -9,12 +9,14 @@ export function DeleteButton({
   itemName,
   confirmText,
   label = "Delete",
+  afterDeleteHref,
 }: {
   endpoint: string;
   /** Named so a list of 24 rows does not expose 24 identical "Delete" buttons. */
   itemName?: string;
   confirmText?: string;
   label?: string;
+  afterDeleteHref?: string;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -34,7 +36,8 @@ export function DeleteButton({
         return;
       }
       setConfirming(false);
-      router.refresh();
+      if (afterDeleteHref) router.replace(afterDeleteHref);
+      else router.refresh();
     } catch {
       setFeedback("Network error. Please try again.");
     } finally {

@@ -1,5 +1,4 @@
 import { NextRequest } from "next/server";
-import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { ok, fail, requireUser, serverError } from "@/lib/api";
 import { logAudit } from "@/lib/audit";
@@ -13,7 +12,7 @@ const courseSchema = zod.object({
   provider: requiredName(120),
   category: zod.nativeEnum(ShortCourseCategory),
   duration: requiredName(80),
-  startDates: dateStringArray(24).default([]),
+  startDates: dateStringArray(24),
   fee: money(10_000_000, "Fee"),
   deliveryMode: requiredName(40),
   classSchedule: optionalText(160),
@@ -21,7 +20,7 @@ const courseSchema = zod.object({
   prerequisites: optionalText(300),
   description: optionalText(2000),
   linkedProgramId: emptyToNull(zod.string().trim().min(1).max(64)).optional().nullable(),
-  paymentType: zod.enum(["FREE", "PAID", "OTHER"]).default("FREE"),
+  paymentType: zod.enum(["FREE", "PAID", "OTHER"]),
   bankDetails: optionalText(2000),
   status: zod.enum(["draft", "active"]),
 });

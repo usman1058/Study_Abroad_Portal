@@ -7,6 +7,7 @@ import { getPlatformChatAdmin } from "@/lib/student-support-contacts";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { sendSupportTicketActivityEmail, sendSupportTicketUpdateEmail } from "@/lib/mail";
 import { SUPPORT_UPLOAD_BYTES, supportFileContentType, supportFileSelectionError } from "@/lib/support-attachments";
+import { readBoundedBody } from "@/lib/bounded-body";
 
 const id = z.string().min(1).max(64);
 const body = z.string().trim().min(1).max(5000);
@@ -30,15 +31,19 @@ export async function POST(request: Request) {
   try {
     const user = await ticketViewer();
     if (!user) return fail("Sign in to access support tickets.", 401);
-    if (Number(request.headers.get("content-length")) > SUPPORT_UPLOAD_BYTES + 64 * 1024) {
-      return fail("Attachments must total 4 MB or less.", 413);
-    }
     const multipart = request.headers.get("content-type")?.startsWith("multipart/form-data");
-    const form = multipart ? await request.formData().catch(() => null) : null;
+    const content = await readBoundedBody(request, multipart ? SUPPORT_UPLOAD_BYTES + 64 * 1024 : 32 * 1024);
+    if (!content) {
+      return fail(multipart ? "Attachments must total 4 MB or less." : "Ticket details are too large.", 413);
+    }
+    const form = multipart ? await content.formData().catch(() => null) : null;
     if (multipart && !form) return fail("The attachment upload could not be read.", 422);
-    const result = update.safeParse(form ? Object.fromEntries(form) : await request.json().catch(() => null));
+    const result = update.safeParse(form ? Object.fromEntries(form) : await content.json().catch(() => null));
     if (!result.success) return fail(result.error.issues[0]?.message ?? "Check the ticket details.", 422);
     const data = result.data;
+    if (data.action === "reply" && !await checkRateLimit({ keyPrefix: "support-reply", maxRequests: 60, windowMs: 15 * 60 * 1000 }, user.id)) {
+      return fail("Too many replies. Wait a few minutes before replying again.", 429);
+    }
     const files = (form?.getAll("attachments") ?? []).filter((value) => typeof value === "string" || value.name !== "");
     if (!files.every((file): file is File => typeof file !== "string") || (files.length && data.action !== "create" && data.action !== "reply")) {
       return fail("Files can only be attached to a new ticket or reply.", 422);
@@ -104,6 +109,10 @@ export async function POST(request: Request) {
           body: "Open the ticket to see its latest activity.", data: { ticketId: data.id },
         } });
       }
+      if (assignedAdmin && assignedAdmin.id !== user.id) await tx.notification.create({ data: {
+        userId: assignedAdmin.id, type: "support", title: "New support ticket reply",
+        body: "A requester replied to their ticket.", data: { ticketId: data.id },
+      } });
       return true;
     });
     if (!saved) return fail("The ticket changed. Refresh it and try again.", 409);

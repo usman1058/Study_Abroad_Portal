@@ -91,6 +91,39 @@ body:has(:is([data-student-workspace="shell"], [data-admin-workspace="shell"], [
 [data-student-workspace] [data-student-target] { scroll-margin-top: 5rem; }
 .student-workflow-grid { display: grid; align-items: start; gap: 1.25rem; }
 .student-workflow-aside { display: grid; gap: .75rem; min-width: 0; border: 1px solid var(--color-line); border-radius: 1rem; background: var(--workspace-heading-bg); padding: 1.15rem; }
+.portal-main .course-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .85rem;
+  padding: clamp(1.2rem, 4vw, 2.5rem);
+  border: 1px solid var(--color-line);
+  border-inline-start: .3rem solid var(--color-brand-500);
+  border-radius: 1rem;
+  background: var(--workspace-heading-bg);
+  color: var(--color-ink);
+}
+.course-heading > :first-child { flex: 1 1 22rem; min-width: 0; }
+.course-kicker { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .4rem; color: var(--color-brand-700); font-size: .75rem; font-weight: 750; line-height: 1.4; }
+.dark .course-kicker { color: var(--color-brand-200); }
+.course-tabs { display: flex; flex-wrap: wrap; gap: .25rem .5rem; border-bottom: 1px solid var(--color-line); }
+.course-tabs a { display: inline-flex; align-items: center; min-height: 2.75rem; gap: .4rem; padding: .4rem .75rem; border-bottom: .2rem solid transparent; font-size: .875rem; font-weight: 700; }
+.course-tabs a:hover { background: var(--color-canvas-subtle); }
+.course-tabs a[aria-current] { border-bottom-color: var(--color-brand-500); }
+.course-tabs a span { border: 1px solid var(--color-line); border-radius: 999px; padding: .12rem .4rem; font-size: .75rem; }
+.course-field { width: 100%; min-width: 0; min-height: 2.75rem; padding: .5rem .65rem; border: 1px solid var(--color-line-strong); border-radius: .55rem; background: var(--color-canvas); color: var(--color-ink); font-size: 1rem; }
+.course-filter { display: grid; min-width: 0; gap: .35rem; font-size: .875rem; font-weight: 600; }
+.course-card { position: relative; display: flex; min-width: 0; flex-direction: column; transition: border-color .18s, box-shadow .18s; }
+.course-card:hover, .course-card:focus-within { border-color: var(--color-brand-500); box-shadow: 0 12px 22px -20px var(--color-brand-700); }
+.course-card-intro { padding: 1.25rem; border-radius: inherit; border-bottom: 1px solid var(--color-line); background: var(--workspace-heading-bg); }
+.course-title-link::after { position: absolute; inset: 0; border-radius: .875rem; content: ""; }
+.course-card :is(.portal-primary, .portal-secondary) { position: relative; z-index: 1; }
+.course-fact { display: flex; align-items: center; gap: .35rem; color: var(--color-ink-muted); font-size: .78rem; }
+.course-icon { display: inline-grid; width: 2.75rem; height: 2.75rem; flex: none; place-items: center; border: 1px solid var(--color-line); border-radius: .75rem; background: var(--color-canvas-subtle); color: var(--color-brand-700); }
+.dark .course-icon { color: var(--color-brand-200); }
+@media (prefers-reduced-motion: no-preference) {
+  .course-card, .course-heading { animation: student-section-in .3s ease-out both; }
+}
 .student-application-checklist { display: grid; gap: .8rem; padding-inline-start: 1.3rem; list-style: decimal; }
 .student-application-checklist li::marker { color: var(--workspace-focus, var(--cmu-action)); font-weight: 750; }
 .student-application-checklist span { display: block; color: var(--color-ink-muted); font-size: .82rem; }
@@ -220,6 +253,7 @@ body:has(:is([data-student-workspace="shell"], [data-admin-workspace="shell"], [
   background: #faf9f1;
   box-shadow: 0 -.35rem 1.5rem #19362c0d;
 }
+.student-quick-nav[aria-label="Student shortcuts"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .dark .student-quick-nav { background: var(--color-navy-900); }
 .student-quick-nav a {
   display: flex;
@@ -245,6 +279,8 @@ body:has(:is([data-student-workspace="shell"], [data-admin-workspace="shell"], [
   html:has([data-student-workspace="shell"]) { scroll-padding-block-end: calc(var(--workspace-nav-height) + .5rem); }
 }
 @media (min-width: 1024px) { .student-quick-nav { display: none; } }
+.student-learning-next { display: flex; min-width: 0; align-items: center; gap: .75rem; padding: .9rem; border: 1px solid var(--color-line); border-radius: .8rem; background: var(--workspace-heading-bg); }
+.student-learning-next:hover { border-color: var(--color-brand-500); }
 @media (max-width: 1023px) {
   [data-staff-workspace="shell"] { padding-bottom: var(--workspace-nav-height); }
   html:has([data-staff-workspace="shell"]) { scroll-padding-block-end: calc(var(--workspace-nav-height) + .5rem); }

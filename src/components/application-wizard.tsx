@@ -17,7 +17,7 @@ import { DOCUMENT_STATUS_LABELS } from "@/lib/constants";
 import { UploadDocument } from "@/components/upload-document";
 import { ApplicationSubmittedDialog } from "@/components/application-submitted-dialog";
 import { DocumentThumbnail } from "@/components/document-thumbnail";
-import { citiesForCountry, COUNTRY_OPTIONS } from "@/lib/country-options";
+import { citiesForCountry } from "@/lib/country-options";
 
 export type WizardPersonal = {
   userTitle?: string | null;
@@ -54,24 +54,24 @@ export function ApplicationWizard({
   personal,
   education,
   documents,
+  countryOptions,
   residenceCities = [],
   draftId,
   draftProgramId,
   initialProgramId,
   initialProgramLabel,
   editExisting = false,
-  applications = [],
 }: {
   personal: WizardPersonal;
   education: WizardEducation[];
-  documents: { id?: string; type: string; status: string; uploadedAt?: string | Date; rejectionReason?: string | null; applicationId?: string | null }[];
+  documents: { id: string; type: string; status: string; uploadedAt?: string | Date; rejectionReason?: string | null; applicationId?: string | null }[];
+  countryOptions: { code: string; name: string }[];
   residenceCities?: { country: string; city: string }[];
   draftId?: string;
   draftProgramId?: string;
   initialProgramId?: string;
   initialProgramLabel?: string;
   editExisting?: boolean;
-  applications?: { id: string; label: string }[];
 }) {
   const router = useRouter();
   const [step, setStep] = useState(0);
@@ -80,6 +80,7 @@ export function ApplicationWizard({
   const [touched, setTouched] = useState(false);
   const [customCity, setCustomCity] = useState(false);
   const [submittedApplicationId, setSubmittedApplicationId] = useState<string | null>(null);
+  const [selectedDocuments, setSelectedDocuments] = useState<string[]>([]);
 
   // The wizard cannot autosave whole steps, so warn before a reload or tab close
   // once the student has typed something.
@@ -114,7 +115,9 @@ export function ApplicationWizard({
   const [shortlistLabel, setShortlistLabel] = useState<string>();
   const [programId, setProgramId] = useState(draftProgramId ?? initialProgramId ?? "");
 
-  const verifiedDocs = documents.filter((d) => d.status === "VERIFIED").length;
+  const attachedDocuments = documents.filter((document) => draftId && document.applicationId === draftId);
+  const availableDocuments = editExisting ? [] : documents.filter((document) => !document.applicationId);
+  const verifiedDocs = attachedDocuments.filter((d) => d.status === "VERIFIED").length;
   const cityOptions = citiesForCountry(pForm.countryOfResidence ?? "", residenceCities);
   const cityChoice = customCity || (pForm.cityOfResidence && !cityOptions.includes(pForm.cityOfResidence)) ? "__other" : pForm.cityOfResidence ?? "";
 
@@ -181,12 +184,16 @@ export function ApplicationWizard({
           body: JSON.stringify({ programId }),
         });
       } else if (draftId) {
-        res = await fetch(`/api/applications/${draftId}/submit`, { method: "POST" });
+        res = await fetch(`/api/applications/${draftId}/submit`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ documentIds: selectedDocuments }),
+        });
       } else {
         res = await fetch("/api/applications", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ programId, submit: true }),
+          body: JSON.stringify({ programId, submit: true, documentIds: selectedDocuments }),
         });
       }
       const json = await res.json().catch(() => ({}));
@@ -277,15 +284,15 @@ export function ApplicationWizard({
           <Field label={OPTIONAL("Nationality")} hint="Choose the country that issued your nationality.">
             <Select value={pForm.nationality ?? ""} onChange={(e) => setP("nationality", e.target.value)}>
               <option value="">Choose a country</option>
-              {COUNTRY_OPTIONS.map(({ code, name }) => <option key={code} value={name}>{name}</option>)}
-              {pForm.nationality && !COUNTRY_OPTIONS.some(({ name }) => name.toLocaleLowerCase() === pForm.nationality?.toLocaleLowerCase()) && <option value={pForm.nationality}>{pForm.nationality}</option>}
+              {countryOptions.map(({ code, name }) => <option key={code} value={name}>{name}</option>)}
+              {pForm.nationality && !countryOptions.some(({ name }) => name === pForm.nationality) && <option value={pForm.nationality}>{pForm.nationality}</option>}
             </Select>
           </Field>
           <Field label={OPTIONAL("Country of residence")}>
             <Select value={pForm.countryOfResidence ?? ""} onChange={(e) => { setP("countryOfResidence", e.target.value); setP("cityOfResidence", ""); setCustomCity(false); }}>
               <option value="">Choose a country</option>
-              {COUNTRY_OPTIONS.map(({ code, name }) => <option key={code} value={name}>{name}</option>)}
-              {pForm.countryOfResidence && !COUNTRY_OPTIONS.some(({ name }) => name.toLocaleLowerCase() === pForm.countryOfResidence?.toLocaleLowerCase()) && <option value={pForm.countryOfResidence}>{pForm.countryOfResidence}</option>}
+              {countryOptions.map(({ code, name }) => <option key={code} value={name}>{name}</option>)}
+              {pForm.countryOfResidence && !countryOptions.some(({ name }) => name === pForm.countryOfResidence) && <option value={pForm.countryOfResidence}>{pForm.countryOfResidence}</option>}
             </Select>
           </Field>
           <Field label={OPTIONAL("City of residence")} hint="Choose a city for your selected country, or enter another city.">
@@ -352,24 +359,43 @@ export function ApplicationWizard({
 
       {step === 2 && (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-line bg-gradient-to-r from-emerald-50 to-white p-4 dark:from-emerald-950/30 dark:to-navy-900"><div><p className="font-semibold">Documents for a stronger application</p><p className="mt-1 text-sm text-ink-muted">Add a clear passport, transcripts, and English test results if you have them. Staff will review each file after submission.</p></div><Badge tone={verifiedDocs === documents.length && documents.length ? "green" : "amber"}>{verifiedDocs}/{documents.length} verified</Badge></div>
+          <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-line bg-canvas-subtle p-4"><div><p className="font-semibold">Application documents</p><p className="mt-1 text-sm text-ink-muted">Upload new files or choose general documents to include. Files linked to other applications stay with those applications.</p></div>{attachedDocuments.length > 0 && <Badge tone={verifiedDocs === attachedDocuments.length ? "green" : "amber"}>{verifiedDocs}/{attachedDocuments.length} verified</Badge>}</div>
           <div className="rounded-2xl border border-dashed border-brand-300 bg-canvas-subtle/50 p-4 dark:border-brand-700 dark:bg-navy-800/30 sm:p-5">
           <p className="mb-4 text-sm text-ink-muted">
             You can submit without every file and add or replace documents later from your application details.
             {draftId
-              ? " Uploads here are attached to the draft you are completing."
-              : " They are attached to this application as soon as you submit it."}
+              ? " New uploads are attached to this application."
+              : " New uploads are selected for this application when there is room. Additional uploads stay in Documents until you select them."}
           </p>
           <UploadDocument
-            applications={applications}
+            applications={[]}
             defaultApplicationId={draftId ?? ""}
+            lockApplication
+            onUploaded={draftId ? undefined : (id) => setSelectedDocuments((current) => current.length < 30 ? [...current, id] : current)}
           />
           </div>
-          {documents.length > 0 && (
+          {availableDocuments.length > 0 && <fieldset className="rounded-xl border border-line p-4">
+            <legend className="px-2 font-semibold">Include existing documents</legend>
+            <p className="mb-2 text-sm text-ink-muted">Selected files will move to this application when you submit.</p>
+            <p role="status" className="mb-2 text-sm font-medium text-ink-muted">{selectedDocuments.length} of 30 files selected</p>
+            {availableDocuments.map((document) => (
+              <label key={document.id} className="flex min-h-11 items-center gap-3 border-b border-line py-2 last:border-b-0">
+                <input type="checkbox" checked={selectedDocuments.includes(document.id)}
+                  disabled={selectedDocuments.length >= 30 && !selectedDocuments.includes(document.id)}
+                  onChange={(event) => {
+                    const checked = event.target.checked;
+                    setTouched(true);
+                    setSelectedDocuments((current) => checked ? [...current, document.id] : current.filter((id) => id !== document.id));
+                  }} />
+                <span className="text-sm">{document.type.replace(/_/g, " ").toLowerCase()} {document.uploadedAt && <span className="text-ink-muted"> · {uploadedDate.format(new Date(document.uploadedAt))}</span>}</span>
+              </label>
+            ))}
+          </fieldset>}
+          {attachedDocuments.length > 0 && (
             <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-white dark:divide-navy-700 dark:border-navy-700 dark:bg-navy-900">
-              {documents.map((d, i) => (
-                <li key={d.id ?? i} className="flex flex-wrap items-center gap-3 p-3 sm:p-4">
-                  {d.id && <DocumentThumbnail href={`/api/documents/${d.id}`} label={d.type.replace(/_/g, " ").toLowerCase()} />}
+              {attachedDocuments.map((d) => (
+                <li key={d.id} className="flex flex-wrap items-center gap-3 p-3 sm:p-4">
+                  <DocumentThumbnail href={`/api/documents/${d.id}`} label={d.type.replace(/_/g, " ").toLowerCase()} />
                   <div className="min-w-0 flex-1"><p className="font-semibold">{d.type.replace(/_/g, " ").toLowerCase()}</p>{d.uploadedAt && <p className="text-xs text-ink-muted">Added {uploadedDate.format(new Date(d.uploadedAt))}</p>}{d.rejectionReason && <p className="mt-1 text-sm text-red-700 dark:text-red-300">Update needed: {d.rejectionReason}</p>}</div>
                   <Badge tone={d.status === "VERIFIED" ? "green" : d.status === "REJECTED" ? "red" : "amber"}>
                     {DOCUMENT_STATUS_LABELS[d.status as keyof typeof DOCUMENT_STATUS_LABELS] ?? d.status}

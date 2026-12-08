@@ -101,12 +101,21 @@ export async function listUniversities() {
   return prisma.university.findMany({ orderBy: { name: "asc" } });
 }
 
-export async function listShortCourses(options: { category?: string; take?: number; skip?: number; q?: string; deliveryMode?: string; paymentType?: "FREE" | "PAID" | "OTHER"; status?: "draft" | "active"; includeInactive?: boolean } = {}) {
+export async function listShortCourses(options: { category?: string; take?: number; skip?: number; q?: string; deliveryMode?: string; paymentType?: "FREE" | "PAID" | "OTHER"; status?: "draft" | "active"; includeInactive?: boolean; studentId?: string; enrollmentStatuses?: string[] } = {}) {
   const take = options.take ?? 60;
+  const deliveryAliases = {
+    online: ["online"],
+    "in-person": ["in-person", "in person", "classroom"],
+    hybrid: ["hybrid", "online + classroom", "blended"],
+  };
+  const delivery = options.deliveryMode;
+  const deliveryValues = delivery && (deliveryAliases[delivery as keyof typeof deliveryAliases] ?? [delivery]);
   const where = {
-    ...(options.includeInactive ? (options.status ? { status: options.status } : {}) : { status: "active" }),
+    ...(options.studentId
+      ? { enrollments: { some: { studentId: options.studentId, status: { in: options.enrollmentStatuses } } } }
+      : options.includeInactive ? (options.status ? { status: options.status } : {}) : { status: "active" }),
     ...(options.category ? { category: options.category as ShortCourseCategory } : {}),
-    ...(options.deliveryMode ? { deliveryMode: options.deliveryMode } : {}),
+    ...(deliveryValues ? { deliveryMode: { in: deliveryValues, mode: "insensitive" as const } } : {}),
     ...(options.paymentType ? { paymentType: options.paymentType } : {}),
     ...(options.q ? { OR: [
       { title: { contains: options.q, mode: "insensitive" as const } },
@@ -118,7 +127,7 @@ export async function listShortCourses(options: { category?: string; take?: numb
     prisma.shortCourse.findMany({
       where,
       include: { linkedProgram: { include: { university: true } } },
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ createdAt: "desc" }, { id: "asc" }],
       skip: options.skip ?? 0,
       take,
     }),

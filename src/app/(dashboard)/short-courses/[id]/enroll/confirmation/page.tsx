@@ -1,12 +1,15 @@
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
-import { ArrowRight, BadgeCheck, Clock3, CreditCard, FileCheck2, MailCheck, TriangleAlert } from "lucide-react";
+import { redirect } from "next/navigation";
+import { ArrowRight, CreditCard, FileCheck2, MessageSquare } from "lucide-react";
 import { currentUser } from "@/lib/session";
 import { prisma } from "@/lib/db";
 import { FeeDisplay } from "@/components/currency";
 import { UploadReceipt } from "@/components/upload-receipt";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { humanize, toNum } from "@/lib/utils";
+import { Badge } from "@/components/ui/badge";
+import { CourseSectionHeader } from "@/components/short-course-workspace-nav";
+import { CancelCourseEnrollment } from "@/components/cancel-course-enrollment";
+import { canCancelCourse, canEnterClassroom, courseEnrollmentStep, myShortCoursesHref } from "@/lib/short-course-workflow";
+import { toNum } from "@/lib/utils";
 
 export const metadata = { title: "Enrollment status" };
 
@@ -14,40 +17,78 @@ export default async function ShortCourseEnrollmentConfirmationPage({ params }: 
   const { id } = await params;
   const user = await currentUser();
   if (!user) redirect("/");
-  if (user.role !== "STUDENT") redirect(`/short-courses/${encodeURIComponent(id)}`);
+  const base = "/short-courses/" + encodeURIComponent(id);
+  if (user.role !== "STUDENT") redirect(base);
   const enrollment = await prisma.shortCourseEnrollment.findUnique({
     where: { studentId_shortCourseId: { studentId: user.id, shortCourseId: id } },
-    include: { shortCourse: { select: { id: true, title: true, provider: true, fee: true, paymentType: true, bankDetails: true, duration: true, deliveryMode: true } } },
+    include: { shortCourse: { select: { title: true, provider: true, fee: true, paymentType: true, bankDetails: true } } },
   });
-  if (!enrollment) redirect(`/short-courses/${encodeURIComponent(id)}/enroll`);
-  const course = enrollment.shortCourse;
-  const paymentDue = enrollment.status === "pending_payment" || enrollment.status === "rejected";
-  const approved = enrollment.status === "enrolled" || enrollment.status === "completed";
+  if (!enrollment || ["interested", "withdrawn"].includes(enrollment.status)) redirect(base + "/enroll");
 
-  return <main className="mx-auto max-w-4xl space-y-6 pb-10">
-    <header data-student-page-heading className={`overflow-hidden rounded-3xl p-6 text-white shadow-lg sm:p-9 ${approved ? "bg-gradient-to-br from-brand-950 via-emerald-800 to-brand-700" : enrollment.status === "rejected" ? "bg-gradient-to-br from-rose-900 via-red-800 to-rose-700" : "bg-gradient-to-br from-brand-950 via-brand-800 to-brand-700"}`}>
-      <p className="text-xs font-bold uppercase tracking-[.18em] text-white/80">Enrollment status · {course.title}</p>
-      <div className="mt-3 flex items-start gap-3">{approved ? <BadgeCheck className="mt-1 h-8 w-8 shrink-0" aria-hidden="true" /> : enrollment.status === "rejected" ? <TriangleAlert className="mt-1 h-8 w-8 shrink-0" aria-hidden="true" /> : <MailCheck className="mt-1 h-8 w-8 shrink-0" aria-hidden="true" />}<div><h1 className="text-3xl font-extrabold sm:text-4xl">{approved ? "Your place is approved" : enrollment.status === "pending_approval" ? "Your receipt is being reviewed" : enrollment.status === "rejected" ? "Your receipt needs an update" : "Your request was received"}</h1><p className="mt-3 max-w-2xl text-sm leading-6 text-white/90 sm:text-base">{approved ? "You can now open the course classroom. We have also sent an approval update to your account email." : enrollment.status === "pending_approval" ? "Your payment receipt reached our team. We’ll email you after the review is complete." : enrollment.status === "rejected" ? "Review the payment instructions and upload a corrected receipt to return it to the review queue." : "Your enrollment request is saved. Complete the payment step below so staff can review and confirm your place."}</p></div></div>
-      <div className="mt-5 flex flex-wrap gap-3 text-xs font-semibold text-white/85"><span className="rounded-full bg-white/15 px-3 py-1.5">Reference: {enrollment.id}</span><span className="rounded-full bg-white/15 px-3 py-1.5">{humanize(enrollment.status)}</span></div>
-    </header>
+  const { shortCourse: course, status } = enrollment;
+  const step = courseEnrollmentStep(id, status);
+  const paymentDue = status === "pending_payment" || status === "rejected";
+  const approved = canEnterClassroom(status);
+  const paid = course.paymentType !== "FREE";
+  const fee = toNum(course.fee);
+  const steps = paid ? ["Request", "Receipt", "Review", "Classroom"] : ["Request", "Classroom"];
+  const current = approved ? steps.length - 1 : status === "pending_approval" ? 2 : 1;
+  const title = status === "completed" ? "Course completed" : approved ? "Your place is approved" : status === "pending_approval"
+    ? "Your receipt is being reviewed" : status === "rejected" ? "Your receipt needs an update" : "Your request was received";
+  const description = status === "completed" ? "Your enrollment record and classroom resources remain available."
+    : approved ? "Open the classroom to find your schedule and course materials."
+      : status === "pending_approval" ? "You can check your status here while staff review the receipt."
+        : status === "rejected" ? "Upload a replacement receipt to send it back for review."
+          : "Your request is saved. Follow the payment instructions to confirm your place.";
 
-    {paymentDue && <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
-      <Card className="detail-panel border-line-strong bg-white shadow-sm dark:border-navy-700 dark:bg-navy-900">
-        <CardHeader><p className="text-xs font-bold uppercase tracking-wide text-indigo-700 dark:text-indigo-300">Payment step</p><CardTitle className="flex items-center gap-2 text-xl"><CreditCard className="h-5 w-5 text-indigo-600 dark:text-indigo-300" aria-hidden="true" />Transfer and submit your receipt</CardTitle></CardHeader>
-        <CardContent className="space-y-4">
-          <div className="rounded-2xl border border-indigo-200 bg-gradient-to-r from-indigo-100/80 to-violet-100/70 p-4 dark:border-indigo-900/60 dark:from-indigo-950/60 dark:to-violet-950/45"><div className="flex flex-wrap items-center justify-between gap-2"><p className="font-bold">Course fee</p><p className="text-lg font-extrabold text-indigo-800 dark:text-indigo-200"><FeeDisplay amount={toNum(course.fee)} /></p></div><p className="mt-1 text-sm text-ink-muted">{course.provider} · {course.duration} · {humanize(course.deliveryMode)}</p></div>
-          <div><h2 className="font-bold">Bank transfer details</h2>{course.bankDetails ? <p className="mt-2 whitespace-pre-line rounded-2xl border border-violet-100 bg-gradient-to-r from-violet-50 to-indigo-50 p-4 text-sm leading-6 dark:border-violet-900/50 dark:from-violet-950/30 dark:to-indigo-950/30">{course.bankDetails}</p> : <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">Bank instructions are not available for this course yet. Please contact the admin from Messages before sending payment.</p>}</div>
-          <div className="rounded-2xl border border-indigo-100 bg-white/70 p-4 dark:border-indigo-900/60 dark:bg-navy-900/60"><div className="flex items-start gap-2"><Clock3 className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-300" aria-hidden="true" /><p className="text-sm leading-6 text-ink-muted">After uploading, your receipt is marked <strong>Under review</strong>. The classroom stays locked until staff approves it. You’ll receive an email with the decision.</p></div></div>
-          <div className="border-t border-indigo-100 pt-4 dark:border-indigo-900/60"><h2 className="mb-3 font-bold">{enrollment.status === "rejected" ? "Upload a corrected receipt" : "Upload your transfer receipt"}</h2><UploadReceipt shortCourseId={id} /></div>
-        </CardContent>
-      </Card>
-      <Card className="detail-panel h-fit border-line-strong bg-white shadow-sm dark:border-navy-700 dark:bg-navy-900"><CardHeader><CardTitle className="text-lg">What happens next?</CardTitle></CardHeader><CardContent><ol className="space-y-4 text-sm"><li className="flex gap-3"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-indigo-100 font-bold text-indigo-800 dark:bg-indigo-900 dark:text-indigo-100">1</span><span><strong>Send the course fee</strong><span className="mt-1 block text-ink-muted">Use the bank details shown here.</span></span></li><li className="flex gap-3"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-violet-100 font-bold text-violet-800 dark:bg-violet-900 dark:text-violet-100">2</span><span><strong>Upload your receipt</strong><span className="mt-1 block text-ink-muted">We’ll notify you when it reaches review.</span></span></li><li className="flex gap-3"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-indigo-100 font-bold text-indigo-800 dark:bg-indigo-900 dark:text-indigo-100">3</span><span><strong>Get the decision by email</strong><span className="mt-1 block text-ink-muted">Approved enrollments get classroom access.</span></span></li></ol></CardContent></Card>
-    </div>}
+  return <div className="mx-auto max-w-5xl space-y-5">
+    <nav aria-label="Back to courses" className="flex flex-wrap gap-2"><Link className="portal-secondary" href={base}>Course overview</Link><Link className="portal-secondary" href={myShortCoursesHref}>My learning</Link></nav>
+    <CourseSectionHeader eyebrow={course.title} title={title} description={description} />
 
-    {enrollment.status === "pending_approval" && <Card className="detail-panel border-amber-300 bg-white shadow-sm dark:border-amber-900/70 dark:bg-navy-900"><CardContent className="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-7"><div><h2 className="text-lg font-bold">Your receipt is in the review queue</h2><p className="mt-1 text-sm leading-6 text-ink-muted">There’s nothing else to submit right now. We’ll send the approval or follow-up email to <strong>{user.email}</strong>.</p></div><a href={`/api/short-courses/${encodeURIComponent(id)}/receipt`} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 text-sm font-bold text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100"><FileCheck2 className="h-4 w-4" aria-hidden="true" /> View receipt</a></CardContent></Card>}
+    <ol aria-label="Enrollment progress" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      {steps.map((label, index) => <li key={label} aria-current={index === current ? "step" : undefined} className={"portal-surface p-3 text-sm " + (index === current ? "border-brand-500 font-semibold" : "text-ink-muted")}>
+        <span className="mr-2 tabular-nums">{index + 1}.</span>{label}{index < current && <span className="sr-only">, complete</span>}
+      </li>)}
+    </ol>
 
-    {approved && <Card className="detail-panel border-emerald-300 bg-white shadow-sm dark:border-emerald-900/70 dark:bg-navy-900"><CardContent className="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-7"><div><h2 className="text-lg font-bold">Enrollment approved</h2><p className="mt-1 text-sm leading-6 text-ink-muted">Your schedule, class links, and course materials are ready.</p></div><Link href={`/short-courses/${encodeURIComponent(id)}/classroom`} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand-700 hover:bg-brand-800 px-5 text-sm font-bold text-white">Enter classroom <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link></CardContent></Card>}
+    <div className="student-workflow-grid">
+      <div className="min-w-0 space-y-4">
+        {paymentDue && <section aria-labelledby="course-payment" className="portal-surface space-y-5 p-5 sm:p-7">
+          <div className="flex flex-wrap items-center gap-3"><span className="course-icon"><CreditCard size={20} aria-hidden="true" /></span><h2 id="course-payment" className="text-xl font-semibold">Payment and receipt</h2></div>
+          <dl className="rounded-lg bg-canvas-subtle p-4">
+            <dt className="text-sm text-ink-muted">Course fee</dt><dd className="mt-1 text-lg font-semibold">{fee > 0 ? <FeeDisplay amount={fee} /> : "Ask the provider"}</dd>
+          </dl>
+          <div><h3 className="font-semibold">Payment instructions</h3>
+            {course.bankDetails?.trim()
+              ? <p className="mt-2 whitespace-pre-wrap rounded-lg border border-line p-4 text-sm leading-6">{course.bankDetails}</p>
+              : <div className="mt-2 rounded-lg bg-canvas-subtle p-4 text-sm leading-6"><p>Payment instructions are unavailable. Ask support to confirm how to pay before sending money.</p><Link href="/messages" className="portal-secondary mt-3"><MessageSquare size={16} aria-hidden="true" /> Contact support</Link></div>}
+          </div>
+          <div className="border-t border-line pt-4">
+            <h3 className="mb-2 font-semibold">{status === "rejected" ? "Upload a replacement receipt" : "Upload your payment receipt"}</h3>
+            <p className="mb-3 text-sm text-ink-muted">Upload only after you have paid. Classroom access opens after staff review.</p>
+            <UploadReceipt shortCourseId={id} />
+          </div>
+        </section>}
 
-    <div className="flex flex-wrap gap-3"><Link href={`/short-courses/${encodeURIComponent(id)}`} className="inline-flex min-h-10 items-center rounded-xl border border-line-strong bg-white px-4 text-sm font-semibold hover:bg-canvas-subtle dark:border-navy-700 dark:bg-navy-900">Course overview</Link>{approved && <Link href={`/short-courses/${encodeURIComponent(id)}/classroom/sessions`} className="inline-flex min-h-10 items-center rounded-xl border border-line-strong bg-white px-4 text-sm font-semibold hover:bg-canvas-subtle dark:border-navy-700 dark:bg-navy-900">View class schedule</Link>}</div>
-  </main>;
+        {status === "pending_approval" && <section className="portal-surface space-y-3 p-5">
+          <h2 className="text-lg font-semibold">Receipt submitted</h2><p className="text-sm leading-6 text-ink-muted">Staff will send their decision to <strong className="break-all">{user.email}</strong>. You can return to My learning to check the status.</p>
+          {enrollment.receiptUrl && <a href={"/api/short-courses/" + encodeURIComponent(id) + "/receipt"} target="_blank" rel="noreferrer" className="portal-secondary"><FileCheck2 size={16} aria-hidden="true" /> View receipt <span className="sr-only">(opens in a new tab)</span></a>}
+        </section>}
+
+        {approved && <section className="portal-surface flex flex-wrap items-center justify-between gap-4 p-5">
+          <div><h2 className="text-lg font-semibold">Classroom access</h2><p className="mt-1 text-sm text-ink-muted">Open your schedule and published learning materials.</p></div>
+          <Link href={step.href} className="portal-primary">{step.label} <ArrowRight size={16} aria-hidden="true" /></Link>
+        </section>}
+
+        {canCancelCourse(status) && <CancelCourseEnrollment courseId={id} enrolled={status === "enrolled"} />}
+      </div>
+
+      <aside className="student-workflow-aside" aria-label="Enrollment summary">
+        <h2 className="text-lg font-semibold">Enrollment summary</h2>
+        <div><p className="font-semibold">{course.title}</p><p className="text-sm text-ink-muted">{course.provider}</p></div>
+        {step.status && <div><Badge tone={step.tone}>{step.status}</Badge></div>}
+        <p className="border-t border-line pt-3 text-xs text-ink-muted">Reference <span className="block break-all font-mono">{enrollment.id}</span></p>
+      </aside>
+    </div>
+  </div>;
 }

@@ -5,9 +5,11 @@ import { prisma } from "@/lib/db";
 import { DashboardAdRail } from "@/components/dashboard-ad-rail";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { ArrowRight, ArrowUpRight, Bookmark, Compass, FileCheck2, GraduationCap, MessageSquare, ClipboardList } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Bookmark, CalendarDays, Compass, FileCheck2, GraduationCap, MessageSquare, ClipboardList } from "lucide-react";
 import { formatDate, humanize } from "@/lib/utils";
 import { APPLICATION_STAGE_ORDER, TERMINAL_STAGES } from "@/lib/constants";
+import { courseEnrollmentStep, myShortCoursesHref, trackedCourseStatuses } from "@/lib/short-course-workflow";
+import { formatInTimeZone } from "@/lib/time-zones";
 
 export async function StudentDashboardContent() {
   const user = await currentUser();
@@ -15,8 +17,8 @@ export async function StudentDashboardContent() {
   if (user.role !== "STUDENT") redirect("/home");
 
   const now = new Date();
-  const courseFilter = { studentId: user.id, status: { notIn: ["withdrawn", "rejected"] } };
-  const [courseEnrollments, courseCount, availableCourses, advertisements, totalDocs, pendingDocs, rejectedDocs, unreadMessages, applications] = await Promise.all([
+  const courseFilter = { studentId: user.id, status: { in: trackedCourseStatuses } };
+  const [courseEnrollments, courseCount, courseAction, nextClass, availableCourses, advertisements, totalDocs, pendingDocs, rejectedDocs, unreadMessages, applications] = await Promise.all([
     prisma.shortCourseEnrollment.findMany({
       where: courseFilter,
       orderBy: { enrolledAt: "desc" },
@@ -24,6 +26,16 @@ export async function StudentDashboardContent() {
       include: { shortCourse: { select: { id: true, title: true, provider: true, duration: true, deliveryMode: true } } },
     }),
     prisma.shortCourseEnrollment.count({ where: courseFilter }),
+    prisma.shortCourseEnrollment.findFirst({
+      where: { studentId: user.id, status: { in: ["rejected", "pending_payment"] } },
+      orderBy: [{ status: "desc" }, { enrolledAt: "desc" }],
+      select: { shortCourseId: true, status: true, shortCourse: { select: { title: true } } },
+    }),
+    prisma.shortCourseSession.findFirst({
+      where: { endsAt: { gt: now }, shortCourse: { enrollments: { some: { studentId: user.id, status: "enrolled" } } } },
+      orderBy: [{ startsAt: "asc" }, { id: "asc" }],
+      select: { title: true, startsAt: true, timeZone: true, shortCourseId: true, shortCourse: { select: { title: true } } },
+    }),
     prisma.shortCourse.findMany({
       where: { status: "active" },
       orderBy: { createdAt: "desc" },
@@ -54,22 +66,27 @@ export async function StudentDashboardContent() {
   const draft = applications.find((application) => application.stage === "DRAFT");
   const current = applications.find((application) => application.stage !== "DRAFT" && !TERMINAL_STAGES.includes(application.stage));
   const latest = applications.find((application) => application.stage !== "DRAFT");
+  const courseStep = courseAction ? courseEnrollmentStep(courseAction.shortCourseId, courseAction.status) : null;
   const nextAction = rejectedDocs
-    ? { label: "Replace a document", detail: `${rejectedDocs} document${rejectedDocs === 1 ? " needs" : "s need"} to be uploaded again.`, href: "/documents" }
+    ? { label: "Replace a document", detail: `${rejectedDocs} document${rejectedDocs === 1 ? " needs" : "s need"} to be uploaded again.`, href: "/documents?docs=rejected#document-list" }
+    : courseAction && courseStep
+      ? { label: courseStep.label, detail: courseAction.shortCourse.title, href: courseStep.href }
     : draft
       ? { label: "Continue your application", detail: draft.program.name, href: `/apply?draft=${encodeURIComponent(draft.id)}` }
       : current
         ? { label: "Track your application", detail: `Current stage · ${humanize(current.stage)}`, href: `/my-applications/${encodeURIComponent(current.id)}` }
-        : { label: "Find a program", detail: "Explore universities and entry requirements to start an application.", href: "/programs" };
+        : nextClass
+          ? { label: "Open classroom", detail: nextClass.shortCourse.title, href: courseEnrollmentStep(nextClass.shortCourseId, "enrolled").href }
+          : { label: "Find a program", detail: "Explore universities and entry requirements to start an application.", href: "/programs" };
 
   const overview = [
     { href: "/my-applications", title: "Applications", count: applications.length, icon: ClipboardList },
-    { href: "/documents", title: "Documents in review", count: pendingDocs, icon: FileCheck2 },
+    { href: "/documents?docs=pending#document-list", title: "Documents in review", count: pendingDocs, icon: FileCheck2 },
     { href: "/messages", title: "Unread messages", count: unreadMessages, icon: MessageSquare },
-    { href: "/short-courses", title: "My short courses", count: courseCount, icon: GraduationCap },
+    { href: myShortCoursesHref, title: "My short courses", count: courseCount, icon: GraduationCap },
   ];
   const tasks = [
-    { href: "/documents", title: "Check documents", detail: rejectedDocs ? "Review documents that need replacing" : totalDocs ? "Check your uploads and review status" : "Upload your first document", icon: FileCheck2 },
+    { href: rejectedDocs ? "/documents?docs=rejected#document-list" : totalDocs ? "/documents#document-list" : "/documents#upload-document", title: "Check documents", detail: rejectedDocs ? "Review documents that need replacing" : totalDocs ? "Check your uploads and review status" : "Upload your first document", icon: FileCheck2 },
     { href: "/my-shortlist", title: "Open your shortlist", detail: "Compare the programs you saved", icon: Bookmark },
     { href: "/scholarships", title: "Explore scholarships", detail: "Look for funding for your studies", icon: Compass },
   ];
@@ -109,6 +126,47 @@ export async function StudentDashboardContent() {
         </Link>
       ))}
       </div>
+    </section>
+
+    <section aria-labelledby="student-course-list">
+      <Card>
+        <CardHeader className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+          <div>
+            <h2 id="student-course-list" data-student-target className="text-lg font-semibold">My course list</h2>
+            <p className="mt-1 text-sm text-ink-muted">{courseEnrollments.length ? "Open a classroom or check what’s needed to finish your enrollment." : "Explore short courses available to join."}</p>
+          </div>
+          <Link href={courseEnrollments.length ? myShortCoursesHref : "/short-courses"} className="portal-secondary">{courseEnrollments.length ? "View My learning" : "Browse courses"}</Link>
+        </CardHeader>
+        <CardContent className="space-y-3 pt-3">
+          {nextClass && <Link href={courseEnrollmentStep(nextClass.shortCourseId, "enrolled").href} className="student-learning-next student-lift">
+            <span className="course-icon"><CalendarDays size={20} aria-hidden="true" /></span>
+            <span className="min-w-0 flex-1">
+              <span className="course-kicker">{nextClass.startsAt <= now ? "In progress" : "Next class"}</span>
+              <span className="block font-semibold">{nextClass.title} · {nextClass.shortCourse.title}</span>
+              <span className="block text-sm text-ink-muted"><time dateTime={nextClass.startsAt.toISOString()}>{formatInTimeZone(nextClass.startsAt, nextClass.timeZone)}</time> · {nextClass.timeZone}</span>
+            </span><ArrowRight size={17} className="shrink-0" aria-hidden="true" />
+          </Link>}
+          <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
+          {courseEnrollments.map(({ id, status, shortCourse: course }) => {
+            const step = courseEnrollmentStep(course.id, status);
+            return <Link key={id} href={step.href} className="student-lift min-w-0 rounded-lg border border-line p-4 hover:border-brand-400 hover:bg-canvas-subtle">
+              {step.status && <Badge tone={step.tone}>{step.status}</Badge>}
+              <p className="mt-2 text-sm font-semibold">{course.title}</p>
+              <p className="mt-1 text-xs text-ink-muted">{course.provider}</p>
+              <span className="mt-3 flex items-center gap-2 text-sm font-semibold text-brand-700 dark:text-brand-200">{step.label}<ArrowRight size={14} className="shrink-0" aria-hidden="true" /></span>
+            </Link>;
+          })}
+          {!courseEnrollments.length && availableCourses.map((course) => (
+            <Link key={course.id} href={`/short-courses/${course.id}`} className="student-lift min-w-0 rounded-lg border border-line p-4 hover:border-brand-400 hover:bg-canvas-subtle">
+              <p className="text-sm font-semibold">{course.title}</p>
+              <p className="mt-1 text-xs text-ink-muted">{course.provider}</p>
+              <p className="mt-2 text-xs text-ink-muted">{course.duration} · {humanize(course.deliveryMode)}</p>
+            </Link>
+          ))}
+          {!courseEnrollments.length && !availableCourses.length && <p className="text-sm text-ink-muted">There are no short courses open for enrollment right now.</p>}
+          </div>
+        </CardContent>
+      </Card>
     </section>
 
     <section aria-label="Applications and quick tasks" className="grid gap-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
@@ -152,35 +210,6 @@ export async function StudentDashboardContent() {
               <ArrowRight aria-hidden="true" className="size-4 shrink-0 text-ink-muted" />
             </Link>
           ))}
-        </CardContent>
-      </Card>
-    </section>
-
-    <section aria-labelledby="student-course-list">
-      <Card>
-        <CardHeader className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
-          <div>
-            <h2 id="student-course-list" data-student-target className="text-lg font-semibold">My course list</h2>
-            <p className="mt-1 text-sm text-ink-muted">{courseEnrollments.length ? "Continue your recent courses." : "Explore short courses available to join."}</p>
-          </div>
-          <Link href="/short-courses" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-700 hover:underline dark:text-brand-200">Browse courses</Link>
-        </CardHeader>
-        <CardContent className="grid gap-3 pt-3 sm:grid-cols-2 2xl:grid-cols-4">
-          {courseEnrollments.map(({ id, status, shortCourse: course }) => (
-            <Link key={id} href={`/short-courses/${course.id}${["enrolled", "completed"].includes(status) ? "/classroom" : ""}`} className="student-lift min-w-0 rounded-lg border border-line p-4 hover:border-brand-400 hover:bg-canvas-subtle">
-              <div className="flex flex-wrap items-start justify-between gap-2"><p className="text-sm font-semibold">{course.title}</p><Badge tone={status === "completed" ? "green" : status === "enrolled" ? "brand" : "amber"}>{humanize(status)}</Badge></div>
-              <p className="mt-1 text-xs text-ink-muted">{course.provider}</p>
-              <p className="mt-2 text-xs text-ink-muted">{course.duration} · {humanize(course.deliveryMode)}</p>
-            </Link>
-          ))}
-          {!courseEnrollments.length && availableCourses.map((course) => (
-            <Link key={course.id} href={`/short-courses/${course.id}`} className="student-lift min-w-0 rounded-lg border border-line p-4 hover:border-brand-400 hover:bg-canvas-subtle">
-              <p className="text-sm font-semibold">{course.title}</p>
-              <p className="mt-1 text-xs text-ink-muted">{course.provider}</p>
-              <p className="mt-2 text-xs text-ink-muted">{course.duration} · {humanize(course.deliveryMode)}</p>
-            </Link>
-          ))}
-          {!courseEnrollments.length && !availableCourses.length && <p className="text-sm text-ink-muted">There are no short courses open for enrollment right now.</p>}
         </CardContent>
       </Card>
     </section>

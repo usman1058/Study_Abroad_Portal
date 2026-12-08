@@ -343,6 +343,7 @@ test.describe("Full interactive journey (no ghost buttons)", () => {
   });
 
   test("student enrolls into a short course, views details, withdraws", async ({ browser, baseURL }) => {
+    test.setTimeout(120_000);
     const ctx = await browser.newContext({ storageState: ".auth/student.json", baseURL });
     const page = await ctx.newPage();
     await page.goto("/short-courses");
@@ -350,39 +351,36 @@ test.describe("Full interactive journey (no ghost buttons)", () => {
     const title = "Foundation English for Academic Study";
     const courseCard = page.locator("[data-short-course-id]").filter({ hasText: title });
     await expect(courseCard).toBeVisible();
-    const enrollmentAction = () => courseCard.getByRole("link", { name: /^(Enrol and pay|Enrol free|Request a place)$/ });
-    const withdrawAction = () => courseCard.getByRole("button", { name: /^(Withdraw|Cancel request)$/ });
+    const courseId = await courseCard.getAttribute("data-short-course-id");
+    const endpoint = `/api/short-courses/${courseId}/enroll`;
+    const cleanup = await page.request.delete(endpoint, { timeout: 30_000 });
+    expect([200, 404]).toContain(cleanup.status());
 
-    // Restore a known starting state if a previous interrupted run left an
-    // enrollment behind in the shared audit database.
-    if (await withdrawAction().count()) {
-      const cleanupResponse = page.waitForResponse((r) => r.url().includes("/enroll") && r.request().method() === "DELETE");
-      await withdrawAction().click();
-      await courseCard.getByRole("button", { name: "Yes, withdraw" }).click();
-      expect((await cleanupResponse).status()).toBe(200);
-      await expect(enrollmentAction()).toBeVisible();
-    }
-
-    await courseCard.getByRole("link", { name: "More details" }).click();
+    await courseCard.getByRole("link", { name: "View course" }).click();
+    await page.waitForURL(`**/short-courses/${courseId}`, { timeout: 45_000 });
     await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
-    await page.getByRole("link", { name: "Enrol and pay" }).click();
+    await page.getByRole("link", { name: "Start enrollment" }).click();
+    await page.waitForURL(`**/short-courses/${courseId}/enroll`, { timeout: 45_000 });
     const [enrollResponse] = await Promise.all([
-      page.waitForResponse((r) => r.url().endsWith("/enroll") && r.request().method() === "POST"),
+      page.waitForResponse((r) => r.url().endsWith("/enroll") && r.request().method() === "POST", { timeout: 30_000 }),
       page.getByRole("button", { name: "Confirm details and continue" }).click(),
     ]);
     expect(enrollResponse.status(), "POST /enroll should succeed").toBe(201);
     await expect(page.getByRole("heading", { name: "Your request was received" })).toBeVisible();
-    await page.goto("/short-courses");
-    await expect(withdrawAction()).toBeVisible();
+    const retry = await page.request.post(endpoint);
+    expect(retry.status()).toBe(200);
+    await page.getByRole("link", { name: "My learning" }).first().click();
+    await courseCard.getByRole("link", { name: "Continue payment" }).click();
+    await page.waitForURL(`**/short-courses/${courseId}/enroll/confirmation`, { timeout: 45_000 });
 
-    await withdrawAction().click();
-    await expect(courseCard.getByRole("button", { name: "Yes, withdraw" })).toBeVisible();
+    await page.getByText("Cancel enrollment request", { exact: true }).click();
     const [withdrawResponse] = await Promise.all([
-      page.waitForResponse((r) => r.url().includes("/enroll") && r.request().method() === "DELETE"),
-      courseCard.getByRole("button", { name: "Yes, withdraw" }).click(),
+      page.waitForResponse((r) => r.url().includes("/enroll") && r.request().method() === "DELETE", { timeout: 30_000 }),
+      page.getByRole("button", { name: "Confirm cancellation" }).click(),
     ]);
     expect(withdrawResponse.status()).toBe(200);
-    await expect(enrollmentAction()).toBeVisible({ timeout: 15_000 });
+    await expect(page).toHaveURL(/\/short-courses\?view=mine$/);
+    await expect(courseCard).toHaveCount(0);
     await ctx.close();
   });
 

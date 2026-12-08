@@ -70,7 +70,8 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
     getPrograms({ q, country, level, field, university, tag, duration, sort, page: singleParam(raw.page) || "1" }),
     getPublicAdPlacements(),
   ]);
-  const placement = ads.placements.find((item) => item.key === "program.list.inline");
+  const ad = (key: string) => ads.placements.find((item) => item.key === `program.list.${key}`);
+  const endAd = ad("end") ?? (!ads.configuredKeys.includes("program.list.end") && catalog.programs.length < 4 ? ad("inline") : undefined);
   const countryOptions = options(catalog.filters.countries, country);
   const levelOptions = options(catalog.filters.levels, level, programLevelLabel);
   const fieldOptions = options(catalog.filters.fields, field);
@@ -168,7 +169,10 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
               <div className={`catalog-results ${styles.grid}`}>
                 {catalog.programs.map((program, index) => <Fragment key={program.id}>
                   <ProgramCard program={program} />
-                  {index === Math.min(3, catalog.programs.length - 1) && <AdPlacementUnit placement={placement} className={styles.ad} />}
+                  {(index + 1) % 4 === 0 && <AdPlacementUnit
+                    placement={ad(index === 3 ? "inline" : `inline.${(index + 1) / 4}`) ?? (index === catalog.programs.length - 1 && pageCount === 1 ? ad("end") : undefined)}
+                    className={styles.ad}
+                  />}
                 </Fragment>)}
               </div>
             )}
@@ -184,6 +188,9 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
                 {page < pageCount && <Link href={hrefFor(params, page + 1)} aria-label="Next page" className={styles.pageLink}><ArrowRight aria-hidden="true" /></Link>}
               </div>
             </nav>}
+            {catalog.programs.length > 0 && (pageCount > 1 || catalog.programs.length % 4 !== 0) && <AdPlacementUnit
+              placement={endAd}
+            />}
           </section>
         </div>
       </Form>

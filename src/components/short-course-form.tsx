@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -48,6 +48,7 @@ export function ShortCourseForm({ initial, standalone = false }: Props) {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [reviewed, setReviewed] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [navigating, startNavigation] = useTransition();
   const [feeCurrency, setFeeCurrency] = useState("MYR");
   const [form, setForm] = useState({
     title: initial?.title ?? "",
@@ -100,6 +101,7 @@ export function ShortCourseForm({ initial, standalone = false }: Props) {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (loading || navigating) return;
     setError(null);
     if (form.status === "active" && initial?.status !== "active" && !reviewed) { setError("Confirm the course preview before publishing."); return; }
     setLoading(true);
@@ -134,7 +136,7 @@ export function ShortCourseForm({ initial, standalone = false }: Props) {
           .map((d) => new Date(d).toISOString()),
         linkedProgramId: form.linkedProgramId || null,
         paymentType: form.paymentType,
-        bankDetails: form.paymentType === "PAID" ? form.bankDetails.trim() || null : null,
+        bankDetails: form.paymentType !== "FREE" ? form.bankDetails.trim() || null : null,
       };
       const res = await fetch(initial?.id ? `/api/short-courses/${initial.id}` : "/api/short-courses", {
         method: initial?.id ? "PUT" : "POST",
@@ -148,7 +150,7 @@ export function ShortCourseForm({ initial, standalone = false }: Props) {
       }
       setFeedback(initial?.id ? "Short course changes saved." : form.status === "active" ? "Short course published." : "Short course saved as a draft.");
       if (standalone) {
-        router.push(`/short-courses/${initial?.id ?? json.data?.id ?? json.id}`);
+        startNavigation(() => router.push(`/short-courses/${initial?.id ?? json.data?.id ?? json.id}`));
       } else {
         setOpen(false);
         router.refresh();
@@ -166,7 +168,7 @@ export function ShortCourseForm({ initial, standalone = false }: Props) {
   </div>;
 
   return (
-    <form id="short-course-form" aria-labelledby="short-course-form-heading" aria-busy={loading} onSubmit={submit} className="space-y-6 rounded-2xl border border-line bg-white p-5 shadow-sm sm:p-7 dark:border-navy-700 dark:bg-navy-900">
+    <form id="short-course-form" aria-labelledby="short-course-form-heading" aria-busy={loading || navigating} onSubmit={submit} className="space-y-6 rounded-2xl border border-line bg-white p-5 shadow-sm sm:p-7 dark:border-navy-700 dark:bg-navy-900">
       <div className="flex items-start justify-between gap-3 border-b border-line pb-5 dark:border-navy-700">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-brand-700 dark:text-brand-300">Short course setup</p>
@@ -200,6 +202,7 @@ export function ShortCourseForm({ initial, standalone = false }: Props) {
             <option value="online">Online</option>
             <option value="in-person">In person</option>
             <option value="hybrid">Hybrid</option>
+            {!["online", "in-person", "hybrid"].includes(form.deliveryMode) && <option value={form.deliveryMode}>{form.deliveryMode}</option>}
           </Select>
         </Field>
         <Field label="Class schedule overview" hint="Add exact class dates and times on the course page after saving.">
@@ -229,7 +232,7 @@ export function ShortCourseForm({ initial, standalone = false }: Props) {
             <option value="active">Published — students can enroll</option>
           </Select>
         </Field>
-        {form.paymentType === "PAID" && (
+        {form.paymentType !== "FREE" && (
           <Field label="Payment instructions" className="sm:col-span-2">
             <Textarea rows={3} value={form.bankDetails} onChange={(e) => set("bankDetails", e.target.value)} placeholder="Bank name, account number, SWIFT code, etc." />
           </Field>
@@ -267,7 +270,7 @@ export function ShortCourseForm({ initial, standalone = false }: Props) {
         {form.status === "active" && initial?.status !== "active" && <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={reviewed} onChange={(event) => setReviewed(event.target.checked)} className="mt-1" />I reviewed the preview and want to open student enrollment.</label>}
       </section>
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={loading}>{loading ? "Saving…" : form.status === "active" ? (initial?.status === "active" ? "Save course" : "Publish course") : "Save draft"}</Button>
+        <Button type="submit" disabled={loading || navigating}>{navigating ? "Opening course…" : loading ? "Saving…" : form.status === "active" ? (initial?.status === "active" ? "Save course" : "Publish course") : "Save draft"}</Button>
         <Button type="button" variant="outline" onClick={() => router.push("/short-courses")}>Cancel</Button>
       </div>
     </form>

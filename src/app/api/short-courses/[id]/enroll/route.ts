@@ -1,15 +1,15 @@
 import { NextRequest } from "next/server";
-import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { ok, fail, requireUser, serverError } from "@/lib/api";
 import { logAudit } from "@/lib/audit";
 import { deleteObject } from "@/lib/storage";
 import { sendShortCourseEnrollmentEmail } from "@/lib/mail";
 import { notifyShortCourseStaff } from "@/lib/short-course-notifications";
+import { canCancelCourse } from "@/lib/short-course-workflow";
 
 type Params = { params: Promise<{ id: string }> };
 
-export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function POST(_req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const { error, user } = await requireUser();
@@ -27,18 +27,28 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       where: { studentId_shortCourseId: { studentId: user.id, shortCourseId: id } },
     });
 
-    if (existing) return fail("Already enrolled in this course", 409);
-
     const status = course.paymentType === "FREE" ? "enrolled" : "pending_payment";
-
-    const enrollment = await prisma.shortCourseEnrollment.create({
-      data: {
-        studentId: user.id,
-        shortCourseId: id,
-        status,
-      },
-      select: { id: true, status: true },
-    });
+    let enrollment: { id: string; status: string };
+    if (existing) {
+      if (!["interested", "withdrawn"].includes(existing.status)) return ok({ id: existing.id, status: existing.status });
+      const reset = await prisma.shortCourseEnrollment.updateMany({
+        where: { id: existing.id, status: existing.status },
+        data: { status, enrolledAt: new Date(), approvedAt: null, approvedById: null, receiptUrl: null },
+      });
+      if (!reset.count) return fail("Enrollment changed. Refresh to see your current status.", 409);
+      enrollment = { id: existing.id, status };
+      await deleteObject(existing.receiptUrl);
+    } else {
+      const created = await prisma.shortCourseEnrollment.createMany({
+        data: { studentId: user.id, shortCourseId: id, status },
+        skipDuplicates: true,
+      });
+      enrollment = await prisma.shortCourseEnrollment.findUniqueOrThrow({
+        where: { studentId_shortCourseId: { studentId: user.id, shortCourseId: id } },
+        select: { id: true, status: true },
+      });
+      if (!created.count) return ok(enrollment);
+    }
 
     await logAudit({ actorId: user.id, action: "create", entityType: "ShortCourseEnrollment", entityId: enrollment.id, after: { shortCourseId: id, status: enrollment.status } });
 
@@ -66,9 +76,11 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
 
     if (!enrollment) return fail("Enrollment not found", 404);
 
-    await prisma.shortCourseEnrollment.delete({
-      where: { studentId_shortCourseId: { studentId: user.id, shortCourseId: id } },
+    if (!canCancelCourse(enrollment.status)) return fail("This enrollment can no longer be canceled", 409);
+    const removed = await prisma.shortCourseEnrollment.deleteMany({
+      where: { id: enrollment.id, status: enrollment.status, receiptUrl: enrollment.receiptUrl },
     });
+    if (!removed.count) return fail("Enrollment changed. Refresh to see your current status.", 409);
     await deleteObject(enrollment.receiptUrl);
 
     await logAudit({ actorId: user.id, action: "delete", entityType: "ShortCourseEnrollment", entityId: enrollment.id });
