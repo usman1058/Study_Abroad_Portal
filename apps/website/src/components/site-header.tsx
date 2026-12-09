@@ -10,6 +10,7 @@ type Destination = { country: string; slug: string; programCount: number };
 
 const primaryLinks = [
   { href: "/applications", label: "Programs" },
+  { href: "/short-courses", label: "Short courses" },
   { href: "/scholarships", label: "Scholarships" },
   { href: "/blog", label: "Guides" },
 ];

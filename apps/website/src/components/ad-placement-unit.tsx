@@ -14,7 +14,8 @@ const detectBanner = `<script>
   addEventListener("DOMContentLoaded", () => {
     const check = () => {
       const media = [...document.querySelectorAll("iframe[src], img, video, object, embed")];
-      if (!document.body.innerText.trim() && !media.some((item) => {
+      const hasTextCreative = [...document.querySelectorAll("a[href]")].some((link) => link.innerText.trim() && link.getBoundingClientRect().height > 0);
+      if (!hasTextCreative && !media.some((item) => {
         const bounds = item.getBoundingClientRect();
         return bounds.width > 10 && bounds.height > 10 && (!(item instanceof HTMLImageElement) || item.naturalWidth > 0);
       })) return;
@@ -28,13 +29,19 @@ const detectBanner = `<script>
   });
 </script>`;
 
-function BannerFrame({ code, width, height, label, onEmpty }: {
-  code: string; width: number; height: number; label: string; onEmpty: (code: string) => void;
+function BannerFrame({ code, format, width, height, label, onEmpty }: {
+  code: string; format: PublicAdPlacement["format"]; width: number; height: number; label: string; onEmpty: (code: string) => void;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const [requested, setRequested] = useState(false);
   const [filled, setFilled] = useState(false);
+  // Fixed-size tags can write their creative during HTML parsing. Keep their
+  // external script parser-blocking inside the isolated ad document.
+  const markup = format === "BANNER"
+    ? code.replace(/<script\b([^>]*\bsrc\s*=[^>]*)>/gi, (_, attributes: string) =>
+      `<script${attributes.replace(/\s+(?:async|defer)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?(?=\s|$)/gi, "")}>`)
+    : code;
 
   useEffect(() => {
     if (!container.current) return;
@@ -48,26 +55,26 @@ function BannerFrame({ code, width, height, label, onEmpty }: {
   }, []);
 
   useEffect(() => {
-    if (!requested || filled) return;
+    if (filled) return;
     const rendered = (event: MessageEvent) => {
       if (event.source !== frame.current?.contentWindow || event.data !== "checkmyuni-banner-rendered") return;
       setFilled(true);
     };
     window.addEventListener("message", rendered);
-    const timeout = window.setTimeout(() => onEmpty(code), 12000);
+    const timeout = requested ? window.setTimeout(() => onEmpty(code), 12000) : undefined;
     return () => {
       window.removeEventListener("message", rendered);
       window.clearTimeout(timeout);
     };
   }, [requested, filled, code, onEmpty]);
 
-  return <div ref={container} className={filled ? "my-4 min-w-0 rounded-xl border border-line bg-ivory py-2.5" : "relative h-px overflow-hidden"}
+  return <div ref={container} className={filled ? "my-4 min-w-0 rounded-xl border border-line bg-ivory py-2.5" : requested ? "min-w-0 overflow-hidden" : "h-px"}
     role={filled ? "complementary" : undefined} aria-label={filled ? label : undefined}>
     {filled && <p className="mb-2 text-center text-xs text-muted">{label}</p>}
     {requested && <iframe ref={frame} title={label} sandbox="allow-scripts allow-popups" referrerPolicy="strict-origin-when-cross-origin"
       aria-hidden={!filled} tabIndex={filled ? undefined : -1}
-      srcDoc={`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">${detectBanner}</head><body style="margin:0;overflow:hidden">${code}</body></html>`}
-      className={filled ? "mx-auto block" : "invisible pointer-events-none absolute"}
+      srcDoc={`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">${detectBanner}</head><body style="margin:0;overflow:hidden">${markup}</body></html>`}
+      className={filled ? "mx-auto block" : "pointer-events-none mx-auto block"}
       style={{ blockSize: height, inlineSize: width, border: 0 }} />}
   </div>;
 }
@@ -133,7 +140,7 @@ export function AdPlacementUnit({
         } catch { /* A malformed sponsor URL should leave the layout empty. */ }
       } else if (selected && selected.code !== emptyCode) {
         const [width, height] = selected.size;
-        content = <BannerFrame key={selected.code} code={selected.code} width={width} height={height} label={label}
+        content = <BannerFrame key={selected.code} code={selected.code} format={placement.format} width={width} height={height} label={label}
           onEmpty={setEmptyCode} />;
       }
     }

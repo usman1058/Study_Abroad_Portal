@@ -1,0 +1,40 @@
+.hero {
+  background: linear-gradient(120deg, #113b30, #205c47);
+  color: #fffefa;
+  padding-block: clamp(3rem, 8vw, 7rem);
+}
+
+.hero h1 {
+  font-size: clamp(3rem, 8vw, 6rem);
+  line-height: 1;
+  margin-block: .75rem 1.25rem;
+}
+
+.hero p { max-width: 54ch; }
+.eyebrow { color: #c9e9b0; font-weight: 650; }
+.hero .button { margin-top: 1.5rem; }
+
+.button {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: .65rem;
+  padding: .8rem 1.15rem;
+  border-radius: 999px;
+  background: #dff0c7;
+  color: #113b30;
+  font-weight: 700;
+  transition: background-color .18s ease;
+}
+
+.button:hover { background: #c4e4a6; }
+.button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.catalog { padding-block: clamp(2.5rem, 6vw, 5rem); background: #f8f7ef; scroll-margin-top: 6rem; }
+.catalog h2 { font-size: clamp(1.6rem, 4vw, 2.5rem); font-weight: 650; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 1rem; margin-block: 1.4rem 2.5rem; }
+.card { background: #fffefa; border: 1px solid var(--public-line); border-radius: 1.1rem; padding: 1.35rem; }
+.cardTop { display: flex; align-items: center; justify-content: space-between; gap: 1rem; color: #235844; }
+.card h3 { font-size: 1.35rem; font-weight: 700; margin-block: 1rem .4rem; }
+.card ul { padding-inline-start: 1.2rem; list-style: disc; margin-top: 1rem; }
+.card li + li { margin-top: .4rem; }
+.enrollment { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }

@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 import { getPrograms, programHref, getBlogListing, getScholarshipListing, getDestinations } from "@/lib/portal";
 
 const BASE_URL = "https://checkmyuni.com";
-const STATIC_PATHS = ["", "/applications", "/destinations", "/scholarships", "/blog", "/about", "/how-it-works", "/partners", "/contact", "/faq", "/terms", "/privacy", "/cookies"];
+const STATIC_PATHS = ["", "/applications", "/short-courses", "/destinations", "/scholarships", "/blog", "/about", "/how-it-works", "/partners", "/contact", "/faq", "/terms", "/privacy", "/cookies"];
 const MAX_URLS = 50_000;
 const PAGE_BATCH_SIZE = 10;
 

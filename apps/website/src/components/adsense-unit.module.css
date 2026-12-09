@@ -1,0 +1,29 @@
+.unit {
+  min-width: 0;
+  position: relative;
+}
+
+.unit:not(:has(ins:is([data-ad-status="filled"], [data-ad-status="unfill-optimized"]))) {
+  height: 1px;
+  overflow: clip;
+}
+
+.unit:has(ins[data-ad-status="unfilled"]) {
+  display: none;
+}
+
+.unit:has(ins:is([data-ad-status="filled"], [data-ad-status="unfill-optimized"])) {
+  margin-block: 2rem;
+}
+
+.label {
+  display: none;
+}
+
+.unit:has(ins[data-ad-status="filled"]) .label {
+  display: block;
+  margin-bottom: .5rem;
+  text-align: center;
+  font-size: .75rem;
+  color: var(--public-muted);
+}
