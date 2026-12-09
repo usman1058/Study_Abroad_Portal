@@ -8,7 +8,7 @@ const ADMIN_PAGES: [string, RegExp][] = [
   ["/scholarships", /^Scholarships$/],
   ["/advertisements", /^Advertisement management$/],
   ["/blog", /^Blog studio$/i],
-  ["/short-courses", /^Short courses$/],
+  ["/short-courses", /^Manage courses$/],
   ["/search", /^Advanced search$/],
   ["/application", /^Applications$/],
   ["/partner-commissions", /^Partner Commissions$/],

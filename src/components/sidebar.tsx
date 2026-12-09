@@ -178,7 +178,7 @@ export function Sidebar({
           return (
             <Link
               key={section.key}
-              href={section.href}
+              href={role === "STUDENT" && section.key === "short-courses" ? myShortCoursesHref : section.href}
               onClick={onClose}
               aria-current={active ? "page" : undefined}
               aria-label={t(label)}

@@ -16,7 +16,7 @@ export default async function EditShortCoursePage({ params }: { params: Promise<
   const course = await getShortCourse(id);
   if (!course) notFound();
   return <div className="mx-auto max-w-4xl space-y-5">
-    <nav aria-label="Breadcrumb" className="text-sm text-ink-muted"><Link href="/short-courses" className="hover:text-brand-700 hover:underline">Short courses</Link><span aria-hidden="true"> / </span><Link href={`/short-courses/${course.id}`} className="hover:text-brand-700 hover:underline">{course.title}</Link><span aria-hidden="true"> / Edit</span></nav>
+    <nav aria-label="Breadcrumb" className="text-sm text-ink-muted"><Link href="/short-courses" className="course-title-link inline-flex min-h-11 items-center">Manage courses</Link><span aria-hidden="true"> / </span><Link href={`/short-courses/${course.id}/classroom`} className="course-title-link inline-flex min-h-11 items-center break-words">{course.title}</Link></nav>
     <ShortCourseWorkspaceNav courseId={id} active="edit" isAdmin />
     <ShortCourseForm standalone initial={{
       id: course.id, title: course.title, provider: course.provider, category: course.category,

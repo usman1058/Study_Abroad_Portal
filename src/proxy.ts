@@ -105,6 +105,12 @@ export async function proxy(request: NextRequest) {
   }
 
   if (!authed) {
+    const courseConfirmation = /^\/short-courses\/[^/]+\/enroll\/confirmation$/.test(pathname);
+    if (courseConfirmation || pathname === "/short-courses/reviews") {
+      const login = new URL(courseConfirmation ? "/student/login" : "/partner/login", request.url);
+      login.searchParams.set("next", pathname + request.nextUrl.search);
+      return redirectWithCsp(login);
+    }
     if (pathname === "/support") {
       const login = new URL(request.nextUrl.searchParams.get("audience") === "student" ? "/student/login" : "/partner/login", request.url);
       const ticket = request.nextUrl.searchParams.get("ticket");

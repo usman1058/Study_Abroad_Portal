@@ -3,7 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { ok, fail, requireUser, serverError } from "@/lib/api";
 import { logAudit } from "@/lib/audit";
-import { canAccessStudent } from "@/lib/permissions";
+import { studentScopeWhere } from "@/lib/permissions";
 import { detectMimeFromBase64, isAllowedMimeType } from "@/lib/utils";
 import {
   buildMediaKey,
@@ -16,7 +16,7 @@ import {
 import { getMaxUploadSizeBytes } from "@/lib/upload-limit-server";
 import { formatUploadSizeMB } from "@/lib/upload-limits";
 import { sendShortCourseReceiptReceivedEmail } from "@/lib/mail";
-import { notifyShortCourseStaff } from "@/lib/short-course-notifications";
+import { recordShortCourseActivity, emailShortCourseStaff } from "@/lib/short-course-notifications";
 
 const uploadSchema = z.object({
   fileName: z.string().min(1).max(255),
@@ -32,31 +32,27 @@ const MIME_EXTENSIONS: Record<string, string> = {
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
 };
 
-/**
- * Inline receipt viewer.
- *
- * Receipts are stored in object storage, so without this endpoint
- * staff could see "receipt under review" but never open the file. Students may
- * read their own receipt; staff are scoped by canAccessStudent.
- */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;
     const { error, user } = await requireUser();
     if (error) return error;
 
-    const requested = req.nextUrl.searchParams.get("studentId");
-    const studentId = user.role === "STUDENT" ? user.id : requested;
-    if (!studentId) return new Response("studentId is required", { status: 400 });
+    const enrollmentId = req.nextUrl.searchParams.get("enrollmentId");
+    const legacyStudentId = req.nextUrl.searchParams.get("studentId");
+    if (!enrollmentId && !legacyStudentId && user.role !== "STUDENT") {
+      return new Response("Open this receipt from the Payments page or the receipt review inbox.", { status: 400 });
+    }
 
-    const enrollment = await prisma.shortCourseEnrollment.findUnique({
-      where: { studentId_shortCourseId: { studentId, shortCourseId: id } },
-      include: { student: true },
+    const enrollment = await prisma.shortCourseEnrollment.findFirst({
+      where: {
+        shortCourseId: id,
+        ...(enrollmentId ? { id: enrollmentId } : !legacyStudentId || user.role === "STUDENT" ? {} : { studentId: legacyStudentId }),
+        student: studentScopeWhere(user),
+      },
+      select: { id: true, receiptUrl: true },
     });
     if (!enrollment?.receiptUrl) return new Response("Receipt not found", { status: 404 });
-    if (user.role !== "STUDENT" && !(await canAccessStudent(user, enrollment.student))) {
-      return new Response("Forbidden", { status: 403 });
-    }
 
     try {
       const file = await readStoredFile(enrollment.receiptUrl);
@@ -66,7 +62,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       return new Response(new Uint8Array(file.bytes), {
         headers: {
           "Content-Type": file.contentType,
-          "Content-Disposition": `inline; filename="receipt-${id}.${MIME_EXTENSIONS[file.contentType] ?? "bin"}"`,
+          "Content-Disposition": `inline; filename="receipt-${encodeURIComponent(enrollment.id)}.${MIME_EXTENSIONS[file.contentType] ?? "bin"}"`,
           "Cache-Control": "private, no-store",
           "X-Content-Type-Options": "nosniff",
         },
@@ -94,9 +90,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const { id } = await params;
     const { error, user } = await requireUser();
     if (error) return error;
+    if (user.role !== "STUDENT") return fail("Only students can upload course receipts", 403);
 
     const enrollment = await prisma.shortCourseEnrollment.findUnique({
       where: { studentId_shortCourseId: { studentId: user.id, shortCourseId: id } },
+      include: { shortCourse: { select: { title: true } } },
     });
 
     if (!enrollment) return fail("Not enrolled in this course", 403);
@@ -115,7 +113,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
     const mime = detectMimeFromBase64(base64);
     if (!mime || !isAllowedMimeType(mime)) {
-      return fail("File type not allowed. Allowed: PDF, JPEG, PNG, DOC, DOCX", 415);
+      return fail("File type not allowed. Allowed: PDF, JPEG, PNG, WebP, DOC, DOCX", 415);
     }
 
     const previousReceipt = enrollment.receiptUrl;
@@ -131,33 +129,24 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       throw error;
     }
 
-    let updated: { id: string };
+    const activity = { studentId: user.id, studentName: user.name, studentEmail: user.email, courseTitle: enrollment.shortCourse.title, courseId: id, enrollmentId: enrollment.id, event: "receipt" } as const;
+    let recipients;
     try {
-      const result = await prisma.shortCourseEnrollment.updateMany({
-        where: {
-          studentId: user.id,
-          shortCourseId: id,
-          status: { in: ["pending_payment", "rejected"] },
-        },
-        data: {
-          receiptUrl,
-          status: "pending_approval",
-          approvedAt: null,
-          approvedById: null,
-        },
-      });
-      if (!result.count) {
-        await deleteObject(receiptUrl);
-        return fail("The enrollment status changed. Refresh the page before uploading another receipt.", 409);
-      }
-      updated = await prisma.shortCourseEnrollment.findUniqueOrThrow({
-        where: { studentId_shortCourseId: { studentId: user.id, shortCourseId: id } },
-        select: { id: true },
+      recipients = await prisma.$transaction(async (tx) => {
+        const result = await tx.shortCourseEnrollment.updateMany({
+          where: { id: enrollment.id, status: enrollment.status, receiptUrl: previousReceipt },
+          data: { receiptUrl, status: "pending_approval", approvedAt: null, approvedById: null },
+        });
+        return result.count ? recordShortCourseActivity(tx, activity) : null;
       });
     } catch (error) {
       // Do not leave an orphaned object when the row could not be updated.
       await deleteObject(receiptUrl);
       throw error;
+    }
+    if (!recipients) {
+      await deleteObject(receiptUrl);
+      return fail("The enrollment status changed. Refresh the page before uploading another receipt.", 409);
     }
     await deleteObject(previousReceipt);
 
@@ -165,19 +154,16 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       actorId: user.id,
       action: "upload_receipt",
       entityType: "ShortCourseEnrollment",
-      entityId: updated.id,
+      entityId: enrollment.id,
       after: { fileName, bytes: dataUrlByteLength(base64), mime },
     });
 
-    const course = await prisma.shortCourse.findUnique({ where: { id }, select: { title: true } });
-    if (course) {
-      await Promise.allSettled([
-        sendShortCourseReceiptReceivedEmail(user.email, { studentName: user.name, courseTitle: course.title, courseId: id, enrollmentId: updated.id }),
-        notifyShortCourseStaff({ studentId: user.id, studentName: user.name, studentEmail: user.email, courseTitle: course.title, courseId: id, enrollmentId: updated.id, receiptUploaded: true }),
-      ]);
-    }
+    await Promise.allSettled([
+      sendShortCourseReceiptReceivedEmail(user.email, activity),
+      emailShortCourseStaff(recipients, activity),
+    ]);
 
-    return ok({ id: updated.id }, { status: 201 });
+    return ok({ id: enrollment.id }, { status: 201 });
   } catch (e) {
     return serverError(e);
   }

@@ -1,14 +1,14 @@
 import Link from "next/link";
-import { BookOpen, CalendarDays, GraduationCap, LayoutDashboard, Users, FileText } from "lucide-react";
-import { courseEnrollmentStep } from "@/lib/short-course-workflow";
+import { ArrowLeft, BookOpen, CalendarDays, GraduationCap, LayoutDashboard, Users, FileText } from "lucide-react";
+import { courseEnrollmentStep, myShortCoursesHref } from "@/lib/short-course-workflow";
 
 const items = [
-  { key: "overview", label: "Course overview", suffix: "", icon: LayoutDashboard },
-  { key: "classroom", label: "Classroom", suffix: "/classroom", icon: GraduationCap },
+  { key: "classroom", label: "Classroom", adminLabel: "Dashboard", suffix: "/classroom", icon: LayoutDashboard },
   { key: "sessions", label: "Schedule", suffix: "/classroom/sessions", icon: CalendarDays },
   { key: "materials", label: "Materials", suffix: "/classroom/materials", icon: BookOpen },
-  { key: "edit", label: "Course setup", suffix: "/edit", icon: FileText, adminOnly: true },
   { key: "students", label: "Students", suffix: "/classroom/students", icon: Users, adminOnly: true },
+  { key: "edit", label: "Course details", suffix: "/edit", icon: FileText, adminOnly: true },
+  { key: "overview", label: "Course overview", adminLabel: "Listing preview", suffix: "", icon: GraduationCap },
 ] as const;
 
 export function ShortCourseWorkspaceNav({ courseId, active, isAdmin, hasAccess = false, canPreviewSchedule = false }: {
@@ -24,7 +24,7 @@ export function ShortCourseWorkspaceNav({ courseId, active, isAdmin, hasAccess =
         return (
           <Link key={item.key} href={`/short-courses/${courseId}${item.suffix}`} aria-current={selected ? "page" : undefined}
             className={`inline-flex min-h-11 min-w-0 items-center gap-2 rounded-lg px-3 text-sm font-semibold transition ${selected ? "bg-brand-100 text-brand-800 dark:bg-brand-900 dark:text-brand-100" : "text-ink-muted hover:bg-canvas-subtle hover:text-ink dark:hover:bg-navy-800 dark:hover:text-white"}`}>
-            <Icon className="h-4 w-4" aria-hidden="true" />{item.label}
+            <Icon className="h-4 w-4" aria-hidden="true" />{isAdmin && "adminLabel" in item ? item.adminLabel : item.label}
           </Link>
         );
       })}
@@ -32,10 +32,13 @@ export function ShortCourseWorkspaceNav({ courseId, active, isAdmin, hasAccess =
   );
 }
 
-export function CourseSectionHeader({ eyebrow, title, description }: { eyebrow: string; title: string; description: string }) {
-  return <header data-student-page-heading className="course-heading">
+export function CourseSectionHeader({ eyebrow, title, description, back }: { eyebrow: string; title: string; description: string; back?: "admin" | "student" | "catalog" }) {
+  return <header data-student-page-heading className="course-hub-heading">
     <div>
-      <p className="course-kicker">{eyebrow}</p>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        {back && <Link href={back === "student" ? myShortCoursesHref : "/short-courses"} className="course-title-link inline-flex min-h-11 items-center gap-2 text-sm font-semibold"><ArrowLeft size={16} aria-hidden="true" />{back === "admin" ? "Manage courses" : back === "student" ? "My learning" : "Browse courses"}</Link>}
+        <p className="course-kicker min-w-0 break-words">{eyebrow}</p>
+      </div>
       <h1 className="mt-2 max-w-3xl">{title}</h1>
       <p className="mt-2 max-w-3xl text-sm leading-6 text-ink-muted sm:text-base">{description}</p>
     </div>

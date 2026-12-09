@@ -2,17 +2,25 @@ import { expect as baseExpect, test } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { CONTRAST_JS, METRICS_JS } from "./helpers/visual-audit";
+import type { APIRequestContext } from "@playwright/test";
 
 test.use({ actionTimeout: 20_000 });
 test.describe.configure({ timeout: 240_000 });
 const expect = baseExpect.configure({ timeout: 25_000 });
+
+async function enrollmentNotifications(request: APIRequestContext, enrollmentId: string) {
+  const response = await request.get("/api/notifications?limit=100");
+  expect(response.ok()).toBeTruthy();
+  const payload = await response.json();
+  return (payload.data.data as { title: string; data?: { enrollmentId?: string; href?: string } }[])
+    .filter((notification) => notification.data?.enrollmentId === enrollmentId);
+}
 
 test("admin builds a short course and enrolled student receives its schedule and materials", async ({ page, browser }) => {
   const title = `QA short course ${Date.now()}`;
   const materialTitle = "Week one study guide";
   const meetingLink = "https://meet.example.test/qa-session";
   const materialBytes = Buffer.from("%PDF-1.4\n% short-course material QA\n");
-  const receiptBytes = Buffer.from("%PDF-1.4\n% short-course receipt QA\n");
   let courseId: string | null = null;
   let studentContext: Awaited<ReturnType<typeof browser.newContext>> | null = null;
   mkdirSync(".audit-shots/course-workflow", { recursive: true });
@@ -46,9 +54,9 @@ test("admin builds a short course and enrolled student receives its schedule and
     expect((await page.request.put(`/api/short-courses/${courseId}`, { data: { title } })).status()).toBe(200);
     const savedDraft = await (await page.request.get(`/api/short-courses/${courseId}`)).json();
     expect(savedDraft.data.paymentType).toBe("PAID");
-    await expect(page).toHaveURL(new RegExp("/short-courses/" + courseId + "$"), { timeout: 35_000 });
+    await expect(page).toHaveURL(new RegExp("/short-courses/" + courseId + "/classroom$"), { timeout: 35_000 });
     await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
-    await page.getByRole("link", { name: "Open classroom dashboard" }).click();
+    await expect(page.getByRole("link", { name: "Edit details and publish" })).toBeVisible();
     const adminMetrics = JSON.parse(await page.evaluate(METRICS_JS));
     const adminContrast = JSON.parse(await page.evaluate(CONTRAST_JS));
     expect(adminMetrics).toMatchObject({ overflow: 0, unlabeled: 0, h1: 1, targets: [] });
@@ -77,6 +85,7 @@ test("admin builds a short course and enrolled student receives its schedule and
     await expect(page.getByText("Class session updated.")).toBeVisible();
     await page.getByRole("navigation", { name: "Short course sections" }).getByRole("link", { name: "Materials" }).click();
     await page.getByLabel("Material title").fill(materialTitle);
+    await page.getByLabel("Topic (optional)").fill("Orientation");
     await page.locator("input[type=file]").setInputFiles({ name: "week-one-guide.pdf", mimeType: "application/pdf", buffer: materialBytes });
     const materialResponsePromise = page.waitForResponse((response) => response.url().includes(`/api/short-courses/${courseId}/materials`) && response.request().method() === "POST");
     await page.getByRole("button", { name: "Upload material" }).click();
@@ -84,10 +93,14 @@ test("admin builds a short course and enrolled student receives its schedule and
     expect(materialResponse.status()).toBe(201);
     const materialId = (await materialResponse.json()).data.id as string;
     await expect(page.getByText(materialTitle)).toBeVisible();
+    await page.getByRole("button", { name: `Edit ${materialTitle}`, exact: true }).click();
+    await page.getByLabel("Topic (optional)").fill("Week 1");
+    await page.getByRole("button", { name: "Save material details" }).click();
+    await expect(page.getByText("Material details saved.")).toBeVisible();
 
     await page.getByRole("button", { name: "Publish " + materialTitle, exact: true }).click();
     await expect(page.getByText("Material published for enrolled students.")).toBeVisible();
-    await page.getByRole("navigation", { name: "Short course sections" }).getByRole("link", { name: "Course setup" }).click();
+    await page.getByRole("navigation", { name: "Short course sections" }).getByRole("link", { name: "Course details" }).click();
     const editForm = page.locator("form").filter({ hasText: "Edit short course" });
     await editForm.getByLabel("Course visibility").selectOption("active");
     const publishResponsePromise = page.waitForResponse((response) => response.url().endsWith(`/api/short-courses/${courseId}`) && response.request().method() === "PUT");
@@ -95,7 +108,7 @@ test("admin builds a short course and enrolled student receives its schedule and
     await editForm.getByRole("button", { name: "Publish course" }).click();
     expect((await publishResponsePromise).status()).toBe(200);
 
-    studentContext = await browser.newContext({ storageState: ".auth/student.json", viewport: { width: 390, height: 844 } });
+    studentContext = await browser.newContext({ baseURL: origin, storageState: ".auth/student.json", viewport: { width: 390, height: 844 } });
     const studentPage = await studentContext.newPage();
     const courseApiUrl = `${origin}/api/short-courses/${courseId}`;
     const unpublishedDetails = await studentPage.request.get(courseApiUrl);
@@ -130,7 +143,7 @@ test("admin builds a short course and enrolled student receives its schedule and
     await expect(convertedFee.first()).toHaveAttribute("title", /MYR/);
 
     await studentPage.goto(courseApiUrl.replace("/api/", "/") + "/classroom/sessions");
-    await expect(studentPage.getByText(/Meeting links become available after enrollment/)).toBeVisible();
+    await expect(studentPage.getByRole("main").getByText(/Meeting links become available after enrollment/)).toBeVisible();
     await expect(studentPage.getByRole("link", { name: "Join class" })).toHaveCount(0);
     await studentPage.goto(courseApiUrl.replace("/api/", "/") + "/enroll");
     const [enrollResponse] = await Promise.all([
@@ -139,18 +152,57 @@ test("admin builds a short course and enrolled student receives its schedule and
     ]);
     expect(enrollResponse.status()).toBe(201);
     const enrollmentId = (await enrollResponse.json()).data.id as string;
+    const retry = await studentPage.request.post(`${courseApiUrl}/enroll`);
+    expect(retry.status()).toBe(200);
+    expect((await retry.json()).data).toEqual({ id: enrollmentId, status: "pending_payment" });
+    expect((await enrollmentNotifications(studentPage.request, enrollmentId)).map(({ title }) => title)).toEqual(["Short course enrollment received"]);
     await expect(studentPage.getByRole("heading", { name: "Your request was received" })).toBeVisible();
+    await expect(studentPage.getByText(enrollmentId, { exact: true })).toBeVisible();
     await expect(studentPage.getByText("E2E dummy bank transfer details")).toBeVisible();
     await expect(studentPage.getByRole("link", { name: /Join class/ })).toHaveCount(0);
 
-    const receiptUpload = await studentPage.request.post(`${origin}/api/short-courses/${courseId}/receipt`, {
-      data: { fileName: "qa-receipt.pdf", base64: `data:application/pdf;base64,${receiptBytes.toString("base64")}` },
+    const receiptData = await studentPage.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      const context = canvas.getContext("2d")!;
+      context.fillStyle = "white";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.fillStyle = "black";
+      context.fillText("Test transfer receipt", 20, 30);
+      return canvas.toDataURL("image/png");
     });
+    await studentPage.getByLabel("Receipt file").setInputFiles({ name: "qa-receipt.png", mimeType: "image/png", buffer: Buffer.from(receiptData.split(",")[1], "base64") });
+    const [receiptUpload] = await Promise.all([
+      studentPage.waitForResponse((response) => response.url().endsWith(`/api/short-courses/${courseId}/receipt`) && response.request().method() === "POST"),
+      studentPage.getByRole("button", { name: "Upload receipt", exact: true }).click(),
+    ]);
     expect(receiptUpload.status()).toBe(201);
-    await studentPage.reload();
+    expect((await receiptUpload.json()).data.id).toBe(enrollmentId);
     await expect(studentPage.getByRole("heading", { name: "Your receipt is being reviewed" })).toBeVisible();
+    const receiptHref = `/api/short-courses/${courseId}/receipt?enrollmentId=${enrollmentId}`;
+    await expect(studentPage.getByRole("link", { name: /View receipt/ })).toHaveAttribute("href", receiptHref);
+    const studentReceipt = await studentPage.request.get(receiptHref);
+    expect(studentReceipt.status()).toBe(200);
+    expect(studentReceipt.headers()["content-type"]).toMatch(/^image\//);
+    expect(studentReceipt.headers()["content-disposition"]).toContain(enrollmentId);
+    expect((await studentPage.request.get(`${courseApiUrl}/receipt?enrollmentId=other-enrollment`)).status()).toBe(404);
+    const studentNotices = await enrollmentNotifications(studentPage.request, enrollmentId);
+    expect(studentNotices).toEqual(expect.arrayContaining([expect.objectContaining({ title: "Course receipt received" })]));
+    const reviewHref = `/short-courses/reviews?course=${courseId}&enrollment=${enrollmentId}`;
+    expect(await enrollmentNotifications(page.request, enrollmentId)).toEqual(expect.arrayContaining([
+      expect.objectContaining({ title: "Short-course receipt needs review", data: expect.objectContaining({ href: reviewHref }) }),
+    ]));
+    await page.goto("/payments");
+    const paymentsReceipt = page.getByRole("listitem").filter({ hasText: title }).getByRole("link", { name: "View receipt" });
+    await expect(paymentsReceipt).toHaveAttribute("href", receiptHref);
+    expect(await (await page.request.get(receiptHref)).body()).toEqual(await studentReceipt.body());
+    const agency = await browser.newContext({ baseURL: origin, storageState: ".auth/agency.json" });
+    try {
+      expect((await agency.request.get(receiptHref)).status()).toBe(404);
+    } finally {
+      await agency.close();
+    }
 
-    await page.goto("/short-courses/reviews");
+    await page.goto(reviewHref);
     const reviewRow = page.getByRole("article").filter({ hasText: title });
     await expect(reviewRow).toBeVisible();
     await expect(reviewRow.getByRole("link", { name: "Open receipt" })).toBeVisible();
@@ -160,13 +212,14 @@ test("admin builds a short course and enrolled student receives its schedule and
       reviewRow.getByRole("button", { name: "Reject", exact: true }).click(),
     ]);
     expect(rejection.status()).toBe(200);
+    expect((await enrollmentNotifications(studentPage.request, enrollmentId)).map(({ title }) => title)).toContain("Your course receipt needs an update");
     await studentPage.goto(`${origin}/short-courses?view=mine&progress=attention`);
     const learningCard = studentPage.getByRole("article").filter({ hasText: title });
     await expect(learningCard.getByText("Needs attention")).toBeVisible();
     await learningCard.getByRole("link", { name: "Replace receipt" }).click();
     await expect(studentPage.getByRole("heading", { name: "Your receipt needs an update" })).toBeVisible();
     expect((await studentPage.request.post(`${origin}/api/short-courses/${courseId}/receipt`, {
-      data: { fileName: "replacement-receipt.pdf", base64: `data:application/pdf;base64,${receiptBytes.toString("base64")}` },
+      data: { fileName: "replacement-receipt.png", base64: receiptData },
     })).status()).toBe(201);
     await page.reload();
     const [approvalResponse] = await Promise.all([
@@ -174,12 +227,15 @@ test("admin builds a short course and enrolled student receives its schedule and
       reviewRow.getByRole("button", { name: "Approve", exact: true }).click(),
     ]);
     expect(approvalResponse.status()).toBe(200);
+    expect((await enrollmentNotifications(studentPage.request, enrollmentId)).map(({ title }) => title)).toContain("Classroom access approved");
 
     await studentPage.reload();
     await expect(studentPage.getByRole("heading", { name: "Your place is approved" })).toBeVisible();
     await studentPage.getByRole("link", { name: "Enter classroom" }).click();
     await expect(studentPage.getByText(materialTitle)).toBeVisible();
     await expect(studentPage.getByRole("link", { name: "Join next class" })).toHaveAttribute("href", meetingLink);
+    await studentPage.getByRole("link", { name: "All materials" }).click();
+    await expect(studentPage.getByRole("region", { name: "Week 1" }).getByRole("link", { name: `Download ${materialTitle}` })).toBeVisible();
     await studentPage.getByRole("navigation", { name: "Short course sections" }).getByRole("link", { name: "Schedule" }).click();
     await expect(studentPage.getByRole("link", { name: "Join class" })).toHaveAttribute("href", meetingLink);
     const [calendarDownload] = await Promise.all([
@@ -195,11 +251,17 @@ test("admin builds a short course and enrolled student receives its schedule and
     expect(materialDownload.status()).toBe(200);
     expect(await materialDownload.body()).toEqual(materialBytes);
 
+    await studentPage.goto(`${origin}/short-courses?view=mine`);
+    const agenda = studentPage.getByRole("region", { name: "Upcoming classes" });
+    await expect(agenda.getByRole("link", { name: "Rescheduled orientation", exact: true })).toBeVisible();
+    await expect(agenda.getByRole("link", { name: /Join class.*Rescheduled orientation/ })).toHaveAttribute("href", meetingLink);
+
     await page.goto(`/short-courses/${courseId}/classroom/students`);
     const studentRow = page.getByRole("listitem").filter({ hasText: "Sam Student" });
     await studentRow.getByText("Mark complete", { exact: false }).first().click();
     await studentRow.getByRole("button", { name: "Confirm completion" }).click();
     await expect(studentRow.getByText("Completed", { exact: true })).toBeVisible();
+    expect((await enrollmentNotifications(studentPage.request, enrollmentId)).map(({ title }) => title)).toContain("Short course completed");
     await studentPage.goto(`${origin}/short-courses?view=mine&progress=completed`);
     await expect(learningCard.getByRole("link", { name: "Open classroom" })).toBeVisible();
     expect((await studentPage.request.delete(`${origin}/api/short-courses/${courseId}/enroll`)).status()).toBe(409);
@@ -209,5 +271,34 @@ test("admin builds a short course and enrolled student receives its schedule and
       await studentContext.close();
     }
     if (courseId) await page.request.delete(`${origin}/api/short-courses/${courseId}`, { timeout: 10_000 }).catch(() => {});
+  }
+});
+
+test("a free course grants immediate classroom access and allows withdrawal", async ({ request, browser, baseURL }) => {
+  const created = await request.post("/api/short-courses", { data: {
+    title: "QA free short course", provider: "Portal QA Instructor", category: "PROFESSIONAL",
+    duration: "1 week", fee: 0, deliveryMode: "online", status: "active", paymentType: "FREE",
+  } });
+  expect(created.status()).toBe(201);
+  const courseId = (await created.json()).data.id as string;
+  const endpoint = `/api/short-courses/${courseId}/enroll`;
+  const student = await browser.newContext({ baseURL, storageState: ".auth/student.json" });
+  try {
+    const enrollment = await student.request.post(endpoint);
+    expect(enrollment.status()).toBe(201);
+    const { id, status } = (await enrollment.json()).data;
+    expect(status).toBe("enrolled");
+    expect(await enrollmentNotifications(student.request, id)).toEqual([
+      expect.objectContaining({ title: "Short course enrollment confirmed", data: expect.objectContaining({ href: `/short-courses/${courseId}/classroom` }) }),
+    ]);
+    const page = await student.newPage();
+    await page.goto(`/short-courses/${courseId}/classroom`);
+    await expect(page.getByRole("heading", { name: "Next class" })).toBeVisible();
+    expect((await student.request.delete(endpoint)).status()).toBe(200);
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Classroom access" })).toBeVisible();
+  } finally {
+    await student.close();
+    await request.delete(`/api/short-courses/${courseId}`);
   }
 });

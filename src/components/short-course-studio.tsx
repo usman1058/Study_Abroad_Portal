@@ -42,6 +42,7 @@ export type ShortCourseMaterialInfo = {
   id: string;
   title: string;
   description: string | null;
+  topic: string | null;
   fileName: string;
   contentType: string;
   fileSize: number;
@@ -53,6 +54,8 @@ function formatBytes(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
+
+const blankMaterial = { title: "", description: "", topic: "", published: false };
 
 export function ShortCourseStudio({
   courseId,
@@ -70,7 +73,9 @@ export function ShortCourseStudio({
   const sessionTitleRef = useRef<HTMLInputElement>(null);
   const [editingSession, setEditingSession] = useState<string>();
   const [session, setSession] = useState({ title: "", startsAt: "", endsAt: "", timeZone: "Asia/Kuala_Lumpur", meetingLink: "" });
-  const [material, setMaterial] = useState({ title: "", description: "", published: false });
+  const [material, setMaterial] = useState(blankMaterial);
+  const [editingMaterial, setEditingMaterial] = useState<string>();
+  const materialTitleRef = useRef<HTMLInputElement>(null);
   const [removal, setRemoval] = useState<{ endpoint: string; label: string }>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -135,6 +140,14 @@ export function ShortCourseStudio({
 
   async function addMaterial(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (editingMaterial) {
+      const { title, topic, description } = material;
+      await updateMaterial(editingMaterial, { title, topic, description }, "Material details saved.", () => {
+        setEditingMaterial(undefined);
+        setMaterial(blankMaterial);
+      });
+      return;
+    }
     const file = fileRef.current?.files?.[0];
     if (!file) {
       setError("Choose a study material file first.");
@@ -164,10 +177,10 @@ export function ShortCourseStudio({
         reader.readAsDataURL(prepared.file);
       });
       const result = await uploadWithProgress(`/api/short-courses/${courseId}/materials`, {
-        title: material.title, description: material.description, fileName: prepared.file.name, base64, published: material.published,
+        ...material, fileName: prepared.file.name, base64,
       }, setUploadFraction);
       if (!result.ok) throw new Error(result.error ?? "The study material could not be uploaded.");
-      setMaterial({ title: "", description: "", published: false });
+      setMaterial(blankMaterial);
       if (fileRef.current) fileRef.current.value = "";
       setFeedback(`${prepared.convertedToWebP ? "Image optimized as WebP. " : ""}${material.published ? "Study material uploaded and published for enrolled students." : "Study material uploaded as a draft."}`);
       router.refresh();
@@ -179,23 +192,33 @@ export function ShortCourseStudio({
     }
   }
 
-  async function changeMaterialVisibility(item: ShortCourseMaterialInfo) {
+  async function updateMaterial(id: string, data: Partial<typeof blankMaterial>, message: string, onSuccess?: () => void) {
     setBusy(true);
     setError(null);
     setFeedback(null);
     try {
-      const response = await fetch(`/api/short-courses/${courseId}/materials/${item.id}`, {
-        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ published: !item.published }),
+      const response = await fetch(`/api/short-courses/${courseId}/materials/${id}`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data),
       });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error ?? "Could not update material visibility.");
-      setFeedback(item.published ? "Material returned to drafts." : "Material published for enrolled students.");
+      if (!response.ok) throw new Error(result.error ?? "Could not update the material.");
+      onSuccess?.();
+      setFeedback(message);
       router.refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not update material visibility.");
+      setError(cause instanceof Error ? cause.message : "Could not update the material.");
     } finally {
       setBusy(false);
     }
+  }
+
+  function editMaterial(item: ShortCourseMaterialInfo) {
+    setEditingMaterial(item.id);
+    setError(null);
+    setFeedback(null);
+    setUploadNotice(null);
+    setMaterial({ title: item.title, topic: item.topic ?? "", description: item.description ?? "", published: item.published });
+    materialTitleRef.current?.focus();
   }
 
   async function remove(endpoint: string, label: string) {
@@ -237,7 +260,8 @@ export function ShortCourseStudio({
             <CalendarDays className="h-5 w-5 text-brand-600" aria-hidden="true" />
             <h3 className="font-semibold">Class schedule</h3>
           </div>
-          <form onSubmit={saveSession} aria-busy={busy} className="grid gap-3 sm:grid-cols-2">
+          <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <form onSubmit={saveSession} aria-busy={busy} className="grid gap-3 rounded-xl border border-line p-4 sm:grid-cols-2">
             <div className="sm:col-span-2"><Label htmlFor="session-title">Class or lesson title</Label><Input ref={sessionTitleRef} id="session-title" required maxLength={120} value={session.title} onChange={(e) => setSession({ ...session, title: e.target.value })} placeholder="Week 1: Course introduction" /></div>
             <div><Label htmlFor="session-start">Starts</Label><Input id="session-start" required type="datetime-local" value={session.startsAt} onChange={(e) => setSession({ ...session, startsAt: e.target.value })} /></div>
             <div><Label htmlFor="session-end">Ends</Label><Input id="session-end" required type="datetime-local" value={session.endsAt} onChange={(e) => setSession({ ...session, endsAt: e.target.value })} /></div>
@@ -260,17 +284,20 @@ export function ShortCourseStudio({
               </div>
             ))}
           </div>
+          </div>
         </div>}
 
         {(view === "all" || view === "materials") && <div className="space-y-4 rounded-2xl border border-line bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-900 sm:p-6">
           <div className="flex items-center gap-2">
             <Upload className="h-5 w-5 text-brand-600" aria-hidden="true" />
-            <h3 className="font-semibold">Study materials</h3>
+            <h3 className="font-semibold">{editingMaterial ? "Edit material" : "Add a study file"}</h3>
           </div>
-          <form onSubmit={addMaterial} aria-busy={busy} className="space-y-3">
-            <div><Label htmlFor="material-title">Material title</Label><Input id="material-title" required maxLength={160} value={material.title} onChange={(e) => setMaterial({ ...material, title: e.target.value })} placeholder="Week 1 lecture notes" /></div>
+          <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <form onSubmit={addMaterial} aria-busy={busy} className="space-y-3 rounded-xl border border-line p-4">
+            <div><Label htmlFor="material-title">Material title</Label><Input ref={materialTitleRef} id="material-title" required maxLength={160} value={material.title} onChange={(e) => setMaterial({ ...material, title: e.target.value })} placeholder="Lecture notes" /></div>
+            <div><Label htmlFor="material-topic">Topic (optional)</Label><Input id="material-topic" maxLength={80} list="short-course-material-topics" value={material.topic} onChange={(e) => setMaterial({ ...material, topic: e.target.value })} placeholder="Week 1 · Getting started" /><datalist id="short-course-material-topics">{[...new Set(materials.flatMap((item) => item.topic ? [item.topic] : []))].sort().map((topic) => <option key={topic} value={topic} />)}</datalist></div>
             <div><Label htmlFor="material-description">Description (optional)</Label><Textarea id="material-description" rows={2} maxLength={1000} value={material.description} onChange={(e) => setMaterial({ ...material, description: e.target.value })} /></div>
-            <div><Label htmlFor="material-file">File (PDF, JPEG, PNG, WebP, DOC, DOCX)</Label><Input ref={fileRef} id="material-file" required type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,application/pdf,image/jpeg,image/png,image/webp,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" aria-describedby="material-file-size-help" onChange={(event) => {
+            {!editingMaterial && <div><Label htmlFor="material-file">File (PDF, JPEG, PNG, WebP, DOC, DOCX)</Label><Input ref={fileRef} id="material-file" required type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,application/pdf,image/jpeg,image/png,image/webp,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" aria-describedby="material-file-size-help" onChange={(event) => {
               const selected = event.target.files?.[0];
               setUploadNotice(null);
               setError(selected && selected.size > maxUploadSizeBytes && !canConvertImageToWebP(selected)
@@ -279,11 +306,12 @@ export function ShortCourseStudio({
               if (selected && selected.size > maxUploadSizeBytes && canConvertImageToWebP(selected)) {
                 setUploadNotice(`This image will be resized/compressed to WebP before upload (maximum ${formatUploadSizeMB(maxUploadSizeMB)}).`);
               }
-            }} /><p id="material-file-size-help" className="text-xs text-ink-muted">Maximum file size: {formatUploadSizeMB(maxUploadSizeMB)}. JPG/PNG images are optimized to WebP.</p></div>
-            <label className="flex min-h-9 items-center gap-2 text-sm"><input type="checkbox" checked={material.published} onChange={(e) => setMaterial({ ...material, published: e.target.checked })} /> Publish now so enrolled students can access it</label>
+            }} /><p id="material-file-size-help" className="text-xs text-ink-muted">Maximum file size: {formatUploadSizeMB(maxUploadSizeMB)}. JPG/PNG images are optimized to WebP.</p></div>}
+            {!editingMaterial && <label className="flex min-h-9 items-center gap-2 text-sm"><input type="checkbox" checked={material.published} onChange={(e) => setMaterial({ ...material, published: e.target.checked })} /> Publish now so enrolled students can access it</label>}
             {uploading && <UploadProgress fraction={uploadFraction} />}
-            <Button type="submit" disabled={busy}>{uploading ? "Uploading material…" : "Upload material"}</Button>
+            <div className="flex flex-wrap gap-2"><Button type="submit" disabled={busy}>{editingMaterial ? "Save material details" : uploading ? "Uploading material…" : "Upload material"}</Button>{editingMaterial && <Button type="button" variant="outline" disabled={busy} onClick={() => { setEditingMaterial(undefined); setMaterial(blankMaterial); setError(null); }}>Cancel editing</Button>}</div>
           </form>
+          <div className="min-w-0 space-y-3">
           <label className="flex flex-wrap items-center gap-2 text-sm font-semibold">Material visibility<select value={materialVisibility} onChange={(event) => setMaterialVisibility(event.target.value)} className="h-10 rounded-lg border border-line bg-white px-3 dark:bg-navy-900"><option value="all">All materials</option><option value="draft">Drafts</option><option value="published">Published</option></select></label>
           <div className="divide-y divide-line dark:divide-navy-700">
             {visibleMaterials.length === 0 ? <p className="py-4 text-sm text-ink-muted">No study materials in this view.</p> : visibleMaterials.map((item) => (
@@ -291,17 +319,19 @@ export function ShortCourseStudio({
                 <div className="flex min-w-0 items-start gap-2">
                   <FileText className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true" />
                   <div className="min-w-0">
-                    <p className="font-medium">{item.title}</p>
-                    <p className="text-xs text-ink-muted">{item.fileName} · {formatBytes(item.fileSize)} · {item.published ? "Published" : "Draft"}</p>
+                    <p className="break-words font-medium">{item.title}</p>
+                    <p className="break-words text-xs text-ink-muted">{item.topic ? `${item.topic} · ` : ""}{item.fileName} · {formatBytes(item.fileSize)} · {item.published ? "Published" : "Draft"}</p>
                     {item.description && <p className="mt-1 text-sm text-ink-muted">{item.description}</p>}
                     <a href={`/api/short-courses/${courseId}/materials/${item.id}`} aria-label={`Download ${item.title}`} className="mt-1 inline-flex min-h-8 items-center gap-1 text-sm font-medium text-brand-700 underline dark:text-brand-300"><Download className="h-3.5 w-3.5" aria-hidden="true" /> Download</a>
                   </div>
                 </div>
-                <div className="flex flex-wrap gap-1"><Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void changeMaterialVisibility(item)} aria-label={(item.published ? "Unpublish " : "Publish ") + item.title}>{item.published ? "Unpublish" : "Publish"}</Button><button type="button" disabled={busy} onClick={() => { setError(null); setRemoval({ endpoint: `/api/short-courses/${courseId}/materials/${item.id}`, label: `study material “${item.title}”` }); }} className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-sm text-red-700 hover:bg-red-50 disabled:opacity-50 dark:text-red-300 dark:hover:bg-red-900/30" aria-label={`Remove ${item.title}`}>
+                <div className="flex flex-wrap gap-1"><Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => editMaterial(item)} aria-label={`Edit ${item.title}`}>Edit</Button><Button type="button" variant="outline" size="sm" disabled={busy || editingMaterial === item.id} onClick={() => void updateMaterial(item.id, { published: !item.published }, item.published ? "Material returned to drafts." : "Material published for enrolled students.")} aria-label={(item.published ? "Unpublish " : "Publish ") + item.title}>{item.published ? "Unpublish" : "Publish"}</Button><button type="button" disabled={busy || editingMaterial === item.id} onClick={() => { setError(null); setRemoval({ endpoint: `/api/short-courses/${courseId}/materials/${item.id}`, label: `study material “${item.title}”` }); }} className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-sm text-red-700 hover:bg-red-50 disabled:opacity-50 dark:text-red-300 dark:hover:bg-red-900/30" aria-label={`Remove ${item.title}`}>
                   <Trash2 className="h-4 w-4" aria-hidden="true" /> Remove
                 </button></div>
               </div>
             ))}
+          </div>
+          </div>
           </div>
         </div>}
       </div>

@@ -10,7 +10,7 @@ export default async function NewShortCoursePage() {
   if (!user) redirect("/");
   if (user.role !== "SUPER_ADMIN") redirect("/short-courses");
   return <div className="mx-auto max-w-4xl space-y-5">
-    <nav aria-label="Breadcrumb" className="text-sm text-ink-muted"><Link href="/short-courses" className="hover:text-brand-700 hover:underline">Short courses</Link><span aria-hidden="true"> / New course</span></nav>
+    <nav aria-label="Breadcrumb" className="text-sm text-ink-muted"><Link href="/short-courses" className="course-title-link inline-flex min-h-11 items-center">Manage courses</Link></nav>
     <ShortCourseForm standalone />
   </div>;
 }

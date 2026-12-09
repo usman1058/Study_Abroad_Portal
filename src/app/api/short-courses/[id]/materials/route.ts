@@ -12,6 +12,7 @@ import { formatUploadSizeMB } from "@/lib/upload-limits";
 const materialSchema = z.object({
   title: requiredName(160),
   description: optionalText(1000),
+  topic: optionalText(80),
   fileName: requiredName(255),
   base64: z.string().min(1).max(4_300_000),
   published: z.boolean().default(true),
@@ -64,9 +65,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
           fileSize: file.bytes.byteLength,
           objectRef,
         },
-        select: { id: true, title: true, description: true, fileName: true, contentType: true, fileSize: true, published: true, createdAt: true },
+        select: { id: true, title: true, description: true, topic: true, fileName: true, contentType: true, fileSize: true, published: true, createdAt: true },
       });
-      await logAudit({ actorId: user.id, action: "create", entityType: "ShortCourseMaterial", entityId: material.id, after: { shortCourseId: id, title: material.title, contentType: mime, fileSize: material.fileSize, published: material.published } });
+      await logAudit({ actorId: user.id, action: "create", entityType: "ShortCourseMaterial", entityId: material.id, after: { shortCourseId: id, title: material.title, topic: material.topic, contentType: mime, fileSize: material.fileSize, published: material.published } });
       return ok(material, { status: 201 });
     } catch (dbError) {
       await deleteObject(objectRef);

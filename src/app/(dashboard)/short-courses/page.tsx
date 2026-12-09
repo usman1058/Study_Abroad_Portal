@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowRight, BookOpen, Clock3, GraduationCap, MonitorPlay, Search } from "lucide-react";
+import { ArrowRight, BookOpen, Clock3, GraduationCap, MonitorPlay, Search, WalletCards } from "lucide-react";
 import { currentUser } from "@/lib/session";
 import { prisma } from "@/lib/db";
 import { listShortCourses } from "@/lib/queries";
@@ -12,6 +12,7 @@ import { ResponsiveFilterPanel } from "@/components/responsive-filter-panel";
 import { SHORT_COURSE_CATEGORIES } from "@/lib/constants";
 import { formatDate, humanize } from "@/lib/utils";
 import { courseEnrollmentStep, myShortCoursesHref, trackedCourseStatuses } from "@/lib/short-course-workflow";
+import { ShortCourseLearningOverview } from "@/components/short-course-learning-overview";
 
 export const metadata = { title: "Short courses" };
 
@@ -69,29 +70,35 @@ export default async function ShortCoursesPage({ searchParams }: { searchParams:
   const resetHref = mine ? myShortCoursesHref : catalogHref;
 
   return <div className="course-workspace mx-auto max-w-7xl space-y-6">
-    <header data-student-page-heading className="course-heading">
+    <header data-student-page-heading className="course-hub-heading">
       <div className="min-w-0">
-        <p className="course-kicker"><GraduationCap size={17} aria-hidden="true" /> Learning workspace</p>
-        <h1 className="mt-2">Short courses</h1>
-        <p className="mt-3 max-w-xl text-sm leading-6 text-ink-muted">{isAdmin
-          ? "Publish courses, manage classrooms, and review enrollment requests."
-          : mine ? "Pick up where you left off or take the next step in your enrollment."
-            : "Find a course by topic, delivery format, and fee. Open any course to see its schedule and enrollment steps."}</p>
+        <p className="course-kicker"><GraduationCap size={17} aria-hidden="true" /> Short courses</p>
+        <h1 className="mt-2">{isAdmin ? "Manage courses" : !isStudent ? "Course enrollments" : mine ? "My learning" : "Course catalog"}</h1>
+        <p className="mt-2 max-w-xl text-sm leading-6 text-ink-muted">{isAdmin
+          ? "Create a course, prepare its classroom, and open enrollment when it’s ready."
+          : !isStudent ? "Review submitted receipts for your students and look up published courses."
+            : mine ? "Join your next class, open your course materials, or check your enrollment."
+            : "Find a short course by topic, format, or fee."}</p>
       </div>
-      {isAdmin && <Link href="/short-courses/new" className="portal-primary">+ Create course</Link>}
-      {!isStudent && <Link href="/short-courses/reviews" className="portal-secondary">Review receipts ({pendingReceipts})</Link>}
+      <div className="flex flex-wrap gap-2">
+        {isAdmin && <Link href="/short-courses/new" className="portal-primary">+ Create course</Link>}
+        {!isStudent && <Link href="/short-courses/reviews" className="portal-secondary"><WalletCards size={17} aria-hidden="true" /> Review receipts ({pendingReceipts})</Link>}
+      </div>
     </header>
 
     {isStudent && <nav aria-label="Course catalog views" className="course-tabs">
-      <Link href={catalogHref} aria-current={!mine ? "page" : undefined}>Browse courses</Link>
       <Link href={myShortCoursesHref} aria-current={mine ? "page" : undefined}>My learning <span>{myEnrollments.length}</span></Link>
+      <Link href={catalogHref} aria-current={!mine ? "page" : undefined}>Browse courses</Link>
     </nav>}
 
-    {isAdmin && <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-      {["Published courses", "Draft courses", "Confirmed enrollments"].map((label, index) => <div className="portal-surface p-4" key={label}>
-        <dt className="text-sm text-ink-muted">{label}</dt><dd className="mt-1 text-2xl font-semibold">{adminStats[index]}</dd>
-      </div>)}
-    </dl>}
+    {mine && !progress && <ShortCourseLearningOverview studentId={user.id} />}
+
+    {isAdmin && <nav className="course-tabs" aria-label="Course visibility">
+      <Link href={catalogHref} aria-current={!status ? "page" : undefined}>All courses</Link>
+      <Link href={`${catalogHref}?status=draft`} aria-current={status === "draft" ? "page" : undefined}>Drafts <span>{adminStats[1]}</span></Link>
+      <Link href={`${catalogHref}?status=active`} aria-current={status === "active" ? "page" : undefined}>Published <span>{adminStats[0]}</span></Link>
+      <span className="self-center px-3 text-sm text-ink-muted">{adminStats[2]} confirmed enrollments</span>
+    </nav>}
 
     <form action={catalogHref} method="get" role="search" aria-label="Search short courses" className="portal-surface space-y-4 p-4 sm:p-5">
       {mine && <input type="hidden" name="view" value="mine" />}
@@ -117,11 +124,21 @@ export default async function ShortCoursesPage({ searchParams }: { searchParams:
 
     <section aria-labelledby="course-results-title" className="space-y-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="course-results-title" className="text-xl font-semibold">{mine ? "Your courses" : "Explore courses"}</h2>
+        <h2 id="course-results-title" className="text-xl font-semibold">{isAdmin ? "Course workspace" : mine ? "Your courses" : "Explore courses"}</h2>
         <p className="text-sm text-ink-muted">{results.total} {results.total === 1 ? "course" : "courses"}</p>
       </div>
 
-      {courses.length ? <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+      {courses.length && isAdmin ? <ul className="portal-surface divide-y divide-line px-4 sm:px-6">
+        {courses.map((course) => {
+          const href = `${catalogHref}/${course.id}`;
+          return <li key={course.id} data-short-course-id={course.id} className="grid items-center gap-3 py-4 sm:grid-cols-[minmax(0,1fr)_auto]">
+            <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><Link href={href + "/classroom"} className="course-title-link break-words text-lg font-semibold">{course.title}</Link><Badge tone={course.status === "active" ? "green" : "slate"}>{course.status === "active" ? "Published" : "Draft"}</Badge></div>
+              <p className="mt-1 break-words text-sm text-ink-muted">{course.provider} · {humanize(course.category)} · {humanize(course.deliveryMode)}</p>
+            </div>
+            <div className="flex flex-wrap gap-2"><Link href={href} className="portal-secondary" aria-label={`Preview ${course.title}`}>Preview listing</Link><Link href={href + "/classroom"} className="portal-primary" aria-label={`Manage ${course.title}`}>Manage course <ArrowRight size={16} aria-hidden="true" /></Link></div>
+          </li>;
+        })}
+      </ul> : courses.length ? <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
         {courses.map((course) => {
           const href = catalogHref + "/" + course.id;
           const step = courseEnrollmentStep(course.id, enrollments.get(course.id));
@@ -130,7 +147,7 @@ export default async function ShortCoursesPage({ searchParams }: { searchParams:
             <div className="course-card-intro">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="course-kicker"><BookOpen size={16} aria-hidden="true" /> {humanize(course.category)}</span>
-                {step.status ? <Badge tone={step.tone}>{step.status}</Badge> : isAdmin ? <Badge tone={course.status === "active" ? "green" : "slate"}>{course.status === "active" ? "Published" : "Draft"}</Badge> : null}
+                {step.status && <Badge tone={step.tone}>{step.status}</Badge>}
               </div>
               <h3 className="mt-3 break-words text-xl font-semibold"><Link href={href} className="course-title-link">{course.title}</Link></h3>
               <p className="mt-1 text-sm text-ink-muted">{course.provider}</p>
@@ -144,16 +161,15 @@ export default async function ShortCoursesPage({ searchParams }: { searchParams:
                 <div><dt className="course-fact">Course fee</dt><dd className="mt-1 font-semibold">{course.paymentType === "FREE" ? "Free" : course.fee > 0 ? <FeeDisplay amount={course.fee} /> : "Ask the provider"}</dd></div>
               </dl>
               <div className="mt-auto flex flex-wrap gap-2 border-t border-line pt-4">
-                {isStudent && step.status ? <Link href={step.href} className="portal-primary">{step.label} <ArrowRight size={15} aria-hidden="true" /></Link>
+                {isStudent && step.status && !(course.status !== "active" && enrollments.get(course.id) === "interested") ? <Link href={step.href} className="portal-primary">{step.label} <ArrowRight size={15} aria-hidden="true" /></Link>
                   : <Link href={href} className="portal-primary">View course <ArrowRight size={15} aria-hidden="true" /></Link>}
-                {isAdmin && <Link href={href + "/classroom"} className="portal-secondary">Classroom</Link>}
               </div>
             </div>
           </article>;
         })}
       </div> : <div className="portal-surface space-y-3 p-6 text-center sm:p-10">
         <h3 className="text-lg font-semibold">{activeFilters || q ? "No courses match your search" : mine ? "No enrollments yet" : "No courses are available"}</h3>
-        <p className="text-sm text-ink-muted">{activeFilters || q ? "Try a different keyword or clear your filters." : mine ? "Browse the catalog to find a course you’d like to start." : "Check back for new courses."}</p>
+        <p className="text-sm text-ink-muted">{activeFilters || q ? "Try a different keyword or clear your filters." : isAdmin ? "Create a draft to start building your first course." : mine ? "Browse the catalog to find a course you’d like to start." : "Check back for new courses."}</p>
         {(mine || activeFilters > 0 || q) && <Link href={activeFilters || q ? resetHref : catalogHref} className="portal-secondary">{activeFilters || q ? "Clear search and filters" : "Browse courses"}</Link>}
       </div>}
 

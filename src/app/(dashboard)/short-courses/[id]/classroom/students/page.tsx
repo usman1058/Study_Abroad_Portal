@@ -27,7 +27,7 @@ export default async function ShortCourseStudentsPage({ params, searchParams }: 
   });
 
   return <div className="mx-auto max-w-7xl space-y-5">
-    <CourseSectionHeader eyebrow="Classroom management" title="Student roster" description={"Review enrollments and record course completion for " + course.title + "."} />
+    <CourseSectionHeader back="admin" eyebrow={course.title} title="Student roster" description="Review enrollment status and record course completion." />
     <ShortCourseWorkspaceNav courseId={id} active="students" isAdmin />
     <form className="portal-surface flex flex-wrap items-end gap-3 p-4">
       <label className="course-filter basis-48">Enrollment status<select name="status" className="course-field" defaultValue={statusFilter ?? ""}>

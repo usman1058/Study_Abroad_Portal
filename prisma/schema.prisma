@@ -541,6 +541,7 @@ model ShortCourseMaterial {
   uploadedBy    User?       @relation("ShortCourseMaterialUploader", fields: [uploadedById], references: [id], onDelete: SetNull)
   title         String
   description   String?
+  topic         String?
   fileName      String
   contentType   String
   fileSize      Int

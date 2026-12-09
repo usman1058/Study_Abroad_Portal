@@ -8,7 +8,7 @@ import { UploadReceipt } from "@/components/upload-receipt";
 import { Badge } from "@/components/ui/badge";
 import { CourseSectionHeader } from "@/components/short-course-workspace-nav";
 import { CancelCourseEnrollment } from "@/components/cancel-course-enrollment";
-import { canCancelCourse, canEnterClassroom, courseEnrollmentStep, myShortCoursesHref } from "@/lib/short-course-workflow";
+import { canCancelCourse, canEnterClassroom, courseEnrollmentStep, myShortCoursesHref, shortCourseReceiptHref } from "@/lib/short-course-workflow";
 import { toNum } from "@/lib/utils";
 
 export const metadata = { title: "Enrollment status" };
@@ -65,14 +65,14 @@ export default async function ShortCourseEnrollmentConfirmationPage({ params }: 
           </div>
           <div className="border-t border-line pt-4">
             <h3 className="mb-2 font-semibold">{status === "rejected" ? "Upload a replacement receipt" : "Upload your payment receipt"}</h3>
-            <p className="mb-3 text-sm text-ink-muted">Upload only after you have paid. Classroom access opens after staff review.</p>
+            <p className="mb-3 text-sm text-ink-muted">After paying, upload a screenshot or photo of your receipt. Staff will review it to confirm classroom access.</p>
             <UploadReceipt shortCourseId={id} />
           </div>
         </section>}
 
         {status === "pending_approval" && <section className="portal-surface space-y-3 p-5">
           <h2 className="text-lg font-semibold">Receipt submitted</h2><p className="text-sm leading-6 text-ink-muted">Staff will send their decision to <strong className="break-all">{user.email}</strong>. You can return to My learning to check the status.</p>
-          {enrollment.receiptUrl && <a href={"/api/short-courses/" + encodeURIComponent(id) + "/receipt"} target="_blank" rel="noreferrer" className="portal-secondary"><FileCheck2 size={16} aria-hidden="true" /> View receipt <span className="sr-only">(opens in a new tab)</span></a>}
+          {enrollment.receiptUrl && <a href={shortCourseReceiptHref(id, enrollment.id)} target="_blank" rel="noreferrer" className="portal-secondary"><FileCheck2 size={16} aria-hidden="true" /> View receipt <span className="sr-only">(opens in a new tab)</span></a>}
         </section>}
 
         {approved && <section className="portal-surface flex flex-wrap items-center justify-between gap-4 p-5">

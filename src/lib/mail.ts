@@ -279,7 +279,9 @@ export async function sendShortCourseEnrollmentEmail(to: string, { studentName, 
 }
 
 export async function sendShortCourseStaffEmail(to: string, { studentName, studentEmail, courseTitle, courseId, enrollmentId, receiptUploaded = false }: { studentName: string; studentEmail: string; courseTitle: string; courseId: string; enrollmentId: string; receiptUploaded?: boolean }): Promise<"sent" | "logged"> {
-  const url = `${appUrl()}/short-courses/${encodeURIComponent(courseId)}/classroom`;
+  const url = receiptUploaded
+    ? `${appUrl()}/short-courses/reviews?${new URLSearchParams({ course: courseId, enrollment: enrollmentId })}`
+    : `${appUrl()}/short-courses/${encodeURIComponent(courseId)}`;
   const heading = receiptUploaded ? "A short-course receipt needs review" : "A student requested a short-course place";
   return sendMail(to, `${receiptUploaded ? "Receipt review" : "New enrollment"} · ${courseTitle}`, [`${studentName} (${studentEmail}) ${receiptUploaded ? "uploaded a payment receipt" : "requested a place"} in ${courseTitle}.`, `Enrollment: ${enrollmentId}`, `Open course workspace: ${url}`, `— ${COMPANY_NAME}`].join("\n"), emailHtml({ heading, preheader: `${studentName} · ${courseTitle}`, body: `<p><strong>${escapeHtml(studentName)}</strong> (${escapeHtml(studentEmail)}) ${receiptUploaded ? "uploaded a payment receipt that needs review" : "submitted an enrollment request"} for <strong>${escapeHtml(courseTitle)}</strong>.</p><p>Enrollment reference: <strong>${escapeHtml(enrollmentId)}</strong></p>`, buttonLabel: "Open course workspace", buttonUrl: url}));
 }

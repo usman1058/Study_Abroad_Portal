@@ -27,7 +27,7 @@ export default async function ShortCourseSessionsPage({ params }: { params: Prom
   const sessions: ShortCourseSessionInfo[] = sessionRows.map((session) => ({ id: session.id, title: session.title, startsAt: session.startsAt.toISOString(), endsAt: session.endsAt.toISOString(), timeZone: session.timeZone, meetingLink: isAdmin ? session.meetingLink : hasClassAccess ? session.meetingLink || course.meetingLink : null }));
   const now = Date.now();
   return <div className="mx-auto max-w-7xl space-y-5 sm:space-y-6">
-    <CourseSectionHeader eyebrow="Classroom · Schedule" title={`${course.title} schedule`} description="See class dates in the course time zone, add sessions to your calendar, and open meeting links when your enrollment is confirmed." />
+    <CourseSectionHeader back={isAdmin ? "admin" : hasClassAccess ? "student" : "catalog"} eyebrow={course.title} title="Class schedule" description={isAdmin ? "Set class times and meeting links, then review the schedule students will see." : "See upcoming and past classes in their scheduled time zones."} />
     <ShortCourseWorkspaceNav courseId={id} active="sessions" isAdmin={isAdmin} hasAccess={hasClassAccess} canPreviewSchedule />
     {isAdmin ? <><ShortCourseStudio courseId={id} sessions={sessions} materials={[]} view="sessions" />{sessions.length > 0 && <CourseSessionCalendar sessions={sessions} canJoin referenceTime={now} />}</> : <>
       {!hasClassAccess && <CourseAccessNotice courseId={id} status={enrollment?.status} description="Meeting links become available after enrollment confirmation." />}

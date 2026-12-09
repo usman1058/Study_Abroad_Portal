@@ -67,6 +67,7 @@ export function ShortCourseForm({ initial, standalone = false }: Props) {
     bankDetails: initial?.bankDetails ?? "",
     status: initial?.status ?? "draft",
   });
+  const backHref = initial?.id ? `/short-courses/${initial.id}/classroom` : "/short-courses";
 
   useEffect(() => {
     if (feeCurrency === currency) return;
@@ -150,7 +151,10 @@ export function ShortCourseForm({ initial, standalone = false }: Props) {
       }
       setFeedback(initial?.id ? "Short course changes saved." : form.status === "active" ? "Short course published." : "Short course saved as a draft.");
       if (standalone) {
-        startNavigation(() => router.push(`/short-courses/${initial?.id ?? json.data?.id ?? json.id}`));
+        startNavigation(() => {
+          router.push(`/short-courses/${initial?.id ?? json.data?.id ?? json.id}/classroom`);
+          router.refresh();
+        });
       } else {
         setOpen(false);
         router.refresh();
@@ -168,14 +172,14 @@ export function ShortCourseForm({ initial, standalone = false }: Props) {
   </div>;
 
   return (
-    <form id="short-course-form" aria-labelledby="short-course-form-heading" aria-busy={loading || navigating} onSubmit={submit} className="space-y-6 rounded-2xl border border-line bg-white p-5 shadow-sm sm:p-7 dark:border-navy-700 dark:bg-navy-900">
-      <div className="flex items-start justify-between gap-3 border-b border-line pb-5 dark:border-navy-700">
+    <form id="short-course-form" aria-labelledby="short-course-form-heading" aria-busy={loading || navigating} onSubmit={submit} className="space-y-5">
+      <div data-student-page-heading className="course-hub-heading">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-brand-700 dark:text-brand-300">Short course setup</p>
-          <h1 id="short-course-form-heading" className="mt-1 text-2xl font-bold">{initial?.id ? "Edit short course" : "Create a short course"}</h1>
-          <p className="mt-1 text-sm text-ink-muted">Organize course details, delivery, and enrollment before publishing.</p>
+          <p className="course-kicker">Course details</p>
+          <h1 id="short-course-form-heading" className="mt-1">{initial?.id ? "Edit short course" : "Create a short course"}</h1>
+          <p className="mt-1 text-sm text-ink-muted">{initial?.id ? "Update the listing, payment instructions, and enrollment visibility." : "Save a draft to open the course dashboard and start adding classes and materials."}</p>
         </div>
-        <button type="button" onClick={() => router.push("/short-courses")} className="inline-flex min-h-10 items-center rounded-lg border border-line-strong px-3 text-sm font-semibold hover:bg-canvas-subtle dark:border-navy-700 dark:hover:bg-navy-800">Cancel</button>
+        <button type="button" onClick={() => router.push(backHref)} className="portal-secondary">Cancel</button>
       </div>
       {error && <div role="alert" aria-live="assertive" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-200">{error}</div>}
       <fieldset className="rounded-xl border border-line p-4 sm:p-5 dark:border-navy-700"><legend className="px-2 text-base font-semibold">Course identity</legend><div className="grid gap-4 sm:grid-cols-2">
@@ -271,7 +275,7 @@ export function ShortCourseForm({ initial, standalone = false }: Props) {
       </section>
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={loading || navigating}>{navigating ? "Opening course…" : loading ? "Saving…" : form.status === "active" ? (initial?.status === "active" ? "Save course" : "Publish course") : "Save draft"}</Button>
-        <Button type="button" variant="outline" onClick={() => router.push("/short-courses")}>Cancel</Button>
+        <Button type="button" variant="outline" onClick={() => router.push(backHref)}>Cancel</Button>
       </div>
     </form>
   );

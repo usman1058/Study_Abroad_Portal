@@ -48,17 +48,16 @@ export default async function ShortCourseDetailPage({ params }: { params: Promis
 
   return <div className="course-workspace mx-auto max-w-7xl space-y-5">
     <nav aria-label="Back to courses" className="flex flex-wrap gap-3">
-      <Link href="/short-courses" className="portal-secondary">Browse courses</Link>
+      <Link href="/short-courses" className="portal-secondary">{isAdmin ? "Manage courses" : "Browse courses"}</Link>
       {isStudent && <Link href={myShortCoursesHref} className="portal-secondary">My learning</Link>}
     </nav>
 
-    <CourseSectionHeader eyebrow={humanize(course.category) + " · " + course.provider} title={course.title}
-      description={isAdmin ? "Review the course students see, then manage scheduling, publishing, and enrollments." : "Check what the course covers, when it starts, and how to enroll."} />
+    <CourseSectionHeader eyebrow={(isAdmin ? "Listing preview · " : "") + humanize(course.category)} title={course.title} description={course.provider} />
     {(isAdmin || isStudent) && <ShortCourseWorkspaceNav courseId={id} active="overview" isAdmin={isAdmin} hasAccess={hasAccess} canPreviewSchedule={isStudent && canStart} />}
 
-    <dl className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
-      {facts.map(({ label, value, icon: Icon }) => <div key={label} className="portal-surface flex min-w-0 items-center gap-3 p-4">
-        <span className="course-icon"><Icon size={19} aria-hidden="true" /></span>
+    <dl className="grid grid-cols-2 gap-3 2xl:grid-cols-4">
+      {facts.map(({ label, value, icon: Icon }) => <div key={label} className="portal-surface flex min-w-0 items-center gap-3 p-3 sm:p-4">
+        <span className="hidden sm:block"><span className="course-icon"><Icon size={19} aria-hidden="true" /></span></span>
         <div className="min-w-0"><dt className="text-xs font-medium text-ink-muted">{label}</dt><dd className="mt-1 break-words font-semibold">{value}</dd></div>
       </div>)}
     </dl>

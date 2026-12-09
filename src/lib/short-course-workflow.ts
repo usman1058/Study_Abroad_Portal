@@ -1,6 +1,10 @@
 export const myShortCoursesHref = "/short-courses?view=mine";
 export const trackedCourseStatuses = ["pending_payment", "pending_approval", "rejected", "enrolled", "completed", "interested"];
 
+export function shortCourseReceiptHref(courseId: string, enrollmentId: string) {
+  return `/api/short-courses/${encodeURIComponent(courseId)}/receipt?${new URLSearchParams({ enrollmentId })}`;
+}
+
 export function canEnterClassroom(status?: string | null) {
   return status === "enrolled" || status === "completed";
 }

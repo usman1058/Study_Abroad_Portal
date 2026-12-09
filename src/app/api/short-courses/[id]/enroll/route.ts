@@ -4,7 +4,7 @@ import { ok, fail, requireUser, serverError } from "@/lib/api";
 import { logAudit } from "@/lib/audit";
 import { deleteObject } from "@/lib/storage";
 import { sendShortCourseEnrollmentEmail } from "@/lib/mail";
-import { notifyShortCourseStaff } from "@/lib/short-course-notifications";
+import { emailShortCourseStaff, recordShortCourseActivity } from "@/lib/short-course-notifications";
 import { canCancelCourse } from "@/lib/short-course-workflow";
 
 type Params = { params: Promise<{ id: string }> };
@@ -23,38 +23,32 @@ export async function POST(_req: NextRequest, { params }: Params) {
 
     if (!course || course.status !== "active") return fail("Course not found", 404);
 
-    const existing = await prisma.shortCourseEnrollment.findUnique({
-      where: { studentId_shortCourseId: { studentId: user.id, shortCourseId: id } },
-    });
-
     const status = course.paymentType === "FREE" ? "enrolled" : "pending_payment";
-    let enrollment: { id: string; status: string };
-    if (existing) {
-      if (!["interested", "withdrawn"].includes(existing.status)) return ok({ id: existing.id, status: existing.status });
-      const reset = await prisma.shortCourseEnrollment.updateMany({
-        where: { id: existing.id, status: existing.status },
-        data: { status, enrolledAt: new Date(), approvedAt: null, approvedById: null, receiptUrl: null },
-      });
-      if (!reset.count) return fail("Enrollment changed. Refresh to see your current status.", 409);
-      enrollment = { id: existing.id, status };
-      await deleteObject(existing.receiptUrl);
-    } else {
-      const created = await prisma.shortCourseEnrollment.createMany({
-        data: { studentId: user.id, shortCourseId: id, status },
-        skipDuplicates: true,
-      });
-      enrollment = await prisma.shortCourseEnrollment.findUniqueOrThrow({
-        where: { studentId_shortCourseId: { studentId: user.id, shortCourseId: id } },
-        select: { id: true, status: true },
-      });
-      if (!created.count) return ok(enrollment);
-    }
+    const activity = { studentId: user.id, studentName: user.name, studentEmail: user.email, courseTitle: course.title, courseId: id, event: status } as const;
+    const where = { studentId_shortCourseId: { studentId: user.id, shortCourseId: id } };
+    const outcome = await prisma.$transaction(async (tx) => {
+      const existing = await tx.shortCourseEnrollment.findUnique({ where, select: { id: true, status: true, receiptUrl: true } });
+      const changed = existing
+        ? await tx.shortCourseEnrollment.updateMany({
+          where: { id: existing.id, status: { in: ["interested", "withdrawn"] } },
+          data: { status, enrolledAt: new Date(), approvedAt: null, approvedById: null, receiptUrl: null },
+        })
+        : await tx.shortCourseEnrollment.createMany({ data: { studentId: user.id, shortCourseId: id, status }, skipDuplicates: true });
+      const enrollment = await tx.shortCourseEnrollment.findUnique({ where, select: { id: true, status: true } });
+      if (!enrollment) return null;
+      const recipients = changed.count ? await recordShortCourseActivity(tx, { ...activity, enrollmentId: enrollment.id }) : null;
+      return { enrollment, recipients, previousReceipt: existing?.receiptUrl };
+    });
+    if (!outcome) return fail("Enrollment changed. Refresh to see your current status.", 409);
+    const { enrollment, recipients, previousReceipt } = outcome;
+    if (!recipients) return ok(enrollment);
+    await deleteObject(previousReceipt);
 
     await logAudit({ actorId: user.id, action: "create", entityType: "ShortCourseEnrollment", entityId: enrollment.id, after: { shortCourseId: id, status: enrollment.status } });
 
     await Promise.allSettled([
       sendShortCourseEnrollmentEmail(user.email, { studentName: user.name, courseTitle: course.title, courseId: id, enrollmentId: enrollment.id, status }),
-      notifyShortCourseStaff({ studentId: user.id, studentName: user.name, studentEmail: user.email, courseTitle: course.title, courseId: id, enrollmentId: enrollment.id }),
+      emailShortCourseStaff(recipients, { ...activity, enrollmentId: enrollment.id }),
     ]);
 
     return ok(enrollment, { status: 201 });

@@ -6,7 +6,7 @@ const STUDENT_PAGES: [string, string][] = [
   ["/apply", "Start an application"],
   ["/programs", "Programs"],
   ["/scholarships", "Scholarships"],
-  ["/short-courses", "Short courses"],
+  ["/short-courses", "Course catalog"],
   ["/my-shortlist", "My shortlist"],
   ["/messages", "Messages"],
   ["/documents", "My documents"],

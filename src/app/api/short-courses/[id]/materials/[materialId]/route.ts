@@ -4,8 +4,16 @@ import { fail, ok, requireUser, serverError } from "@/lib/api";
 import { logAudit } from "@/lib/audit";
 import { isAllowedMimeType } from "@/lib/utils";
 import { deleteObject, readStoredFile, StorageError } from "@/lib/storage";
+import { optionalText, requiredName } from "@/lib/validation";
 
 type Params = { params: Promise<{ id: string; materialId: string }> };
+
+const updateMaterialSchema = z.object({
+  published: z.boolean().optional(),
+  title: requiredName(160).optional(),
+  description: optionalText(1000),
+  topic: optionalText(80),
+}).refine((data) => Object.values(data).some((value) => value !== undefined), "Choose a field to update.");
 
 export async function GET(_req: Request, { params }: Params) {
   try {
@@ -53,8 +61,8 @@ export async function PATCH(req: Request, { params }: Params) {
     const { error, user } = await requireUser();
     if (error) return error;
     if (user.role !== "SUPER_ADMIN") return fail("Only the portal owner can publish course materials", 403);
-    const parsed = z.object({ published: z.boolean() }).safeParse(await req.json().catch(() => null));
-    if (!parsed.success) return fail("Choose a material visibility.", 422);
+    const parsed = updateMaterialSchema.safeParse(await req.json().catch(() => null));
+    if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Invalid material details.", 422);
     const { count } = await prisma.shortCourseMaterial.updateMany({ where: { id: materialId, shortCourseId: id }, data: parsed.data });
     if (!count) return fail("Material not found", 404);
     await logAudit({ actorId: user.id, action: "update", entityType: "ShortCourseMaterial", entityId: materialId, after: parsed.data });
