@@ -23,7 +23,9 @@
 .location svg, .facts svg { width: .85rem; height: .85rem; flex: 0 0 auto; color: var(--public-green); }
 .tags { display: flex; flex-wrap: wrap; gap: .3rem; margin-bottom: .65rem; }
 .tags a { display: inline-block; }
-.card a:hover { text-decoration: underline; text-underline-offset: .16rem; }
+.card a { text-decoration: none; }
+.card :is(h3, .university, .field) a { transition: color .18s; }
+.card :is(h3, .university, .field) a:is(:hover,:focus-visible) { color: var(--public-green); }
 .card a.level:hover { border-color: var(--public-green); background: var(--public-leaf); }
 .facts { display: grid; grid-template-columns: 1fr 1fr; gap: .65rem; margin-top: auto; border-radius: .55rem; padding: .65rem; background: #f2f5ec; line-height: 1.35; }
 .facts dt { display: flex; align-items: center; gap: .28rem; color: var(--public-muted); font-size: .72rem; }

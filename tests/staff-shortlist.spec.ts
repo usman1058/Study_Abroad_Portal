@@ -10,7 +10,7 @@ test("staff can export several courses and start an application from a student's
   await page.goto("/programs?perPage=6");
   await page.getByRole("checkbox", { name: "Select " + programName }).check();
   await page.getByRole("checkbox", { name: "Select " + secondProgramName }).check();
-  const student = page.getByRole("combobox", { name: "Student for shortlist" });
+  const student = page.getByRole("combobox", { name: "Choose a student for program shortlists" });
   await student.selectOption({ label: "Sam Student · student@studyabroad.test" });
   const studentId = await student.inputValue();
   const downloaded = page.waitForEvent("download");
@@ -41,23 +41,46 @@ test("staff can export several courses and start an application from a student's
   expect((await invalidPassport.json()).error).toMatch(/more than one year/i);
   const unknownStudent = await request.get("/api/shortlist?studentId=invalid-student");
   expect(unknownStudent.status()).toBe(404);
+  const shortlistPdf = await request.get(`/api/shortlist/${studentId}/pdf`);
+  expect(shortlistPdf.status()).toBe(200);
+  expect((await shortlistPdf.body()).toString("latin1").match(/\/Type \/Page\b/g)?.length).toBeGreaterThanOrEqual(2);
 });
 
-test("agency and counselor profiles include a reusable program PDF logo", async ({ page, request }, testInfo) => {
-  test.skip(testInfo.project.name === "manager", "Company PDF branding belongs to agencies and counselors.");
-  const logo = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aN9sAAAAASUVORK5CYII=", "base64");
+test("partner PDF exports use the company logo and have a separate cover", async ({ page, request }) => {
   await page.goto("/profile");
+  const logo = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 96;
+    canvas.height = 32;
+    const context = canvas.getContext("2d")!;
+    context.fillStyle = "#164e3e";
+    context.fillRect(0, 0, 96, 32);
+    context.fillStyle = "white";
+    context.fillText("Test logo", 10, 20);
+    return canvas.toDataURL("image/png").split(",")[1];
+  });
   const saved = page.waitForResponse((response) => response.url().endsWith("/api/profile") && response.request().method() === "PUT");
-  await page.getByLabel(/Company logo/).setInputFiles({ name: "agency-logo.png", mimeType: "image/png", buffer: logo });
+  await page.getByLabel(/Company logo/).setInputFiles({ name: "agency-logo.png", mimeType: "image/png", buffer: Buffer.from(logo, "base64") });
   await expect(page.getByRole("button", { name: "Remove logo", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Save profile" }).click();
   expect((await saved).status()).toBe(200);
   try {
     const catalog = await request.get("/api/public/programs");
     const programIds = (await catalog.json()).programs.slice(0, 2).map(({ id }: { id: string }) => id);
-    const pdf = await request.post("/api/programs/pdf-bulk", { data: { programIds } });
-    expect(pdf.status()).toBe(200);
-    expect((await pdf.body()).toString("latin1")).toContain("/Subtype /Image");
+    const exports = [
+      await request.post("/api/programs/pdf-bulk", { data: { programIds } }),
+      await request.get(`/api/programs/${programIds[0]}/pdf`),
+      await request.get("/api/short-courses/ielts-prep/pdf"),
+    ];
+    for (const [index, pdf] of exports.entries()) {
+      expect(pdf.status()).toBe(200);
+      const document = (await pdf.body()).toString("latin1");
+      const pages = document.match(/\/Type \/Page\b/g)?.length ?? 0;
+      expect(pages).toBeGreaterThanOrEqual(2);
+      if (index === 2) expect(pages).toBe(2);
+      expect(document.match(/\/MediaBox \[0 0 595\.28\d* 841\.89\d*\]/g)).toHaveLength(pages);
+      expect(document).toMatch(/\/Subtype \/Image[\s\S]{0,120}\/Width 96\s+\/Height 32\b/);
+    }
   } finally {
     await request.put("/api/profile", { data: { companyLogo: "" } });
   }

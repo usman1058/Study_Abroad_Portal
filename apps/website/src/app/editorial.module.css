@@ -37,7 +37,8 @@
 .card:hover, .card:focus-within { border-color: #789887; box-shadow: 0 14px 27px -25px var(--public-green-deep); }
 .cardBody { display: flex; min-width: 0; flex: 1; flex-direction: column; align-items: flex-start; padding: clamp(.9rem, 2.8vw, 1.45rem); overflow-wrap: anywhere; }
 .cardBody h3 { margin-top: .65rem; font: 400 clamp(1.55rem, 2.65vw, 2.2rem)/1.08 var(--public-editorial); letter-spacing: -.04em; }
-.cardBody h3 a:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .13em; }
+.cardBody h3 a { text-decoration: none; transition: color .18s; }
+.cardBody h3 a:is(:hover,:focus-visible) { color: var(--public-green); }
 .excerpt { margin-block: .6rem .8rem; color: var(--public-muted); font-size: .9rem; line-height: 1.55; }
 .cardTail { display: flex; width: 100%; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem .5rem; margin-top: auto; padding-top: .5rem; border-top: 1px solid var(--public-line); color: var(--public-muted); font-size: .8rem; }
 .cardTail a { font-size: .8rem; }
@@ -70,7 +71,7 @@
 .contentsRail { min-width: 0; }
 .desktopContents { display: none; }
 .contentsList { display: grid; gap: .1rem; margin-top: .5rem; }
-.contentsList a { display: block; min-height: 2.35rem; padding: .35rem .4rem; border-left: 2px solid var(--public-line); color: var(--public-muted); font-size: .84rem; line-height: 1.35; overflow-wrap: anywhere; }
+.contentsList a { display: block; min-height: 2.35rem; padding: .35rem .4rem; border-left: 2px solid var(--public-line); color: var(--public-muted); font-size: .84rem; line-height: 1.35; text-decoration: none; overflow-wrap: anywhere; }
 .contentsList a:hover, .contentsList a:focus-visible { border-color: var(--public-green); background: var(--public-leaf); color: var(--public-green-deep); }
 .contentsList [data-depth="3"], .contentsList [data-depth="4"] { margin-inline-start: .6rem; }
 .progress { position: fixed; z-index: 39; top: 4.31rem; inset-inline: 0; height: 3px; background: var(--public-green); transform: scaleX(0); transform-origin: left; pointer-events: none; }
@@ -79,13 +80,14 @@
 .bodyText h2 { padding-top: .8rem; border-top: 1px solid var(--public-line); }
 .bodyText h3 { font-size: clamp(1.45rem, 3vw, 2rem); }
 .bodyText h4 { font-size: 1.35rem; }
-.bodyText :is(h2, h3, h4):target { text-decoration: underline var(--public-lime); text-underline-offset: .16em; }
+.bodyText :is(h2, h3, h4):target { background: var(--public-leaf); border-radius: .25rem; }
 .bodyText ul, .bodyText ol { padding-inline-start: 1.5rem; }
 .bodyText ul { list-style: disc; }
 .bodyText ol { list-style: decimal; }
 .bodyText li + li { margin-top: .42rem; }
 .bodyText li::marker { color: var(--public-green); }
-.bodyText a { color: var(--public-green); font-weight: 650; text-decoration: underline; text-underline-offset: .17em; }
+.bodyText a { border-radius: .2em; padding-inline: .15em; color: var(--public-green-deep); background: var(--public-leaf); font-weight: 700; text-decoration: none; transition: color .18s, background-color .18s; }
+.bodyText a:is(:hover,:focus-visible) { color: white; background: var(--public-green-deep); }
 .bodyText blockquote { padding: .9rem 1.1rem; border-left: 4px solid var(--public-green); border-radius: 0 .6rem .6rem 0; background: #edf3e7; font-family: var(--public-editorial); font-size: 1.2em; }
 .bodyText code { border-radius: .2rem; background: #eaf1e5; padding: .08em .18em; font-size: .88em; }
 .bodyText figure { overflow: hidden; border: 1px solid var(--public-line); border-radius: .85rem; background: var(--public-paper); }
@@ -93,7 +95,7 @@
 .bodyText figcaption { padding: .55rem .8rem; color: var(--public-muted); font-size: .82rem; }
 .paragraph { white-space: pre-line; }
 .sectionList { display: grid; gap: .62rem; margin-top: .7rem; }
-.sectionList a { display: flex; min-height: 2.75rem; align-items: center; justify-content: space-between; gap: .65rem; }
+.sectionList a { display: flex; min-height: 2.75rem; align-items: center; justify-content: space-between; gap: .65rem; text-decoration: none; }
 .sectionList a svg { flex-shrink: 0; }
 .empty { text-align: center; }
 .empty > div { justify-content: center; }

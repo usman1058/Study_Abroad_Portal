@@ -43,8 +43,7 @@ test("admin builds a short course and enrolled student receives its schedule and
     await courseForm.getByLabel("Payment Type").selectOption("PAID");
     await courseForm.getByLabel("Payment instructions").fill("E2E dummy bank transfer details");
     await courseForm.getByLabel("Class schedule overview").fill("Weekly live online classes");
-    await courseForm.getByLabel("Course meeting link (optional)").fill(meetingLink);
-    await courseForm.getByLabel("Description").fill("A short test course used to verify the complete learning workflow.");
+    await courseForm.getByLabel("Description and curriculum").fill("A short test course for the learning workflow.\n\n## What you will learn\n- Build and test a project.");
 
     const createResponsePromise = page.waitForResponse((response) => response.url().endsWith("/api/short-courses") && response.request().method() === "POST");
     await courseForm.getByRole("button", { name: "Save draft" }).click();
@@ -69,7 +68,6 @@ test("admin builds a short course and enrolled student receives its schedule and
     await page.getByLabel("Starts").fill(date + "T09:30");
     await page.getByLabel("Ends").fill(date + "T10:30");
     await page.getByLabel("Class time zone").fill("Asia/Kuala_Lumpur");
-    await page.getByLabel("Meeting link (optional)").fill(meetingLink);
     const sessionResponsePromise = page.waitForResponse((response) => response.url().includes(`/api/short-courses/${courseId}/sessions`) && response.request().method() === "POST");
     await page.getByRole("button", { name: "Add class session" }).click();
     expect((await sessionResponsePromise).status()).toBe(201);
@@ -131,6 +129,8 @@ test("admin builds a short course and enrolled student receives its schedule and
     expect((await currencySave).status()).toBe(200);
 
     await studentPage.goto(`${origin}/short-courses/${courseId}`);
+    await expect(studentPage.getByRole("heading", { name: "What you will learn" })).toBeVisible();
+    await expect(studentPage.getByRole("listitem").filter({ hasText: "Build and test a project." })).toBeVisible();
     await expect(studentPage.getByRole("heading", { level: 1, name: title })).toBeVisible();
     const studentMetrics = JSON.parse(await studentPage.evaluate(METRICS_JS));
     const studentContrast = JSON.parse(await studentPage.evaluate(CONTRAST_JS));
@@ -233,6 +233,17 @@ test("admin builds a short course and enrolled student receives its schedule and
     await expect(studentPage.getByRole("heading", { name: "Your place is approved" })).toBeVisible();
     await studentPage.getByRole("link", { name: "Enter classroom" }).click();
     await expect(studentPage.getByText(materialTitle)).toBeVisible();
+    await expect(studentPage.getByText("A meeting link has yet to be posted.")).toBeVisible();
+    await page.goto(`/short-courses/${courseId}/classroom/sessions`);
+    await page.getByRole("button", { name: "Add meeting link for Rescheduled orientation" }).click();
+    await page.getByLabel("Class meeting URL").fill(meetingLink);
+    const [linkResponse] = await Promise.all([
+      page.waitForResponse((response) => response.url().includes(`/api/short-courses/${courseId}/sessions/`) && response.request().method() === "PATCH"),
+      page.getByRole("button", { name: "Post meeting link" }).click(),
+    ]);
+    expect(linkResponse.status()).toBe(200);
+    expect(linkResponse.request().postDataJSON()).toEqual({ meetingLink });
+    await studentPage.reload();
     await expect(studentPage.getByRole("link", { name: "Join next class" })).toHaveAttribute("href", meetingLink);
     await studentPage.getByRole("link", { name: "All materials" }).click();
     await expect(studentPage.getByRole("region", { name: "Week 1" }).getByRole("link", { name: `Download ${materialTitle}` })).toBeVisible();
@@ -284,6 +295,12 @@ test("a free course grants immediate classroom access and allows withdrawal", as
   const endpoint = `/api/short-courses/${courseId}/enroll`;
   const student = await browser.newContext({ baseURL, storageState: ".auth/student.json" });
   try {
+    const startsAt = new Date(Date.now() + 86_400_000);
+    const scheduled = await request.post(`/api/short-courses/${courseId}/sessions`, { data: {
+      title: "Free course workshop", startsAt: startsAt.toISOString(), endsAt: new Date(startsAt.getTime() + 3_600_000).toISOString(),
+      timeZone: "Asia/Karachi", meetingLink: "https://meet.example.test/free-workshop",
+    } });
+    expect(scheduled.status()).toBe(201);
     const enrollment = await student.request.post(endpoint);
     expect(enrollment.status()).toBe(201);
     const { id, status } = (await enrollment.json()).data;
@@ -294,11 +311,32 @@ test("a free course grants immediate classroom access and allows withdrawal", as
     const page = await student.newPage();
     await page.goto(`/short-courses/${courseId}/classroom`);
     await expect(page.getByRole("heading", { name: "Next class" })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Join next class/ })).toHaveAttribute("href", "https://meet.example.test/free-workshop");
     expect((await student.request.delete(endpoint)).status()).toBe(200);
     await page.reload();
     await expect(page.getByRole("heading", { name: "Classroom access" })).toBeVisible();
   } finally {
     await student.close();
     await request.delete(`/api/short-courses/${courseId}`);
+  }
+});
+
+test("the three technology course drafts have structured curricula and private worksheets", async ({ page, request, browser, baseURL }) => {
+  const student = await browser.newContext({ baseURL, storageState: ".auth/student.json" });
+  try {
+    for (const courseId of ["python-programming", "full-stack-development", "ai-fundamentals"]) {
+      const base = `/short-courses/${courseId}`;
+      await page.goto(base);
+      await expect(page.getByRole("heading", { name: "Weekly curriculum" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Class dates" })).toBeVisible();
+      const worksheet = `/api${base}/materials/${courseId}-lesson-1`;
+      const response = await request.get(worksheet);
+      expect(response.status()).toBe(200);
+      expect(response.headers()["content-disposition"]).toContain(".txt");
+      expect(await response.text()).toContain("SUBMISSION CHECKLIST");
+      expect((await student.request.get(worksheet)).status()).toBe(403);
+    }
+  } finally {
+    await student.close();
   }
 });

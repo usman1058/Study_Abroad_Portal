@@ -18,6 +18,9 @@ class InactiveAccount extends CredentialsSignin {
 class TwoFactorRequired extends CredentialsSignin {
   code = "two-factor-required";
 }
+class WrongPortal extends CredentialsSignin {
+  code = "wrong-portal";
+}
 
 export const authConfig = {
   session: { strategy: "jwt", maxAge: 12 * 60 * 60 },
@@ -32,11 +35,11 @@ export const authConfig = {
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
         twoFactorCode: { label: "Authenticator or recovery code", type: "text" },
+        audience: { label: "Login portal", type: "text" },
       },
       async authorize(credentials, request) {
-        const email = credentials?.email as string | undefined;
-        const password = credentials?.password as string | undefined;
-        if (!email || !password) return null;
+        const { email, password, audience } = credentials ?? {};
+        if (typeof email !== "string" || !email || typeof password !== "string" || !password || (audience !== "student" && audience !== "partner")) return null;
 
         const key = email.toLowerCase().trim();
         const ip = request?.headers?.get("x-real-ip")?.trim() ?? request?.headers?.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
@@ -50,6 +53,7 @@ export const authConfig = {
 
         const valid = await bcrypt.compare(password, user.passwordHash);
         if (!valid) return null;
+        if ((user.role === "STUDENT") !== (audience === "student")) throw new WrongPortal();
 
         if (user.status === "pending") throw new PendingApproval();
         if (user.status !== "active") throw new InactiveAccount();

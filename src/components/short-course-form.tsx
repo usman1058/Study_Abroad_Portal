@@ -263,8 +263,8 @@ export function ShortCourseForm({ initial, standalone = false }: Props) {
         <Field label="Prerequisites" className="sm:col-span-2">
           <Input maxLength={300} value={form.prerequisites} onChange={(e) => set("prerequisites", e.target.value)} />
         </Field>
-        <Field label="Description" className="sm:col-span-2">
-          <Textarea rows={3} value={form.description} onChange={(e) => set("description", e.target.value)} />
+        <Field label="Description and curriculum" hint="Start a section with ## and a list item with -. Include learning outcomes and the weekly plan." className="sm:col-span-2">
+          <Textarea rows={8} maxLength={6000} value={form.description} onChange={(e) => set("description", e.target.value)} />
         </Field>
       </div></fieldset>
       <section className="space-y-3 rounded-xl border border-line bg-canvas p-4 dark:border-navy-700" aria-labelledby="course-publish-preview">

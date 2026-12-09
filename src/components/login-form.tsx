@@ -26,11 +26,13 @@ function safeNextPath(value: string | null | undefined): string | null {
 }
 
 export function LoginForm({
+  audience,
   nextPath,
   forgotHref = "/forgot-password",
   notice,
   showWorkspaceLoading = false,
 }: {
+  audience: "student" | "partner";
   nextPath?: string;
   forgotHref?: string;
   notice?: string;
@@ -57,8 +59,12 @@ export function LoginForm({
     setLoading(true);
     let navigating = false;
     try {
-      const res = await signIn("credentials", { email, password, ...(twoFactorCode ? { twoFactorCode } : {}), redirect: false });
+      const res = await signIn("credentials", { email, password, audience, ...(twoFactorCode ? { twoFactorCode } : {}), redirect: false });
       if (res?.error) {
+        if (res.code === "wrong-portal") {
+          setError(audience === "partner" ? "Use Student Login for this account." : "Use Partner Login for this account.");
+          return;
+        }
         if (res.code === "two-factor-required") {
           setTwoFactorRequired(true);
           setUseRecoveryCode(false);

@@ -1,14 +1,16 @@
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
-import { ArrowRight, BookOpen, CalendarDays, Download, FileText, Video, WalletCards } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, CalendarDays, Download, FileText, Video, WalletCards } from "lucide-react";
 import { currentUser } from "@/lib/session";
 import { prisma } from "@/lib/db";
 import { getShortCourse } from "@/lib/queries";
 import { Badge } from "@/components/ui/badge";
 import { FeeDisplay } from "@/components/currency";
-import { ShortCourseWorkspaceNav, CourseSectionHeader } from "@/components/short-course-workspace-nav";
+import { ShortCourseWorkspaceNav } from "@/components/short-course-workspace-nav";
+import { ShortCourseDescription } from "@/components/short-course-description";
 import { canEnterClassroom, courseEnrollmentStep, myShortCoursesHref } from "@/lib/short-course-workflow";
 import { formatDate, humanize } from "@/lib/utils";
+import { formatInTimeZone } from "@/lib/time-zones";
 
 export const metadata = { title: "Course overview" };
 
@@ -25,6 +27,11 @@ export default async function ShortCourseDetailPage({ params }: { params: Promis
     select: { status: true },
   }) : null;
   if (course.status !== "active" && !isAdmin && !enrollment) notFound();
+  const upcoming = await prisma.shortCourseSession.findMany({
+    where: { shortCourseId: id, endsAt: { gt: new Date() } },
+    orderBy: [{ startsAt: "asc" }, { id: "asc" }], take: 3,
+    select: { id: true, title: true, startsAt: true, timeZone: true },
+  });
 
   const base = "/short-courses/" + encodeURIComponent(id);
   const hasAccess = canEnterClassroom(enrollment?.status);
@@ -48,19 +55,23 @@ export default async function ShortCourseDetailPage({ params }: { params: Promis
 
   return <div className="course-workspace mx-auto max-w-7xl space-y-5">
     <nav aria-label="Back to courses" className="flex flex-wrap gap-3">
-      <Link href="/short-courses" className="portal-secondary">{isAdmin ? "Manage courses" : "Browse courses"}</Link>
+      <Link href="/short-courses" className="portal-secondary"><ArrowLeft size={16} aria-hidden="true" /> {isAdmin ? "Manage courses" : "Browse courses"}</Link>
       {isStudent && <Link href={myShortCoursesHref} className="portal-secondary">My learning</Link>}
     </nav>
 
-    <CourseSectionHeader eyebrow={(isAdmin ? "Listing preview · " : "") + humanize(course.category)} title={course.title} description={course.provider} />
+    <header data-student-page-heading className="course-detail-hero">
+      <div className="course-detail-title">
+        <p className="course-kicker"><BookOpen size={16} aria-hidden="true" />{isAdmin ? "Listing preview · " : ""}{humanize(course.category)}</p>
+        <h1 className="mt-3">{course.title}</h1>
+        <p className="mt-3 break-words text-sm text-ink-muted">{course.provider}</p>
+      </div>
+      <dl className="course-detail-facts">
+        {facts.map(({ label, value, icon: Icon }) => <div key={label} className="min-w-0">
+          <dt className="course-fact"><Icon size={15} aria-hidden="true" /> {label}</dt><dd className="mt-1 break-words font-semibold">{value}</dd>
+        </div>)}
+      </dl>
+    </header>
     {(isAdmin || isStudent) && <ShortCourseWorkspaceNav courseId={id} active="overview" isAdmin={isAdmin} hasAccess={hasAccess} canPreviewSchedule={isStudent && canStart} />}
-
-    <dl className="grid grid-cols-2 gap-3 2xl:grid-cols-4">
-      {facts.map(({ label, value, icon: Icon }) => <div key={label} className="portal-surface flex min-w-0 items-center gap-3 p-3 sm:p-4">
-        <span className="hidden sm:block"><span className="course-icon"><Icon size={19} aria-hidden="true" /></span></span>
-        <div className="min-w-0"><dt className="text-xs font-medium text-ink-muted">{label}</dt><dd className="mt-1 break-words font-semibold">{value}</dd></div>
-      </div>)}
-    </dl>
 
     <div className="student-workflow-grid">
       {(isAdmin || isStudent) && <aside aria-label={isAdmin ? "Course management" : "Your enrollment"} className="student-workflow-aside lg:col-start-2 lg:row-start-1">
@@ -81,14 +92,21 @@ export default async function ShortCourseDetailPage({ params }: { params: Promis
       </aside>}
 
       <div className="min-w-0 space-y-4 lg:col-start-1 lg:row-start-1">
-        <section aria-labelledby="course-about" className="portal-surface space-y-5 p-5 sm:p-7">
+        <section id="about" aria-labelledby="course-about" className="portal-surface space-y-5 p-5 sm:p-7">
           <h2 id="course-about" className="text-xl font-semibold">About this course</h2>
-          <p className="whitespace-pre-line text-sm leading-7 text-ink-muted sm:text-base">{course.description || "A course description has yet to be provided."}</p>
-          <dl className="grid gap-4 sm:grid-cols-2">
-            {[{ label: "Schedule overview", value: course.classSchedule || "To be confirmed" }, { label: "Prerequisites", value: course.prerequisites || "None listed" }].map(({ label, value }) => <div key={label} className="rounded-lg bg-canvas-subtle p-4">
-              <dt className="text-sm font-semibold">{label}</dt><dd className="mt-1 whitespace-pre-line text-sm leading-6 text-ink-muted">{value}</dd>
-            </div>)}
-          </dl>
+          <ShortCourseDescription description={course.description || "The course team will add an overview here."} />
+        </section>
+        <section aria-labelledby="course-dates" className="portal-surface space-y-4 p-5 sm:p-7">
+          <div className="flex flex-wrap items-center justify-between gap-3"><h2 id="course-dates" className="text-xl font-semibold">Class dates</h2>{(isStudent || isAdmin) && <Link href={`${base}/classroom/sessions`} className="portal-secondary">Full schedule <ArrowRight size={16} aria-hidden="true" /></Link>}</div>
+          {course.classSchedule && <p className="text-sm leading-6 text-ink-muted">{course.classSchedule}</p>}
+          {upcoming.length ? <ol className="course-timeline">{upcoming.map((session) => <li key={session.id}>
+            <CalendarDays size={18} aria-hidden="true" />
+            <div className="min-w-0"><h3 className="break-words font-semibold">{session.title}</h3><p className="text-sm text-ink-muted"><time dateTime={session.startsAt.toISOString()}>{formatInTimeZone(session.startsAt, session.timeZone)}</time> · {session.timeZone}</p></div>
+          </li>)}</ol> : <p className="text-sm text-ink-muted">Upcoming sessions will appear here once scheduled.</p>}
+        </section>
+        <section aria-labelledby="course-prerequisites" className="portal-surface space-y-2 p-5 sm:p-7">
+          <h2 id="course-prerequisites" className="text-xl font-semibold">Prerequisites</h2>
+          <ShortCourseDescription description={course.prerequisites || "No prerequisites listed."} />
         </section>
         <section aria-label="Course resources" className="flex flex-wrap gap-2">
           <a href={"/api/short-courses/" + encodeURIComponent(id) + "/pdf"} className="portal-secondary"><Download size={16} aria-hidden="true" /> Download course details</a>

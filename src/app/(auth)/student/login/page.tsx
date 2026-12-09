@@ -33,7 +33,7 @@ export default async function StudentLoginPage({ searchParams }: { searchParams:
       }
     >
       <ApplicationEntryContext programId={selectedProgramId} />
-      <LoginForm nextPath={next ?? "/student-home"} notice={notice} showWorkspaceLoading />
+      <LoginForm audience="student" nextPath={next ?? "/student-home"} notice={notice} showWorkspaceLoading />
     </PortalAuthFrame>
   );
 }

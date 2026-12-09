@@ -1,28 +1,24 @@
-import {
-  Document,
-  Image,
-  Page,
-  Text,
-  View,
-  StyleSheet,
-  renderToBuffer,
-} from "@react-pdf/renderer";
-
+import { Text, View } from "@react-pdf/renderer";
 import { programLevelLabel } from "@/lib/constants";
+import { parseCourseDescription } from "@/lib/course-description";
+import { PdfCard, PdfFacts, PdfHeading, PdfList, PdfSection, pdfText, renderPortalPdf, type PdfAgencyBrand } from "@/lib/pdf-layout";
 
-export type PdfAgencyBrand = { name: string; phone?: string; registration?: string; logo?: string };
+export type { PdfAgencyBrand } from "@/lib/pdf-layout";
 
-export type PdfProgramItem = {
+type PdfFees = {
+  tuitionFee: number;
+  tuitionCurrency: string;
+  applicationFee?: number | null;
+  visaApplicationFee?: number | null;
+  otherCharges?: number | null;
+};
+
+export type PdfProgramItem = PdfFees & {
   name: string;
   level: string;
   field: string;
   universityName: string;
   universityCountry: string;
-  tuitionFee: number;
-  tuitionCurrency: string;
-  applicationFee: number | null;
-  visaApplicationFee?: number | null;
-  otherCharges?: number | null;
   intakeDates: string[];
   visaRequired: boolean;
   courseDurationMonths: number | null;
@@ -48,6 +44,7 @@ export type PdfProgramDetail = PdfProgramItem & {
 };
 
 export type PdfShortCourseDetail = {
+  agency?: PdfAgencyBrand;
   title: string;
   provider: string;
   category: string;
@@ -62,212 +59,12 @@ export type PdfShortCourseDetail = {
   generatedAt: string;
 };
 
-const BRAND = "#4f46e5";
-
-// Client-facing brand used on every generated PDF. Override with
-// PORTAL_BRAND_NAME (or NEXT_PUBLIC_APP_NAME) per deployment.
-export const PDF_BRAND = process.env.PORTAL_BRAND_NAME ?? process.env.NEXT_PUBLIC_APP_NAME ?? "Global Study Advisory";
-
-const styles = StyleSheet.create({
-  page: { padding: 36, fontSize: 10, color: "#0f172a", fontFamily: "Helvetica" },
-  header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 18 },
-  brand: { fontSize: 16, fontWeight: "bold", color: BRAND },
-  meta: { fontSize: 8, color: "#64748b", textAlign: "right" },
-  title: { fontSize: 13, fontWeight: "bold", marginBottom: 10 },
-  row: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: "#e2e8f0" },
-  rowLeft: { flex: 1 },
-  uni: { fontSize: 9, color: BRAND, fontWeight: "bold" },
-  prog: { fontSize: 10, fontWeight: "bold" },
-  sub: { fontSize: 8, color: "#64748b" },
-  rightCol: { alignItems: "flex-end" },
-  fee: { fontSize: 10, fontWeight: "bold" },
-  sectionTitle: { fontSize: 11, fontWeight: "bold", marginTop: 14, marginBottom: 6, color: BRAND },
-  line: { marginBottom: 3 },
-  bold: { fontWeight: "bold" },
-  footer: { position: "absolute", bottom: 24, left: 36, right: 36, fontSize: 7, color: "#94a3b8", textAlign: "center" },
-});
-
-function ProgramBrand({ agency }: { agency?: PdfAgencyBrand }) {
-  return <View style={{ maxWidth: 330 }}>
-    {agency?.logo && <Image src={agency.logo} style={{ width: 72, height: 38, objectFit: "contain", marginBottom: 4 }} />}
-    <Text style={styles.brand}>{agency?.name || PDF_BRAND}</Text>
-    {agency?.phone && <Text style={styles.sub}>Phone: {agency.phone}</Text>}
-    {agency?.registration && <Text style={styles.sub}>Registration: {agency.registration}</Text>}
-  </View>;
-}
-
-function ProgramRow({ item }: { item: PdfProgramItem }) {
-  return (
-    <View style={styles.row}>
-      <View style={styles.rowLeft}>
-        <Text style={styles.uni}>{item.universityName} · {item.universityCountry}</Text>
-        <Text style={styles.prog}>{item.name}</Text>
-        <Text style={styles.sub}>
-          {item.level} · {item.field}
-          {item.courseDurationMonths ? ` · ${item.courseDurationMonths} months` : ""}
-          {item.visaRequired ? " · visa required" : ""}
-        </Text>
-      </View>
-      <View style={styles.rightCol}>
-        <Text style={styles.fee}>{formatMoney(item.tuitionFee, item.tuitionCurrency)}</Text>
-        {item.applicationFee != null && <Text style={styles.sub}>App fee {formatMoney(item.applicationFee, item.tuitionCurrency)}</Text>}
-        {item.visaApplicationFee != null && <Text style={styles.sub}>Visa application {formatMoney(item.visaApplicationFee, item.tuitionCurrency)}</Text>}
-        {item.otherCharges != null && <Text style={styles.sub}>Other charges {formatMoney(item.otherCharges, item.tuitionCurrency)}</Text>}
-        {item.intakeDates.length > 0 && <Text style={styles.sub}>Intake: {item.intakeDates.map((d) => d.slice(0, 7)).join(", ")}</Text>}
-      </View>
-    </View>
-  );
-}
-
-function formatMoney(amount: number, currency: string): string {
-  return `${currency} ${amount.toLocaleString("en-MY", { maximumFractionDigits: 2 })}`;
-}
-
-export async function shortlistPdfBuffer(data: PdfShortlist): Promise<Buffer> {
-  const doc = (
-    <Document>
-      <Page size="A4" style={styles.page}>
-        <View style={styles.header}>
-          <ProgramBrand agency={data.agency} />
-          <Text style={styles.meta}>
-            Prepared for {data.studentName}
-            {"\n"}
-            Generated {data.generatedAt}
-          </Text>
-        </View>
-        <Text style={styles.title}>Personalised Shortlist — {data.items.length} courses</Text>
-        {data.items.length === 0 ? (
-          <Text style={styles.sub}>The shortlist is currently empty.</Text>
-        ) : (
-          data.items.map((it, i) => (
-            <View key={i}>
-              <Text style={styles.sub}>{`${i + 1}.`}</Text>
-              <ProgramRow item={it} />
-            </View>
-          ))
-        )}
-        <Text style={styles.footer}>
-          This shortlist was generated by your study-abroad consultant. Contact your agency for application details.
-        </Text>
-      </Page>
-    </Document>
-  );
-  return renderToBuffer(doc);
-}
-
-export async function programPdfBuffer(data: PdfProgramDetail): Promise<Buffer> {
-  const doc = (
-    <Document>
-      <Page size="A4" style={styles.page}>
-        <View style={styles.header}>
-          <ProgramBrand agency={data.agency} />
-          <Text style={styles.meta}>Course factsheet · {data.generatedAt || data.universityName}</Text>
-        </View>
-
-        <Text style={styles.title}>{data.name}</Text>
-        <Text style={[styles.uni, { marginBottom: 6 }]}>{data.universityName} · {data.universityCountry}</Text>
-
-        <Text style={styles.sectionTitle}>Course at a glance</Text>
-        <View>
-          {[
-            ["Level", data.level],
-            ["Field", data.field],
-            ["Location", data.location ?? "—"],
-            ["Tuition fee", formatMoney(data.tuitionFee, data.tuitionCurrency)],
-            ["Application fee", data.applicationFee != null ? formatMoney(data.applicationFee, data.tuitionCurrency) : "—"],
-            ["Visa application fee", data.visaApplicationFee != null ? formatMoney(data.visaApplicationFee, data.tuitionCurrency) : "Not listed"],
-            ["Other charges", data.otherCharges != null ? formatMoney(data.otherCharges, data.tuitionCurrency) : "Not listed"],
-            ["Duration", data.courseDurationMonths ? `${data.courseDurationMonths} months` : "—"],
-            ["College ranking", data.collegeRank ?? "—"],
-            ["Offer turnaround", data.offerTurnaroundDays ? `~${data.offerTurnaroundDays} days` : "—"],
-            ["Visa required", data.visaRequired ? "Yes" : "No"],
-          ].map(([k, v], i) => (
-            <View key={i} style={styles.line}>
-              <Text>
-                <Text style={styles.bold}>{k}: </Text>
-                {v}
-              </Text>
-            </View>
-          ))}
-        </View>
-
-        {data.intakeDates.length > 0 && (
-          <>
-            <Text style={styles.sectionTitle}>Upcoming intakes</Text>
-            <Text style={styles.line}>{data.intakeDates.map((d) => d.slice(0, 10)).join("  ·  ")}</Text>
-          </>
-        )}
-
-        {data.eligibilityCriteria.length > 0 && (
-          <>
-            <Text style={styles.sectionTitle}>Eligibility</Text>
-            {data.eligibilityCriteria.map((c, i) => (
-              <Text key={i} style={styles.line}>• {c}</Text>
-            ))}
-          </>
-        )}
-
-        {data.requiredDocuments.length > 0 && (
-          <>
-            <Text style={styles.sectionTitle}>Required documents</Text>
-            {data.requiredDocuments.map((d, i) => (
-              <Text key={i} style={styles.line}>• {d}</Text>
-            ))}
-          </>
-        )}
-
-        {data.whyHighlights.length > 0 && (
-          <>
-            <Text style={styles.sectionTitle}>Why choose this course</Text>
-            {data.whyHighlights.map((h, i) => (
-              <Text key={i} style={styles.line}>• {h}</Text>
-            ))}
-          </>
-        )}
-
-        <Text style={styles.footer}>
-          Generated by {PDF_BRAND}. Figures are indicative; confirm with the university before applying.
-        </Text>
-      </Page>
-    </Document>
-  );
-  return renderToBuffer(doc);
-}
-
-export async function shortCoursePdfBuffer(data: PdfShortCourseDetail): Promise<Buffer> {
-  const details = [
-    ["Provider", data.provider], ["Category", data.category.replace(/_/g, " ")], ["Duration", data.duration],
-    ["Delivery", data.deliveryMode], ["Fee", formatMoney(data.fee, "MYR")], ["Payment", data.paymentType],
-    ["Class schedule", data.classSchedule ?? "—"],
-  ];
-  const doc = (
-    <Document>
-      <Page size="A4" style={styles.page}>
-        <View style={styles.header}><Text style={styles.brand}>{PDF_BRAND}</Text><Text style={styles.meta}>Short-course details{"\n"}Generated {data.generatedAt}</Text></View>
-        <Text style={styles.title}>{data.title}</Text>
-        <Text style={styles.sectionTitle}>Course at a glance</Text>
-        {details.map(([label, value]) => <View key={label} style={styles.line}><Text><Text style={styles.bold}>{label}: </Text>{value}</Text></View>)}
-        {data.startDates.length > 0 && <><Text style={styles.sectionTitle}>Start dates</Text><Text style={styles.line}>{data.startDates.map((date) => date.slice(0, 10)).join("  ·  ")}</Text></>}
-        {data.prerequisites && <><Text style={styles.sectionTitle}>Prerequisites</Text><Text style={styles.line}>{data.prerequisites}</Text></>}
-        {data.description && <><Text style={styles.sectionTitle}>About this course</Text><Text style={styles.line}>{data.description}</Text></>}
-        <Text style={styles.footer}>Generated by {PDF_BRAND}. Confirm class schedules and fees before enrolling.</Text>
-      </Page>
-    </Document>
-  );
-  return renderToBuffer(doc);
-}
-
-export type PdfBulkItem = {
-  applicationFee?: number | null;
-  visaApplicationFee?: number | null;
-  otherCharges?: number | null;
+export type PdfBulkItem = PdfFees & {
   universityName: string;
   universityCountry: string;
   name: string;
   level: string;
   field: string;
-  tuitionFee: number;
-  tuitionCurrency: string;
   courseLanguage: string;
   durationMonths: number | null;
 };
@@ -282,70 +79,116 @@ export type PdfBulk = {
   items: PdfBulkItem[];
 };
 
-const bulkStyles = StyleSheet.create({
-  page: { padding: 32, fontSize: 10, color: "#0f172a", fontFamily: "Helvetica" },
-  tableHeader: {
-    flexDirection: "row",
-    backgroundColor: BRAND,
-    color: "white",
-    fontWeight: "bold",
-    paddingVertical: 6,
-    paddingHorizontal: 4,
-  },
-  row: {
-    flexDirection: "row",
-    borderBottomWidth: 1,
-    borderBottomColor: "#e2e8f0",
-    paddingVertical: 6,
-    paddingHorizontal: 4,
-  },
-});
+const notListed = "Not listed";
+const programNote = "Confirm fees and admission requirements with the university before applying.";
+const dateFormatter = new Intl.DateTimeFormat("en-MY", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
-export async function bulkProgramsPdfBuffer(data: PdfBulk): Promise<Buffer> {
-  const cols = { fee: 62, lang: 52, dur: 56, cons: 70 } as const;
-  const nameW = 528 - cols.fee - cols.lang - cols.dur - cols.cons;
-  const cell = (w: number, text: string) => (
-    <Text style={{ width: w, paddingRight: 4 }}>{text}</Text>
-  );
-  const doc = (
-    <Document>
-      <Page size="A4" style={bulkStyles.page}>
-        <View style={styles.header}>
-          <ProgramBrand agency={data.agency} />
-          <Text style={styles.meta}>
-            Generated {data.generatedAt}
-            {"\n"}
-            Consultant: {data.consultantName}
-          </Text>
-        </View>
-        <Text style={styles.title}>Course Selection — {data.items.length} programs</Text>
-        <View style={{ marginBottom: 10 }}>
-          <Text>Name: {data.studentName}</Text>
-          <Text>Phone: {data.studentPhone || "—"}</Text>
-          <Text>Email: {data.studentEmail || "—"}</Text>
-        </View>
-        <View style={bulkStyles.tableHeader}>
-          {cell(nameW, "Course / University")}
-          {cell(cols.fee, "Tuition")}
-          {cell(cols.lang, "Language")}
-          {cell(cols.dur, "Duration")}
-          {cell(cols.cons, "Consultant")}
-        </View>
-        {data.items.map((it, i) => (
-          <View key={i} style={bulkStyles.row} wrap={false}>
-            {cell(nameW, `${it.name}\n${it.universityName}, ${it.universityCountry}\n${programLevelLabel(it.level)} · ${it.field}`)}
-            {cell(cols.fee, [formatMoney(it.tuitionFee, it.tuitionCurrency), ...([["App", it.applicationFee], ["Visa", it.visaApplicationFee], ["Other", it.otherCharges]] as const).flatMap(([label, amount]) => amount == null ? [] : [label + ": " + formatMoney(amount, it.tuitionCurrency)])].join("\n"))}
-            {cell(cols.lang, it.courseLanguage)}
-            {cell(cols.dur, it.durationMonths ? `${it.durationMonths} mo` : "—")}
-            {cell(cols.cons, data.consultantName)}
-          </View>
-        ))}
-        {data.items.length === 0 && <Text>No courses selected.</Text>}
-        <Text style={styles.footer}>
-          Prepared by {data.consultantName} via {PDF_BRAND}. Tuition fees are indicative; confirm with each university before applying.
-        </Text>
-      </Page>
-    </Document>
-  );
-  return renderToBuffer(doc);
+function formatMoney(amount: number, currency: string) {
+  return `${currency} ${amount.toLocaleString("en-MY", { maximumFractionDigits: 2 })}`;
+}
+
+function formatDate(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : dateFormatter.format(date);
+}
+
+function duration(months: number | null) {
+  return months == null ? notListed : `${months} ${months === 1 ? "month" : "months"}`;
+}
+
+function feeRows(item: PdfFees, includeMissing = false): [string, string][] {
+  const fees: [string, number | null | undefined][] = [
+    ["Tuition", item.tuitionFee], ["Application fee", item.applicationFee],
+    ["Visa application fee", item.visaApplicationFee], ["Other charges", item.otherCharges],
+  ];
+  return fees.flatMap(([label, fee]) => fee != null ? [[label, formatMoney(fee, item.tuitionCurrency)]] : includeMissing ? [[label, notListed]] : []);
+}
+
+function locationLabel(item: Pick<PdfProgramItem, "universityName" | "universityCountry">) {
+  return `${item.universityName} · ${item.universityCountry}`;
+}
+
+function programCount(items: unknown[]) {
+  return `${items.length} ${items.length === 1 ? "program" : "programs"}`;
+}
+
+export function shortlistPdfBuffer(data: PdfShortlist): Promise<Buffer> {
+  return renderPortalPdf({
+    ...data, type: "Student shortlist", title: "Your program shortlist", subtitle: `Prepared for ${data.studentName}`,
+    facts: [["Included programs", programCount(data.items)]], note: programNote,
+    children: <>
+      <PdfHeading title="Shortlisted programs" intro={programCount(data.items)} />
+      {data.items.length === 0 && <Text>The shortlist is currently empty.</Text>}
+      {data.items.map((item, index) => <PdfCard key={index} title={item.name} subtitle={locationLabel(item)}
+        detail={`${programLevelLabel(item.level)} · ${item.field}`} values={[
+          ...feeRows(item), ["Duration", duration(item.courseDurationMonths)], ["Visa required", item.visaRequired ? "Yes" : "No"],
+          ...(item.intakeDates.length ? [["Intakes", item.intakeDates.map(formatDate).join(" · ")] as const] : []),
+        ]} />)}
+    </>,
+  });
+}
+
+export function programPdfBuffer(data: PdfProgramDetail): Promise<Buffer> {
+  return renderPortalPdf({
+    ...data, type: "Program factsheet", title: data.name, subtitle: locationLabel(data),
+    facts: [["Study level", programLevelLabel(data.level)], ["Duration", duration(data.courseDurationMonths)]], note: programNote,
+    children: <>
+      <PdfHeading title="Program overview" intro={data.name} />
+      <PdfFacts values={[
+        ["University", data.universityName], ["Country", data.universityCountry], ["Study level", programLevelLabel(data.level)],
+        ["Field", data.field], ["Campus location", data.location || notListed], ["Duration", duration(data.courseDurationMonths)],
+        ["College ranking", data.collegeRank || notListed], ["Offer turnaround", data.offerTurnaroundDays == null ? notListed : `About ${data.offerTurnaroundDays} days`],
+        ["Visa required", data.visaRequired ? "Yes" : "No"],
+      ]} />
+      <PdfSection title="Tuition and fees"><PdfFacts values={feeRows(data, true)} /></PdfSection>
+      {data.intakeDates.length > 0 && <PdfSection title="Intakes"><PdfList values={data.intakeDates.map(formatDate)} /></PdfSection>}
+      {(data.minGpa != null || data.eligibilityCriteria.length > 0) && <PdfSection title="Eligibility"><PdfList values={[
+        ...(data.minGpa == null ? [] : [`Minimum GPA ${data.minGpa}`]), ...data.eligibilityCriteria,
+      ]} /></PdfSection>}
+      {data.requiredDocuments.length > 0 && <PdfSection title="Required documents"><PdfList values={data.requiredDocuments} /></PdfSection>}
+      {data.whyHighlights.length > 0 && <PdfSection title="Program highlights"><PdfList values={data.whyHighlights} /></PdfSection>}
+    </>,
+  });
+}
+
+export function shortCoursePdfBuffer(data: PdfShortCourseDetail): Promise<Buffer> {
+  const payment = data.paymentType === "FREE" ? "Free enrollment" : data.paymentType === "PAID" ? "Manual payment with receipt review" : "Contact the provider";
+  return renderPortalPdf({
+    ...data, type: "Short-course guide", title: data.title, subtitle: data.provider,
+    facts: [["Duration", data.duration], ["Delivery", data.deliveryMode]], note: "Confirm class dates and fees before enrolling.",
+    children: <>
+      <PdfHeading title="Course overview" intro={data.title} />
+      <PdfFacts values={[
+        ["Provider", data.provider], ["Category", data.category.toLowerCase().replaceAll("_", " ")], ["Duration", data.duration],
+        ["Delivery", data.deliveryMode], ["Fee", data.paymentType === "FREE" ? "Free" : data.fee > 0 ? formatMoney(data.fee, "MYR") : "Contact the provider"],
+        ["Payment", payment], ["Class schedule", data.classSchedule || "To be announced"],
+      ]} />
+      {data.startDates.length > 0 && <PdfSection title="Start dates"><PdfList values={data.startDates.map(formatDate)} /></PdfSection>}
+      {data.prerequisites && <PdfSection title="Prerequisites"><Text>{pdfText(data.prerequisites)}</Text></PdfSection>}
+      {data.description && <PdfSection title="About the course">{parseCourseDescription(data.description).map((block, index) => {
+        if (block.kind === "heading") return <Text key={index} minPresenceAhead={28} style={{ fontFamily: "Helvetica-Bold", marginTop: 5, marginBottom: 4 }}>{pdfText(block.text)}</Text>;
+        if (block.kind === "list") return <PdfList key={index} values={block.items} />;
+        return <Text key={index} style={{ marginBottom: 8 }}>{pdfText(block.text)}</Text>;
+      })}</PdfSection>}
+    </>,
+  });
+}
+
+export function bulkProgramsPdfBuffer(data: PdfBulk): Promise<Buffer> {
+  const contact: [string, string][] = [];
+  if (data.studentPhone) contact.push(["Phone", data.studentPhone]);
+  if (data.studentEmail) contact.push(["Email", data.studentEmail]);
+  return renderPortalPdf({
+    ...data, type: "Course selection", title: "Your program selection", subtitle: `Prepared for ${data.studentName}`,
+    facts: [["Prepared by", data.consultantName], ["Included programs", programCount(data.items)]], note: programNote,
+    children: <>
+      <PdfHeading title="Selected programs" intro={programCount(data.items)} />
+      {contact.length > 0 && <View style={{ marginBottom: 11 }}><PdfFacts values={contact} /></View>}
+      {data.items.length === 0 && <Text>The selection is currently empty.</Text>}
+      {data.items.map((item, index) => <PdfCard key={index} title={item.name} subtitle={locationLabel(item)}
+        detail={`${programLevelLabel(item.level)} · ${item.field}`} values={[
+          ...feeRows(item), ["Teaching language", item.courseLanguage || notListed], ["Duration", duration(item.durationMonths)],
+        ]} />)}
+    </>,
+  });
 }

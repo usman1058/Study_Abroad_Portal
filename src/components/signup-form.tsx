@@ -71,6 +71,7 @@ export function SignupForm({ initialProgramId, initialShortlistProgramId }: { in
       const login = await signIn("credentials", {
         email: form.email,
         password: form.password,
+        audience: "student",
         redirect: false,
       }).catch(() => null);
       const session = login?.ok ? await getSession().catch(() => null) : null;

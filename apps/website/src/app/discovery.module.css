@@ -10,11 +10,13 @@
 .lead { margin-top: 1rem; max-width: 46ch; color: var(--public-muted); font-size: clamp(1rem, 1.6vw, 1.16rem); line-height: 1.6; }
 .copy { color: var(--public-muted); }
 .back { display: inline-flex; gap: .5rem; align-items: center; margin-bottom: 1rem; min-height: 2.75rem; color: var(--public-green); font-size: .84rem; font-weight: 750; }
-.back:hover, .textLink:hover { text-decoration: underline; text-underline-offset: .22em; }
-.filterLink:hover { color: var(--public-green); text-decoration: underline; text-underline-offset: .22em; }
+.back, .textLink, .filterLink { border-radius: .45rem; text-decoration: none; transition: background-color 180ms, color 180ms, box-shadow 180ms; }
+.back, .textLink { padding-inline: .55rem; }
+.filterLink { padding: .12rem .28rem; color: var(--public-green-deep); font-weight: 750; }
+:is(.back,.textLink,.filterLink):is(:hover,:focus-visible) { color: var(--public-green-deep); background-color: var(--public-leaf); text-decoration: none; }
 .back svg, .textLink svg, .button svg, .chip svg { width: 1rem; height: 1rem; flex: 0 0 auto; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; margin-top: 1.25rem; }
-.button, .chip { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.75rem; border: 1px solid #9cae9f; border-radius: .55rem; background: white; padding: .55rem .9rem; color: var(--public-green); font-size: .85rem; font-weight: 750; line-height: 1.35; transition: background-color .2s, border-color .2s; }
+.button, .chip { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.75rem; border: 1px solid #9cae9f; border-radius: .55rem; background: white; padding: .55rem .9rem; color: var(--public-green); font-size: .85rem; font-weight: 750; line-height: 1.35; text-decoration: none; transition: background-color .2s, border-color .2s, box-shadow .2s, translate .2s; }
 .button:hover, .chip:hover { background: var(--public-leaf); border-color: var(--public-green); }
 .primary { background: var(--public-green); border-color: var(--public-green); color: white; }
 .primary:hover { background: var(--public-green-deep); border-color: var(--public-green-deep); }
@@ -47,8 +49,8 @@
 .pagination { display: flex; flex-wrap: wrap; gap: .65rem; justify-content: space-between; align-items: center; margin-top: 1.35rem; color: var(--public-muted); }
 .pagination > div { display: flex; gap: .4rem; }
 .uniList { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .7rem; }
-.uniList a { display: flex; min-height: 4.5rem; justify-content: space-between; align-items: center; gap: .6rem; padding: .8rem; border: 1px solid var(--public-line); border-radius: .65rem; background: white; color: var(--public-green-deep); line-height: 1.35; }
-.uniList a:hover { border-color: var(--public-green); background: var(--public-leaf); }
+.uniList a { display: flex; min-height: 4.5rem; justify-content: space-between; align-items: center; gap: .6rem; padding: .8rem; border: 1px solid var(--public-line); border-radius: .65rem; background: white; color: var(--public-green-deep); line-height: 1.35; text-decoration: none; transition: background-color .18s, border-color .18s; }
+.uniList a:is(:hover,:focus-visible) { border-color: var(--public-green); background: var(--public-leaf); }
 .uniList small { display: block; margin-top: .25rem; color: var(--public-muted); }
 .uniList svg { width: 1rem; height: 1rem; flex: 0 0 auto; }
 .uniList :global(li:has(> button)) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .45rem; }
@@ -61,7 +63,14 @@
 .facts dd { font-weight: 750; }
 .detailTile { --card-hit-radius: .55rem; transition: background-color .2s; }
 .detailTile:hover, .detailTile:focus-within { background: var(--public-leaf); }
-.detailTile a { color: var(--public-green-deep); text-decoration: underline; text-underline-offset: .15rem; }
+.detailTile a { color: var(--public-green-deep); font-weight: 750; text-decoration: none; }
+.detailTile:is(:hover,:focus-within), .chip:is(:hover,:focus-visible) { box-shadow: 0 6px 14px #153c241a; }
+@media (prefers-reduced-motion: no-preference) {
+  :is(.back,.textLink,.button,.chip) svg { transition: translate .18s; }
+  :is(.textLink,.button,.chip):is(:hover,:focus-visible) svg { translate: 2px -2px; }
+  .back:is(:hover,:focus-visible) svg { translate: -3px 0; }
+  .chip:is(:hover,:focus-visible) { translate: 0 -2px; }
+}
 .jump { display: flex; flex-wrap: wrap; gap: 0 .95rem; margin-top: 1rem; }
 .fees { display: grid; gap: .55rem; margin-top: 1rem; }
 .fees > div { display: flex; align-items: baseline; justify-content: space-between; gap: .6rem; border-bottom: 1px solid var(--public-line); padding-bottom: .55rem; }

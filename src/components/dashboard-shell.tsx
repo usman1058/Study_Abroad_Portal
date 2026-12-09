@@ -58,7 +58,7 @@ export function DashboardShell({ children, sections, role, userName, userEmail, 
         <PortalFooter />
       </div>
       {(studentWorkspace || adminWorkspace || staffWorkspace) && <WorkspaceQuickNav sections={sections} role={role} />}
-      {mustChangePassword && <TemporaryPasswordChange email={userEmail} homeHref={sections.find(({ key }) => key === "home")?.href ?? "/home"} />}
+      {mustChangePassword && <TemporaryPasswordChange email={userEmail} audience={studentWorkspace ? "student" : "partner"} homeHref={sections.find(({ key }) => key === "home")?.href ?? "/home"} />}
     </div>
     </PortalCurrencyProvider>
   );

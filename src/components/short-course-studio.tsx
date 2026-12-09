@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
 import { localDateTimeInZoneToDate, toDatetimeLocal, formatInTimeZone } from "@/lib/time-zones";
 import { useUploadLimit } from "@/hooks/use-upload-limit";
 import { formatUploadSizeMB } from "@/lib/upload-limits";
@@ -62,16 +63,19 @@ export function ShortCourseStudio({
   sessions,
   materials,
   view = "all",
+  hasCourseMeetingLink = false,
 }: {
   courseId: string;
   sessions: ShortCourseSessionInfo[];
   materials: ShortCourseMaterialInfo[];
   view?: "all" | "sessions" | "materials";
+  hasCourseMeetingLink?: boolean;
 }) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const sessionTitleRef = useRef<HTMLInputElement>(null);
   const [editingSession, setEditingSession] = useState<string>();
+  const [linkEditor, setLinkEditor] = useState<{ id: string; value: string }>();
   const [session, setSession] = useState({ title: "", startsAt: "", endsAt: "", timeZone: "Asia/Kuala_Lumpur", meetingLink: "" });
   const [material, setMaterial] = useState(blankMaterial);
   const [editingMaterial, setEditingMaterial] = useState<string>();
@@ -132,10 +136,36 @@ export function ShortCourseStudio({
   }
 
   function editSession(item: ShortCourseSessionInfo) {
+    setLinkEditor(undefined);
     setEditingSession(item.id);
     setError(null);
     setSession({ title: item.title, timeZone: item.timeZone, startsAt: toDatetimeLocal(item.startsAt, item.timeZone), endsAt: toDatetimeLocal(item.endsAt, item.timeZone), meetingLink: item.meetingLink ?? "" });
     sessionTitleRef.current?.focus();
+  }
+
+  async function saveMeetingLink(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!linkEditor) return;
+    const meetingLink = linkEditor.value.trim() || null;
+    setBusy(true);
+    setError(null);
+    setFeedback(null);
+    try {
+      const response = await fetch(`/api/short-courses/${courseId}/sessions/${linkEditor.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ meetingLink }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error ?? "Could not save the meeting link.");
+      setLinkEditor(undefined);
+      setFeedback(meetingLink ? "Meeting link posted for enrolled students." : "Session meeting link cleared.");
+      router.refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not save the meeting link.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function addMaterial(event: React.FormEvent<HTMLFormElement>) {
@@ -258,7 +288,7 @@ export function ShortCourseStudio({
         {(view === "all" || view === "sessions") && <div className="space-y-4 rounded-2xl border border-line bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-900 sm:p-6">
           <div className="flex items-center gap-2">
             <CalendarDays className="h-5 w-5 text-brand-600" aria-hidden="true" />
-            <h3 className="font-semibold">Class schedule</h3>
+            <h3 className="font-semibold">{editingSession ? "Edit class details" : "Schedule a class"}</h3>
           </div>
           <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <form onSubmit={saveSession} aria-busy={busy} className="grid gap-3 rounded-xl border border-line p-4 sm:grid-cols-2">
@@ -267,17 +297,22 @@ export function ShortCourseStudio({
             <div><Label htmlFor="session-end">Ends</Label><Input id="session-end" required type="datetime-local" value={session.endsAt} onChange={(e) => setSession({ ...session, endsAt: e.target.value })} /></div>
             <div><Label htmlFor="session-zone">Class time zone</Label><Input id="session-zone" required maxLength={80} list="short-course-time-zones" value={session.timeZone} onChange={(e) => setSession({ ...session, timeZone: e.target.value })} placeholder="Asia/Kuala_Lumpur" /><datalist id="short-course-time-zones">{COMMON_TIME_ZONES.map((zone) => <option key={zone} value={zone} />)}</datalist></div>
             <div><Label htmlFor="session-link">Meeting link (optional)</Label><Input id="session-link" type="url" maxLength={300} value={session.meetingLink} onChange={(e) => setSession({ ...session, meetingLink: e.target.value })} placeholder="https://meet.example.com/..." /></div>
-            <p className="sm:col-span-2 text-xs text-ink-muted">Enter the wall-clock time shown in the selected time zone. Enrolled students will see the join link.</p>
+            <p className="sm:col-span-2 text-xs text-ink-muted">Use the local time for the selected time zone. Add a meeting link now or post it from the class list when you are ready.</p>
             <div className="flex flex-wrap gap-2 sm:col-span-2"><Button type="submit" disabled={busy}>{busy ? "Saving…" : editingSession ? "Save session changes" : "Add class session"}</Button>{editingSession && <Button type="button" variant="outline" disabled={busy} onClick={() => { setEditingSession(undefined); setError(null); setSession((current) => ({ ...current, title: "", startsAt: "", endsAt: "", meetingLink: "" })); }}>Cancel editing</Button>}</div>
           </form>
           <div className="divide-y divide-line dark:divide-navy-700">
             {sessions.length === 0 ? <p className="py-4 text-sm text-ink-muted">No class sessions yet.</p> : sessions.map((item) => (
-              <div key={item.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
+              <div key={item.id} className="grid gap-3 py-4">
                 <div className="min-w-0">
-                  <p className="font-medium">{item.title}</p>
+                  <div className="flex flex-wrap items-center gap-2"><p className="break-words font-semibold">{item.title}</p><Badge tone={item.meetingLink || hasCourseMeetingLink ? "green" : "amber"}>{item.meetingLink ? "Link posted" : hasCourseMeetingLink ? "Uses course link" : "Link pending"}</Badge></div>
                   <p className="text-sm text-ink-muted">{formatInTimeZone(item.startsAt, item.timeZone)} – {formatInTimeZone(item.endsAt, item.timeZone)} ({item.timeZone})</p>
                 </div>
-                <div className="flex flex-wrap gap-1"><Button type="button" variant="outline" size="sm" onClick={() => editSession(item)} disabled={busy} aria-label={"Edit " + item.title}>Edit</Button>
+                {linkEditor?.id === item.id && <form onSubmit={saveMeetingLink} className="grid gap-2 rounded-lg border border-line bg-canvas-subtle p-3">
+                  <Label htmlFor={`class-link-${item.id}`}>Class meeting URL</Label>
+                  <Input id={`class-link-${item.id}`} type="url" maxLength={300} value={linkEditor.value} onChange={(event) => setLinkEditor({ id: item.id, value: event.target.value })} placeholder="https://meet.example.com/class" autoFocus />
+                  <div className="flex flex-wrap gap-2"><Button type="submit" size="sm" disabled={busy}>{linkEditor.value.trim() ? "Post meeting link" : "Clear meeting link"}</Button><Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => setLinkEditor(undefined)}>Cancel</Button></div>
+                </form>}
+                <div className="flex flex-wrap gap-1">{linkEditor?.id !== item.id && <Button type="button" variant="outline" size="sm" disabled={busy || editingSession === item.id} onClick={() => { setError(null); setFeedback(null); setLinkEditor({ id: item.id, value: item.meetingLink ?? "" }); }} aria-label={`${item.meetingLink ? "Update" : "Add"} meeting link for ${item.title}`}>{item.meetingLink ? "Update meeting link" : "Add meeting link"}</Button>}<Button type="button" variant="outline" size="sm" onClick={() => editSession(item)} disabled={busy} aria-label={"Edit " + item.title}>Edit</Button>
                 <button type="button" disabled={busy} onClick={() => { setError(null); setRemoval({ endpoint: `/api/short-courses/${courseId}/sessions/${item.id}`, label: `class session “${item.title}”` }); }} className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-sm text-red-700 hover:bg-red-50 disabled:opacity-50 dark:text-red-300 dark:hover:bg-red-900/30" aria-label={`Remove ${item.title}`}>
                   <Trash2 className="h-4 w-4" aria-hidden="true" /> Remove
                 </button></div>

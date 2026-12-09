@@ -38,12 +38,13 @@ export async function GET(_req: Request, { params }: Params) {
     }
 
     const file = await readStoredFile(material.objectRef);
-    if (!isAllowedMimeType(material.contentType) || file.contentType !== material.contentType) return fail("Stored material type is not allowed", 415);
+    const isWorksheet = material.contentType === "text/plain" && material.objectRef.startsWith("db:") && material.fileName.endsWith(".txt");
+    if ((!isWorksheet && !isAllowedMimeType(material.contentType)) || file.contentType !== material.contentType) return fail("Stored material type is not allowed", 415);
     const fallbackName = material.fileName.replace(/[\r\n"\\]/g, "_");
     const encodedName = encodeURIComponent(material.fileName).replace(/['()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
     return new Response(new Uint8Array(file.bytes), {
       headers: {
-        "Content-Type": material.contentType,
+        "Content-Type": isWorksheet ? "text/plain; charset=utf-8" : material.contentType,
         "Content-Disposition": `attachment; filename="${fallbackName}"; filename*=UTF-8''${encodedName}`,
         "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",

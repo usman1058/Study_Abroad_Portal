@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { encode } from "next-auth/jwt";
 import { credentialVersion } from "../src/lib/session-version";
 import { redactAuditPayload } from "../src/lib/audit-redaction";
+import { STUDENT, TEST_PASSWORD } from "./helpers";
 
 const PROTECTED_ROUTES = [
   "/home",
@@ -26,6 +27,22 @@ const PROTECTED_ROUTES = [
 ];
 
 test.describe("Unauthenticated access control", () => {
+  for (const attempt of [
+    { path: "/partner/login", email: STUDENT.email, message: "Use Student Login for this account." },
+    { path: "/student/login", email: "agency@studyabroad.test", message: "Use Partner Login for this account." },
+  ]) {
+    test(`${attempt.path} rejects credentials for the other portal`, async ({ page }) => {
+      await page.goto(attempt.path);
+      await page.getByRole("textbox", { name: "Email" }).fill(attempt.email);
+      await page.getByLabel("Password", { exact: true }).fill(TEST_PASSWORD);
+      await page.getByRole("button", { name: "Sign in", exact: true }).click();
+      await expect(page.getByText(attempt.message, { exact: true })).toBeVisible();
+      await expect(page).toHaveURL(new RegExp(`${attempt.path}$`));
+      const session = await (await page.request.get("/api/auth/session")).json();
+      expect(session?.user).toBeUndefined();
+    });
+  }
+
   test("audit payloads redact credentials, payment details, and file URLs recursively", () => {
     expect(redactAuditPayload({
       token: "invite-bearer-secret",

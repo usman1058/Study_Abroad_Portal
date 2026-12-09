@@ -1,6 +1,19 @@
 import { z } from "zod";
 import { emptyToNull, httpUrl, requiredName } from "@/lib/validation";
 
+const meetingLink = httpUrl().refine((value) => {
+  if (value === null) return true;
+  try {
+    const url = new URL(value);
+    return Boolean(url.hostname) && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}, "Enter a valid meeting URL without embedded credentials.");
+export const sessionMeetingLinkSchema = z.object({
+  meetingLink,
+}).strict();
+
 export const sessionSchema = z.object({
   title: requiredName(120),
   startsAt: z.string().datetime(),
@@ -13,7 +26,7 @@ export const sessionSchema = z.object({
       return false;
     }
   }, "Enter a valid time zone, such as Asia/Kuala_Lumpur"),
-  meetingLink: emptyToNull(httpUrl()),
+  meetingLink: emptyToNull(meetingLink).optional(),
 }).superRefine((session, context) => {
   const start = Date.parse(session.startsAt);
   const end = Date.parse(session.endsAt);

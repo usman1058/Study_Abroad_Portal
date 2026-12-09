@@ -25,7 +25,7 @@ export default async function PartnerLoginPage({ searchParams }: { searchParams:
         </>
       }
     >
-      <LoginForm nextPath={next ?? "/home"} notice={notice} />
+      <LoginForm audience="partner" nextPath={next ?? "/home"} notice={notice} />
     </PortalAuthFrame>
   );
 }

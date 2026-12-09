@@ -315,8 +315,8 @@ export function ProfileForm({ role, initial }: { role: Role; initial: Record<str
                 maxLength={60}
               />
             </Field>
-            {(role === "AGENCY" || role === "COUNSELOR") && <div className="space-y-2 sm:col-span-2">
-              <Field label="Company logo" hint="PNG or JPG up to 256 KB. Shown on program PDFs." error={errors.companyLogo}>
+            {["AGENCY", "MANAGER", "COUNSELOR"].includes(role) && <div className="space-y-2 sm:col-span-2">
+              <Field label="Company logo" hint={role === "COUNSELOR" ? "PNG or JPG up to 256 KB for independent exports. Agency exports use the agency’s logo." : "PNG or JPG up to 256 KB. Used on your agency’s PDF downloads."} error={errors.companyLogo}>
               <Input type="file" accept="image/png,image/jpeg" onChange={(event) => {
                 const file = event.currentTarget.files?.[0];
                 if (!file) return;

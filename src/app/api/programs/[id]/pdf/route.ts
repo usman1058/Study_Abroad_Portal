@@ -55,7 +55,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
       headers: {
         "Content-Type": "application/pdf",
         "Content-Disposition": `attachment; filename="${program.name.replace(/[^a-z0-9]+/gi, "-")}.pdf"`,
-        "Cache-Control": "private, max-age=60",
+        "Cache-Control": "private, no-store",
       },
     });
   } catch (e) {

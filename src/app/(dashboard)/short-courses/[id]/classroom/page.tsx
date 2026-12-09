@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { CourseAccessNotice, CourseSectionHeader, ShortCourseWorkspaceNav } from "@/components/short-course-workspace-nav";
 import { canEnterClassroom, courseEnrollmentStep } from "@/lib/short-course-workflow";
 import { formatInTimeZone } from "@/lib/time-zones";
+import { CourseScheduleRefresh } from "@/components/course-schedule-refresh";
 
 export const metadata = { title: "Course classroom" };
 
@@ -36,12 +37,14 @@ export default async function CourseClassroomPage({ params }: { params: Promise<
 
   const now = new Date();
   const sessionWhere = { shortCourseId: id, endsAt: { gt: now } };
-  const [next, upcomingCount, materials, materialCount, roster] = await Promise.all([
-    prisma.shortCourseSession.findFirst({ where: sessionWhere, orderBy: [{ startsAt: "asc" }, { id: "asc" }], select: { title: true, startsAt: true, timeZone: true, meetingLink: true } }),
+  const [next, upcomingCount, materials, materialCount, roster, missingLinks] = await Promise.all([
+    prisma.shortCourseSession.findFirst({ where: sessionWhere, orderBy: [{ startsAt: "asc" }, { id: "asc" }], select: { title: true, startsAt: true, endsAt: true, timeZone: true, meetingLink: true } }),
     prisma.shortCourseSession.count({ where: sessionWhere }),
     isAdmin ? [] : prisma.shortCourseMaterial.findMany({ where: { shortCourseId: id, published: true }, orderBy: [{ createdAt: "desc" }, { id: "asc" }], take: 3, select: { id: true, title: true, fileName: true, topic: true } }),
     prisma.shortCourseMaterial.count({ where: { shortCourseId: id, ...(isAdmin ? {} : { published: true }) } }),
     isAdmin ? prisma.shortCourseEnrollment.groupBy({ by: ["status"], where: { shortCourseId: id, status: { in: ["enrolled", "completed", "pending_approval"] } }, _count: { _all: true } }) : [],
+    isAdmin && !course.meetingLink && course.deliveryMode.toLowerCase() !== "in-person"
+      ? prisma.shortCourseSession.count({ where: { ...sessionWhere, meetingLink: null } }) : 0,
   ]);
 
   if (isAdmin) {
@@ -49,7 +52,7 @@ export default async function CourseClassroomPage({ params }: { params: Promise<
     const awaitingReview = roster.find((row) => row.status === "pending_approval")?._count._all ?? 0;
     const confirmed = roster.reduce((sum, row) => sum + (row.status === "pending_approval" ? 0 : row._count._all), 0);
     const tools = [
-      { href: `${base}/classroom/sessions`, title: "Class schedule", action: "Manage schedule", description: upcomingCount ? `${upcomingCount} upcoming or in-progress ${upcomingCount === 1 ? "class" : "classes"}` : "Add your first class date and meeting link.", icon: CalendarDays },
+      { href: `${base}/classroom/sessions`, title: "Class schedule", action: "Manage schedule", description: upcomingCount ? `${upcomingCount} upcoming or in-progress ${upcomingCount === 1 ? "class" : "classes"}${missingLinks ? ` · ${missingLinks} ${missingLinks === 1 ? "link" : "links"} pending` : ""}` : "Add your first class date and meeting link.", icon: CalendarDays },
       { href: `${base}/classroom/materials`, title: "Learning materials", action: "Manage materials", description: materialCount ? `${materialCount} ${materialCount === 1 ? "file" : "files"} across drafts and published materials` : "Upload the first study file for this course.", icon: BookOpen },
       { href: `${base}/classroom/students`, title: "Student roster", action: "View students", description: `${confirmed} confirmed ${confirmed === 1 ? "student" : "students"}`, icon: Users },
       { href: `/short-courses/reviews?course=${encodeURIComponent(id)}`, title: "Payment receipts", action: "Review receipts", description: awaitingReview ? `${awaitingReview} ${awaitingReview === 1 ? "receipt" : "receipts"} awaiting review` : "No receipts awaiting review.", icon: WalletCards },
@@ -67,7 +70,7 @@ export default async function CourseClassroomPage({ params }: { params: Promise<
         <div className="flex flex-wrap gap-2"><Link href={base} className="portal-secondary">Preview listing</Link><Link href={`${base}/edit`} className="portal-primary">{published ? "Edit course details" : "Edit details and publish"}</Link></div>
       </section>
       <div className="grid gap-4 md:grid-cols-2">
-        {tools.map(({ href, title, action, description, icon: Icon }) => <section className="portal-surface flex flex-col items-start gap-3 p-5 sm:p-6" key={title}>
+        {tools.map(({ href, title, action, description, icon: Icon }) => <section className="portal-surface course-admin-tool flex flex-col items-start gap-3 p-5 sm:p-6" key={title}>
           <span className="course-icon"><Icon size={20} aria-hidden="true" /></span>
           <div className="flex-1"><h2 className="text-lg font-semibold">{title}</h2><p className="mt-1 text-sm text-ink-muted">{description}</p></div>
           <Link href={href} className="portal-secondary">{action} <ArrowRight size={16} aria-hidden="true" /></Link>
@@ -81,10 +84,11 @@ export default async function CourseClassroomPage({ params }: { params: Promise<
   const step = courseEnrollmentStep(id, enrollment?.status);
   return <div className="mx-auto max-w-7xl space-y-5">
     {header}
+    {next && <CourseScheduleRefresh windows={[{ startsAt: next.startsAt.toISOString(), endsAt: next.endsAt.toISOString() }]} />}
     <ShortCourseWorkspaceNav courseId={id} active="classroom" isAdmin={false} hasAccess />
 
     <div className="student-workflow-grid">
-      <section className="portal-surface space-y-4 p-5 sm:p-7" aria-labelledby="classroom-next">
+      <section className="portal-surface course-next-class space-y-4 p-5 sm:p-7" aria-labelledby="classroom-next">
         <div className="flex flex-wrap items-center gap-3">
           <span className="course-icon"><Video size={20} aria-hidden="true" /></span>
           <h2 id="classroom-next" className="text-xl font-semibold">{live ? "Class in progress" : "Next class"}</h2>

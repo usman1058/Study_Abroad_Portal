@@ -18,7 +18,7 @@ const courseSchema = zod.object({
   classSchedule: optionalText(160),
   meetingLink: httpUrl(),
   prerequisites: optionalText(300),
-  description: optionalText(2000),
+  description: optionalText(6000),
   linkedProgramId: emptyToNull(zod.string().trim().min(1).max(64)).optional().nullable(),
   paymentType: zod.enum(["FREE", "PAID", "OTHER"]),
   bankDetails: optionalText(2000),

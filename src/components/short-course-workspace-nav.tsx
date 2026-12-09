@@ -15,7 +15,7 @@ export function ShortCourseWorkspaceNav({ courseId, active, isAdmin, hasAccess =
   courseId: string; active: string; isAdmin: boolean; hasAccess?: boolean; canPreviewSchedule?: boolean;
 }) {
   return (
-    <nav aria-label="Short course sections" className="flex flex-wrap gap-2 rounded-xl border border-line bg-white p-2 dark:border-navy-700 dark:bg-navy-900">
+    <nav aria-label="Short course sections" className="course-workspace-nav flex flex-wrap gap-2 rounded-xl border border-line bg-white p-2 dark:border-navy-700 dark:bg-navy-900">
       {items.filter((item) => isAdmin || (!("adminOnly" in item) && (
         item.key === "overview" || hasAccess || (item.key === "sessions" && canPreviewSchedule)
       ))).map((item) => {

@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/api";
 import { shortCoursePdfBuffer } from "@/lib/pdf";
+import { programPdfBrand } from "@/lib/program-pdf-brand";
 import { toNum } from "@/lib/utils";
 
 type Params = { params: Promise<{ id: string }> };
@@ -24,6 +25,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
       if (!enrollment) return new Response("Course not found", { status: 404 });
     }
     const buffer = await shortCoursePdfBuffer({
+      agency: await programPdfBrand(auth.user),
       title: course.title, provider: course.provider, category: course.category, duration: course.duration,
       startDates: course.startDates.map((date) => date.toISOString()), fee: toNum(course.fee),
       deliveryMode: course.deliveryMode, classSchedule: course.classSchedule, prerequisites: course.prerequisites,
@@ -34,7 +36,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
       headers: {
         "Content-Type": "application/pdf",
         "Content-Disposition": `attachment; filename="${course.title.replace(/[^a-z0-9]+/gi, "-")}.pdf"`,
-        "Cache-Control": "private, max-age=60",
+        "Cache-Control": "private, no-store",
       },
     });
   } catch (error) {

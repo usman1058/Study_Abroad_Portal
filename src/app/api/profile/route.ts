@@ -93,7 +93,7 @@ export async function PUT(req: NextRequest) {
         ...(data.fatherName !== undefined ? { fatherName: data.fatherName } : {}),
         ...(data.preferredCurrency !== undefined ? { preferredCurrency: data.preferredCurrency } : {}),
         ...(data.companyName !== undefined ? { companyName: data.companyName } : {}),
-        ...(data.companyLogo !== undefined && ["AGENCY", "COUNSELOR"].includes(user.role) ? { companyLogo: data.companyLogo || null } : {}),
+        ...(data.companyLogo !== undefined && ["AGENCY", "MANAGER", "COUNSELOR"].includes(user.role) ? { companyLogo: data.companyLogo || null } : {}),
         ...(data.licenseNumber !== undefined ? { licenseNumber: data.licenseNumber } : {}),
         ...(data.educationHistory !== undefined
           ? { educationHistory: data.educationHistory ?? [] }

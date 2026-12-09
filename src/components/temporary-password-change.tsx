@@ -9,7 +9,7 @@ import { PasswordInput } from "@/components/password-input";
 import { PasswordChecklist, isStrongPassword } from "@/components/password-checklist";
 import { Button } from "@/components/ui/button";
 
-export function TemporaryPasswordChange({ email, homeHref }: { email: string; homeHref: string }) {
+export function TemporaryPasswordChange({ email, homeHref, audience }: { email: string; homeHref: string; audience: "student" | "partner" }) {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -41,7 +41,7 @@ export function TemporaryPasswordChange({ email, homeHref }: { email: string; ho
         return;
       }
 
-      const login = await signIn("credentials", { email, password: newPassword, redirect: false });
+      const login = await signIn("credentials", { email, password: newPassword, audience, redirect: false });
       if (!login?.ok || login.error) {
         setError("Your password was changed. Sign in again with your new password to continue.");
         return;
