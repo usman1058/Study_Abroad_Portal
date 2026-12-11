@@ -24,12 +24,12 @@ export async function PATCH(request: NextRequest) {
     if (config.provider === "ADSENSE" && (config.unitId || config.mobileUnitId)) return fail("AdSense uses its existing unit ID field. Remove the Adsterra unit selection first.", 422);
     if (config.provider === "ADSTERRA" && config.unitId) {
       const units = await getAllAdUnits();
-      const desktopUnit = units.find((unit) => unit.id === config.unitId && unit.active);
+      const desktopUnit = units.find((unit) => unit.id === config.unitId && (unit.active || !config.enabled));
       if (!desktopUnit) return fail("Choose an active Adsterra unit from the library.", 422);
       if (config.enabled && (desktopUnit.format === "POPUNDER" || desktopUnit.format === "SOCIAL_BAR")) {
         return fail("Choose an inline ad format for public pages.", 422);
       }
-      const mobileUnit = config.mobileUnitId ? units.find((unit) => unit.id === config.mobileUnitId && unit.active) : undefined;
+      const mobileUnit = config.mobileUnitId ? units.find((unit) => unit.id === config.mobileUnitId && (unit.active || !config.enabled)) : undefined;
       if (config.mobileUnitId && !mobileUnit) return fail("Choose an active phone ad unit from the library.", 422);
       if (mobileUnit && !["BANNER", "NATIVE"].includes(mobileUnit.format)) return fail("Choose a banner or native unit for the phone ad spot.", 422);
       if (mobileUnit && desktopUnit.format !== mobileUnit.format) return fail("The desktop and phone ad units must use the same ad format.", 422);

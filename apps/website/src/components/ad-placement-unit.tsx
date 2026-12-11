@@ -4,50 +4,64 @@ import { useEffect, useRef, useState } from "react";
 import { AdSenseUnit } from "@/components/adsense-unit";
 import type { PublicAdPlacement } from "@/lib/portal";
 
-function NativeBanner({ code, label }: { code: string; label: string }) {
-  const container = useRef<HTMLDivElement>(null);
+type AsyncBannerOptions = { key: string; format: "js"; async: true; container: string; params: Record<string, never> };
+
+function displayTag(code: string, size: string) {
+  const dimensions = /^(\d{2,4})x(\d{2,4})$/.exec(size);
+  const key = /\bkey:\s*['"]([a-f0-9]{32})['"]/i.exec(code)?.[1];
+  if (!dimensions || !key || !code.includes("atAsyncOptions.push(") ||
+      !code.includes(`https://bicea.org/22/${key}`) || !code.includes(`id="atContainer-${key}"`)) return;
+  return { key, width: Number(dimensions[1]), height: Number(dimensions[2]) };
+}
+
+function DisplayBanner({ adKey, width, height, label }: { adKey: string; width: number; height: number; label: string }) {
+  const host = useRef<HTMLDivElement>(null);
   const [filled, setFilled] = useState(false);
 
   useEffect(() => {
-    const host = container.current;
-    if (!host) return;
-
-    const snippet = new DOMParser().parseFromString(code, "text/html");
-    const source = snippet.querySelector("script[src]");
-    const url = URL.parse(source?.getAttribute("src") ?? "");
-    const id = url && /\/([a-f0-9]{32})$/i.exec(url.pathname)?.[1];
-    if (!url || url.origin !== "https://bicea.org" || !id || !snippet.getElementById(`container-${id}`)) return;
+    const container = host.current;
+    if (!container) return;
 
     const slot = document.createElement("div");
-    slot.id = `container-${id}`;
+    slot.id = `atContainer-${adKey}`;
+    slot.style.width = `${width}px`;
     const script = document.createElement("script");
-    script.src = url.href;
+    script.src = `https://bicea.org/22/${adKey}`;
     script.async = true;
     script.setAttribute("data-cfasync", "false");
 
-    const check = () => {
-      setFilled(Boolean(slot.querySelector("a[href], img[src], video[src]")));
-    };
+    const check = () => setFilled(Boolean(slot.querySelector("a[href], img[src], video[src], iframe[src]")));
     const creativeObserver = new MutationObserver(check);
     creativeObserver.observe(slot, { subtree: true, childList: true, attributes: true });
-    const viewportObserver = new IntersectionObserver(([entry]) => {
+
+    const options: AsyncBannerOptions = { key: adKey, format: "js", async: true, container: slot.id, params: {} };
+    const page = window as Window & { atAsyncOptions?: AsyncBannerOptions[] };
+    const observer = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting || document.getElementById(slot.id)) return;
-      viewportObserver.disconnect();
-      host.append(slot, script);
-    }, { rootMargin: "360px 0px" });
-    viewportObserver.observe(host);
+      observer.disconnect();
+      container.append(slot);
+      if (!Array.isArray(page.atAsyncOptions)) page.atAsyncOptions = [];
+      page.atAsyncOptions.push(options);
+      document.head.append(script);
+    }, { rootMargin: "320px 0px" });
+    observer.observe(container);
 
     return () => {
-      viewportObserver.disconnect();
+      observer.disconnect();
       creativeObserver.disconnect();
+      if (Array.isArray(page.atAsyncOptions)) {
+        const index = page.atAsyncOptions.indexOf(options);
+        if (index !== -1) page.atAsyncOptions.splice(index, 1);
+      }
       script.remove();
       slot.remove();
     };
-  }, [code]);
+  }, [adKey, width]);
 
-  return <aside aria-label={filled ? label : undefined} className={filled ? "my-4 min-w-0 rounded-xl border border-line bg-ivory py-2.5" : undefined}>
-    {filled && <p className="mb-2 text-center text-xs text-muted">{label}</p>}
-    <div ref={container} className="min-h-px min-w-0" />
+  return <aside aria-label={filled ? label : undefined} className="min-w-0 overflow-hidden text-center">
+    {filled && <p className="mb-2 text-xs text-muted">{label}</p>}
+    <div ref={host} className="mx-auto min-h-px max-w-full overflow-hidden"
+      style={{ width, maxHeight: height }} />
   </aside>;
 }
 
@@ -58,7 +72,7 @@ export function AdPlacementUnit({
   desktopOnly?: boolean; className?: string;
 }) {
   const anchor = useRef<HTMLDivElement>(null);
-  const [viewport, setViewport] = useState({ mobile: true, sidebar: false });
+  const [viewport, setViewport] = useState({ mobile: true, sidebar: false, width: 0 });
 
   useEffect(() => {
     const parent = anchor.current?.parentElement;
@@ -66,16 +80,21 @@ export function AdPlacementUnit({
     const mobile = window.matchMedia("(max-width: 767px)");
     const sidebar = window.matchMedia("(min-width: 761px)");
     const update = () => {
+      const { paddingLeft, paddingRight } = getComputedStyle(parent);
       const next = {
+        width: parent.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight),
         mobile: mobile.matches,
         sidebar: sidebar.matches,
       };
-      setViewport((current) => current.mobile === next.mobile && current.sidebar === next.sidebar ? current : next);
+      setViewport((current) => current.width === next.width && current.mobile === next.mobile && current.sidebar === next.sidebar ? current : next);
     };
+    const resize = new ResizeObserver(update);
+    resize.observe(parent);
     mobile.addEventListener("change", update);
     sidebar.addEventListener("change", update);
     update();
     return () => {
+      resize.disconnect();
       mobile.removeEventListener("change", update);
       sidebar.removeEventListener("change", update);
     };
@@ -100,8 +119,11 @@ export function AdPlacementUnit({
             <a href={url.href} target="_blank" rel="sponsored noopener noreferrer" className="font-semibold underline">View sponsored offer</a>
           </aside>;
         } catch { /* A malformed sponsor URL should leave the layout empty. */ }
-      } else if (code && placement.format === "NATIVE") {
-        content = <NativeBanner key={code} code={code} label={label} />;
+      } else if (placement.format === "BANNER") {
+        const small = displayTag(mobile, placement.mobileCode ? placement.mobileSize : placement.desktopSize);
+        const large = displayTag(placement.desktopCode, placement.desktopSize);
+        const banner = (viewport.mobile ? [small] : [large, small]).find(tag => tag && tag.width <= viewport.width);
+        if (banner) content = <DisplayBanner key={banner.key} adKey={banner.key} width={banner.width} height={banner.height} label={label} />;
       }
     }
   }
