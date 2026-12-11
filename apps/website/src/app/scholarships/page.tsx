@@ -1,5 +1,6 @@
 import Form from "next/form";
 import Link from "next/link";
+import { Fragment } from "react";
 import { ArrowUpRight, Award, ChevronDown, SlidersHorizontal } from "lucide-react";
 import { AdPlacementUnit } from "@/components/ad-placement-unit";
 import { EditorialFilters, EditorialPagination, EditorialSearch } from "@/components/editorial-listing";
@@ -35,7 +36,9 @@ export default async function ScholarshipsPage({ searchParams }: { searchParams:
   const active = [filters.country, filters.category, filters.level, filters.deadline].filter(Boolean).length;
   const filtered = Boolean(filters.q || active);
   const [listing, ads] = await Promise.all([getScholarshipListing({ ...filters, page: singleParam(raw.page) || "1" }), getPublicAdPlacements()]);
-  const placement = ads.placements.find(({ key }) => key === "scholarship.list.inline");
+  const placements = [1, 2, 3].map((slot) =>
+    ads.placements.find(({ key }) => key === (slot === 1 ? "scholarship.list.inline" : `scholarship.list.inline.${slot}`)),
+  );
   const { page, pageCount, total } = listing.pagination;
   const revision = JSON.stringify([filters, page]);
 
@@ -65,13 +68,24 @@ export default async function ScholarshipsPage({ searchParams }: { searchParams:
         <EditorialFilters path={path} anchor={anchor} filters={filters} labels={{ category: categoryLabel, level: programLevelLabel, deadline: (value) => deadlineOptions.find((option) => option.value === value)?.label ?? value }} />
         <div id={anchor} className={styles.results}>
           <div className={layout.sectionHead} data-editorial-reveal><div><h2 id="scholarship-results-title" className={layout.heading}>Scholarship listings</h2><p aria-live="polite">{listing.available ? `${total.toLocaleString("en")} ${total === 1 ? "award" : "awards"} found` : "Scholarship listings are temporarily unavailable"}</p></div></div>
-          {listing.scholarships.length > 0 ? <div className={styles.cards}>{listing.scholarships.map((scholarship) => <div key={scholarship.slug} data-editorial-reveal><ScholarshipCard scholarship={scholarship} /></div>)}</div>
+          {listing.scholarships.length > 0 ? (
+            <div className={`${styles.cards} ${styles.scholarshipCards}`}>
+              {listing.scholarships.map((scholarship, index) => (
+                <Fragment key={scholarship.slug}>
+                  <div data-editorial-reveal><ScholarshipCard scholarship={scholarship} /></div>
+                  {(index + 1) % 4 === 0 && <AdPlacementUnit
+                    placement={placements[(index + 1) / 4 - 1]}
+                    className={styles.scholarshipAd}
+                  />}
+                </Fragment>
+              ))}
+            </div>
+          )
             : <div className={`${layout.panel} ${styles.empty}`} role="status" data-editorial-reveal>
               <h2>{!listing.available ? "We couldn’t load the scholarships" : filtered ? "No scholarships match these filters" : "No scholarships are listed yet"}</h2>
               <p>{filtered && listing.available ? "Try a different keyword or remove a filter to see more awards." : "An advisor can help you explore funding options."}</p>
               <div className={layout.actions}>{filtered && listing.available ? <Link href={listingHref(path, {}, 1, anchor)} className={`${layout.button} ${layout.primary}`}>Reset search</Link> : <><Link href="/contact" className={`${layout.button} ${layout.primary}`}>Ask an advisor</Link><Link href="/blog?category=SCHOLARSHIP" className={layout.button}>Read funding guides</Link></>}</div>
             </div>}
-          {listing.scholarships.length > 0 && <AdPlacementUnit placement={placement} />}
           <EditorialPagination path={path} anchor={anchor} filters={filters} page={page} pageCount={pageCount} label="Scholarship result pages" />
         </div>
       </div>
